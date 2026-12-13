@@ -1,0 +1,48 @@
+#pragma once
+#include <Windows.h>
+#include <type_traits>
+#include <utility>
+namespace NativeAdapter
+{
+// Adapter exceptions must not skip, repeat or change the native call.
+template <class Fn, class Before, class After, class... Args>
+decltype(auto) Forward(Fn fn, Before &&before, After &&after, Args... args)
+{
+    const auto entryError = GetLastError();
+    try
+    {
+        before();
+    }
+    catch (...)
+    {
+    }
+    SetLastError(entryError);
+    if constexpr (std::is_void_v<std::invoke_result_t<Fn, Args...>>)
+    {
+        fn(args...);
+        const auto nativeError = GetLastError();
+        try
+        {
+            after();
+        }
+        catch (...)
+        {
+        }
+        SetLastError(nativeError);
+    }
+    else
+    {
+        auto result = fn(args...);
+        const auto nativeError = GetLastError();
+        try
+        {
+            after(result);
+        }
+        catch (...)
+        {
+        }
+        SetLastError(nativeError);
+        return result;
+    }
+}
+} // namespace NativeAdapter

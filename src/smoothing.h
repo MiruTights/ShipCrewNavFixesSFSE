@@ -1,0 +1,398 @@
+#pragma once
+#include "seam-weld.h"
+#include "corridor-feedback.h"
+#include <unordered_map>
+#include <unordered_set>
+namespace Smoothing
+{
+struct Point
+{
+    float x = 0, y = 0, z = 0;
+};
+template <class T> bool Read(std::uintptr_t address, T &value)
+{
+    SIZE_T n = 0;
+    return address &&
+           ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), &value, sizeof(value),
+                             &n) &&
+           n == sizeof(value);
+}
+template <class T> bool Copy(std::uintptr_t address, std::vector<T> &values, unsigned count)
+{
+    values.resize(count);
+    SIZE_T n = 0;
+    const auto size = values.size() * sizeof(T);
+    return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), values.data(), size,
+                             &n) &&
+           n == size;
+}
+struct Mesh
+{
+    bool valid = false;
+    unsigned id = 0;
+    std::uint8_t flags = 0;
+    std::uint16_t format = 0;
+    std::vector<SeamWeld::Vertex> vertices;
+    std::vector<SeamWeld::Triangle> faces;
+};
+struct State
+{
+    std::uintptr_t node = 0, parent = 0, source = 0, target = 0;
+    unsigned sourceIndex = UINT32_MAX, index = UINT32_MAX;
+    std::array<float, 4> directions{};
+    Point from{}, to{};
+    unsigned fromTri = UINT16_MAX, toTri = UINT16_MAX;
+    float result = -1;
+    unsigned checks = 0, failed = 0, mask = 0;
+    std::uintptr_t callback = 0;
+};
+struct Shape
+{
+    std::uintptr_t address = 0, mesh = 0, next = 0, owner = 0;
+    unsigned type = UINT32_MAX, triangle = UINT16_MAX, side = UINT32_MAX, vertex = UINT16_MAX, vertexFlags = 0;
+    Point position{};
+    float radius = 0;
+};
+State ReadState(std::uintptr_t node)
+{
+    State s;
+    s.node = node;
+    Read(node + 0xA0, s.parent);
+    Read(node + 0x10, s.target);
+    Read(node + 0x18, s.index);
+    if (s.parent)
+    {
+        Read(s.parent + 0x10, s.source);
+        Read(s.parent + 0x18, s.sourceIndex);
+    }
+    Read(node + 0x20, s.directions);
+    return s;
+}
+
+struct Session
+{
+    std::uintptr_t builder;
+    unsigned current = UINT32_MAX;
+    bool truncated = false;
+    std::vector<State> states;
+    std::vector<Shape> shapes;
+    std::vector<CorridorFeedback::Pair> rejected;
+    std::vector<CorridorFeedback::RayFailure> rays;
+    std::unordered_map<std::uintptr_t, Mesh> meshes;
+    Mesh *GetMesh(std::uintptr_t address)
+    {
+        if (!address)
+            return nullptr;
+        if (auto it = meshes.find(address); it != meshes.end())
+            return it->second.valid ? &it->second : nullptr;
+        if (meshes.size() >= 8)
+        {
+            truncated = true;
+            return nullptr;
+        }
+        Mesh m;
+        unsigned nv = 0, nt = 0;
+        std::uintptr_t vp = 0, tp = 0, info = 0;
+        if (!Read(address + 0x10, nv) || !nv || nv > 65535 || !Read(address + 0x20, nt) || !nt || nt > 65535 ||
+            !Read(address + 0x18, vp) || !vp || !Read(address + 0x28, tp) || !tp)
+            return nullptr;
+        if (Read(address + 0x198, info) && info)
+            Read(info + 0xB8, m.id);
+        Read(address + 0x1B0, m.flags);
+        Read(address + 0x1B6, m.format);
+        m.valid = Copy(vp, m.vertices, nv) && Copy(tp, m.faces, nt);
+        if (!m.valid)
+            return nullptr;
+        return &meshes.emplace(address, std::move(m)).first->second;
+    }
+};
+thread_local Session *g_session = nullptr;
+thread_local std::optional<CorridorFeedback::Portal> g_retryPortal;
+void ResetRetryPortal()
+{
+    g_retryPortal.reset();
+}
+std::optional<CorridorFeedback::Portal> TakeRetryPortal()
+{
+    auto p = g_retryPortal;
+    g_retryPortal.reset();
+    return p;
+}
+std::optional<CorridorFeedback::Portal> FindRetryPortal(Session &s)
+{
+
+    if (s.truncated)
+        return {};
+    std::uintptr_t chain = 0, data = 0;
+    unsigned count = 0;
+    if (!Read(s.builder + 0x378, chain) || !Read(chain, count) || count < 4 || count > 16384 ||
+        !Read(chain + 0x10, data) || !data)
+        return {};
+    std::vector<unsigned> path;
+    path.reserve(count);
+    std::uintptr_t mesh = 0;
+    for (unsigned i = 0; i < count; ++i)
+    {
+        std::uintptr_t owner = 0;
+        std::uint16_t t = UINT16_MAX;
+        if (!Read(data + 0x20 * i, owner) || !owner || !Read(data + 0x20 * i + 8, t) || t == UINT16_MAX)
+            return {};
+        if (!i)
+            mesh = owner;
+        else if (mesh != owner)
+            return {};
+        path.push_back(t);
+    }
+    auto *m = s.GetMesh(mesh);
+    if (!m)
+        return {};
+    std::vector<CorridorFeedback::Circle> circles;
+    circles.reserve(s.shapes.size());
+    for (const auto &x : s.shapes)
+        if (x.vertex != UINT16_MAX)
+            circles.push_back(
+                {x.address, x.mesh, x.vertex, x.type, x.position.x, x.position.y, x.position.z, x.radius});
+    std::vector<CorridorFeedback::Accepted> accepted;
+    for (const auto &x : s.states)
+        if (std::isfinite(x.result) && x.result >= 0)
+            accepted.push_back({x.target, x.index, 0});
+    std::vector<CorridorFeedback::Arrival> arrivals;
+    std::vector<CorridorFeedback::Turn> turns;
+    turns.reserve(s.states.size());
+    for (unsigned i = 0; i < s.states.size(); ++i)
+    {
+        const auto &x = s.states[i];
+        const bool ok = std::isfinite(x.result) && x.result >= 0;
+        if (ok)
+            arrivals.push_back({x.target, x.index, x.toTri, x.to.x, x.to.y, x.to.z});
+        turns.push_back({x.source, x.target, x.sourceIndex, x.mask, i, unsigned(ok)});
+    }
+
+    auto &rays = s.rays;
+    auto &rejected = s.rejected;
+    const auto furthestIndex = CorridorFeedback::Furthest(path, arrivals);
+    if (auto arc =
+            CorridorFeedback::SelectArcFrontier(true, true, mesh, path, m->faces, circles, arrivals, turns, rays))
+        return arc;
+    // Entry-arc proof uses complete evaluations/rays only; tangent feedback additionally needs the full generator
+    // capture. Search from the reached frontier instead of discarding a single early candidate and thereby hiding
+    // a later, still-unreached blocked portal.
+    const auto proposal = CorridorFeedback::Select(true, true, mesh, path, m->faces, circles, accepted, rejected,
+                                                   furthestIndex == UINT32_MAX ? 1u : furthestIndex);
+    return proposal;
+}
+void Shapes(void *builder)
+{
+    if (!g_session)
+        return;
+    try
+    {
+        std::unordered_set<std::uintptr_t> seen;
+        std::vector<std::uintptr_t> addresses;
+        for (auto offset : {0x390u, 0x3A8u, 0x3C0u, 0x3D8u})
+        {
+            const auto array = reinterpret_cast<std::uintptr_t>(builder) + offset;
+            unsigned count = 0;
+            std::uintptr_t data = 0;
+            if (!Read(array, count) || count > 8192 || !Read(array + 0x10, data) || !data)
+                continue;
+            for (unsigned i = 0; i < count; ++i)
+            {
+                std::uintptr_t address = 0;
+                if (Read(data + 8 * i, address) && address)
+                    addresses.push_back(address);
+            }
+        }
+        for (auto offset : {0x3F0u, 0x3F8u})
+        {
+            std::uintptr_t address = 0;
+            if (Read(reinterpret_cast<std::uintptr_t>(builder) + offset, address) && address)
+                addresses.push_back(address);
+        }
+        for (auto address : addresses)
+        {
+            if (!seen.insert(address).second)
+                continue;
+            Shape x;
+            x.address = address;
+            Read(x.address, x.type);
+            Read(x.address + 4, x.position);
+            Read(x.address + 0x10, x.radius);
+            if (x.type <= 3 || x.type == 6 || x.type == 14)
+            {
+                Read(x.address + 0x18, x.mesh);
+                std::uint16_t tri = UINT16_MAX;
+                Read(x.address + 0x20, tri);
+                x.triangle = tri;
+                if (auto *m = g_session->GetMesh(x.mesh); m && x.triangle < m->faces.size())
+                {
+                    for (auto vertex : m->faces[x.triangle].vertices)
+                        if (vertex < m->vertices.size())
+                        {
+                            const auto &v = m->vertices[vertex];
+                            if (std::abs(v.x - x.position.x) < .0001F && std::abs(v.y - x.position.y) < .0001F &&
+                                std::abs(v.z - x.position.z) < .0001F)
+                            {
+                                x.vertex = vertex;
+                                x.vertexFlags = v.flags;
+                                break;
+                            }
+                        }
+                }
+            }
+            g_session->shapes.push_back(x);
+        }
+    }
+    catch (const std::bad_alloc &)
+    {
+        g_session->truncated = true;
+    }
+}
+
+struct Run
+{
+    Session session{};
+    Session *previous;
+    Run(void *builder, bool enabled) : previous(std::exchange(g_session, enabled ? &session : nullptr))
+    {
+        session.builder = reinterpret_cast<std::uintptr_t>(builder);
+    }
+    ~Run()
+    {
+        g_session = previous;
+    }
+    void Finish(bool result) noexcept
+    {
+        if (result || !g_session)
+            return;
+        try
+        {
+            auto candidate = FindRetryPortal(session);
+            if (candidate && (!g_retryPortal || candidate->pathIndex < g_retryPortal->pathIndex))
+                g_retryPortal = candidate;
+        }
+        catch (...)
+        {
+        }
+    }
+};
+struct Evaluation
+{
+    Session *s = g_session;
+    unsigned prev = UINT32_MAX;
+    explicit Evaluation(const void *state)
+    {
+        if (!s)
+            return;
+        prev = std::exchange(s->current, UINT32_MAX);
+        if (s->states.size() >= 64000)
+        {
+            s->truncated = true;
+            return;
+        }
+        try
+        {
+            s->states.push_back(ReadState(reinterpret_cast<std::uintptr_t>(state)));
+            s->current = static_cast<unsigned>(s->states.size() - 1);
+        }
+        catch (...)
+        {
+            s->truncated = true;
+        }
+    }
+    ~Evaluation()
+    {
+        if (s)
+            s->current = prev;
+    }
+    void Finish(float result, unsigned mask)
+    {
+        if (!s || s->current == UINT32_MAX)
+            return;
+        auto &x = s->states[s->current];
+        x.result = result;
+        x.mask = mask;
+        if (std::isfinite(result) && result >= 0)
+        {
+            Read(x.node + 0x48, x.from);
+            Read(x.node + 0x70, x.to);
+            std::uint16_t a = UINT16_MAX, b = UINT16_MAX;
+            Read(x.node + 0x38, a);
+            Read(x.node + 0x60, b);
+            x.fromTri = a;
+            x.toTri = b;
+        }
+    }
+};
+void RayProbe(const void *from, const void *to, const void *output, bool accepted)
+{
+    auto *s = g_session;
+    if (!s || accepted || s->current == UINT32_MAX)
+        return;
+    if (s->rays.size() >= 64000)
+    {
+        s->truncated = true;
+        return;
+    }
+    Point a{}, b{};
+    std::uint16_t tri = UINT16_MAX;
+    if (Read(reinterpret_cast<std::uintptr_t>(from) + 0x18, a) && Read(reinterpret_cast<std::uintptr_t>(to), b) &&
+        Read(reinterpret_cast<std::uintptr_t>(output) + 8, tri))
+    {
+        try
+        {
+            s->rays.push_back({s->current, tri, {a.x, a.y, a.z}, {b.x, b.y, b.z}});
+        }
+        catch (...)
+        {
+            s->truncated = true;
+        }
+    }
+}
+// Only a native single tangent discarded by the filter proves a blocked pair.
+struct Tangent
+{
+    static inline thread_local Tangent *current = nullptr;
+    Tangent *previous;
+    Session *session = g_session;
+    CorridorFeedback::Pair pair{};
+    bool single = false;
+    Tangent(const void *descriptor, const void *target) : previous(std::exchange(current, this))
+    {
+        if (!session)
+            return;
+        std::uintptr_t source = 0;
+        unsigned index = UINT32_MAX;
+        auto a = reinterpret_cast<std::uintptr_t>(descriptor);
+        if (!Read(a, source) || !Read(a + 8, index))
+        {
+            session = nullptr;
+            return;
+        }
+        pair = {source, reinterpret_cast<std::uintptr_t>(target), index,
+                static_cast<unsigned>(session->rejected.size())};
+    }
+    ~Tangent()
+    {
+        current = previous;
+    }
+    void Finish(unsigned count)
+    {
+        if (!session || !single || count)
+            return;
+        if (session->rejected.size() >= 256000)
+        {
+            session->truncated = true;
+            return;
+        }
+        try
+        {
+            session->rejected.push_back(pair);
+        }
+        catch (...)
+        {
+            session->truncated = true;
+        }
+    }
+};
+} // namespace Smoothing

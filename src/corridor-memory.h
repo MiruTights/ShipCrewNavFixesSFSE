@@ -1,0 +1,86 @@
+#pragma once
+#include "corridor-feedback.h"
+#include <utility>
+
+// A transient search hint, confirmed by a complete native smoothing result.
+// Never changes navigation topology or owns native pointers/references.
+namespace CorridorMemory
+{
+struct Stamp
+{
+    std::uintptr_t mesh = 0, info = 0, vertices = 0, faces = 0;
+    unsigned vertexCount = 0, faceCount = 0, meshId = 0;
+    std::uint64_t hash = 0;
+    bool operator==(const Stamp &) const = default;
+};
+struct Verified
+{
+    CorridorFeedback::Portal portal{};
+    Stamp stamp{};
+    std::uint64_t tick = 0, source = 0;
+};
+inline bool Rejects(const Verified &memory, std::uintptr_t mesh, unsigned triangle, unsigned side) noexcept
+{
+    const auto &p = memory.portal;
+    return mesh == p.mesh && ((triangle == p.triangle && side == p.side) ||
+                              (triangle == p.reverseTriangle && side == p.reverseSide));
+}
+inline bool Fresh(const Verified &memory, std::uint64_t now) noexcept
+{
+    return memory.tick && now >= memory.tick && now - memory.tick <= 30000;
+}
+inline bool Renew(Verified &current, const Verified &used, const Stamp &confirmed, bool full, bool owned,
+                  std::uint64_t now) noexcept
+{
+    if (!full || !owned || !Fresh(used, now) || !Fresh(current, now) || current.source != used.source ||
+        current.stamp != used.stamp || confirmed != used.stamp || current.portal.Key() != used.portal.Key() ||
+        current.portal.Key(true) != used.portal.Key(true))
+        return false;
+    current.tick = std::max(current.tick, now);
+    return true;
+}
+template <class Reader> std::optional<Stamp> Capture(const CorridorFeedback::Portal &p, Reader &&read)
+{
+    try
+    {
+        Stamp s;
+        s.mesh = p.mesh;
+        const auto get = [&](std::uintptr_t address, auto &value) { return read(address, &value, sizeof(value)); };
+        if (!p.mesh || p.side >= 3 || p.reverseSide >= 3 || !get(p.mesh + 0x198, s.info) || !s.info ||
+            !get(s.info + 0xB8, s.meshId) || !get(p.mesh + 0x10, s.vertexCount) || !s.vertexCount ||
+            s.vertexCount > 65535 || !get(p.mesh + 0x20, s.faceCount) || !s.faceCount || s.faceCount > 65535 ||
+            p.triangle >= s.faceCount || p.reverseTriangle >= s.faceCount || p.triangle == p.reverseTriangle ||
+            !get(p.mesh + 0x18, s.vertices) || !s.vertices || !get(p.mesh + 0x28, s.faces) || !s.faces)
+            return {};
+        std::vector<SeamWeld::Vertex> vertices(s.vertexCount);
+        std::vector<SeamWeld::Triangle> faces(s.faceCount);
+        if (!read(s.vertices, vertices.data(), vertices.size() * sizeof(vertices[0])) ||
+            !read(s.faces, faces.data(), faces.size() * sizeof(faces[0])))
+            return {};
+        const auto &a = faces[p.triangle];
+        const auto &b = faces[p.reverseTriangle];
+        if ((a.flags | b.flags) & 0x28 || (a.flags & (1u << p.side)) || (b.flags & (1u << p.reverseSide)) ||
+            a.neighbors[p.side] != p.reverseTriangle || b.neighbors[p.reverseSide] != p.triangle ||
+            a.vertices[p.side] != b.vertices[(p.reverseSide + 1) % 3] ||
+            a.vertices[(p.side + 1) % 3] != b.vertices[p.reverseSide] || a.vertices[p.side] >= s.vertexCount ||
+            a.vertices[(p.side + 1) % 3] >= s.vertexCount)
+            return {};
+        s.hash = 14695981039346656037ull;
+        const auto hash = [&](const void *data, std::size_t size) {
+            auto *bytes = static_cast<const unsigned char *>(data);
+            for (std::size_t i = 0; i < size; ++i)
+            {
+                s.hash ^= bytes[i];
+                s.hash *= 1099511628211ull;
+            }
+        };
+        hash(vertices.data(), vertices.size() * sizeof(vertices[0]));
+        hash(faces.data(), faces.size() * sizeof(faces[0]));
+        return s;
+    }
+    catch (...)
+    {
+        return {};
+    }
+}
+} // namespace CorridorMemory
