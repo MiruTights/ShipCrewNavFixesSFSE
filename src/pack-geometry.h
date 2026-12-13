@@ -18,7 +18,7 @@ struct Mesh
 {
     std::vector<Tri> faces;
     Box bounds{};
-    std::uintptr_t shape = 0, tree = 0;
+    std::uintptr_t shape = 0, tree = 0, sourceNode = 0;
     bool rotated = false, hasTransform = false;
     std::array<float, 16> world{};
 };

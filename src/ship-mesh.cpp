@@ -598,6 +598,8 @@ void FilterCutCandidates(FinalCutState &cut, const void *cutEntry, const Positio
 bool g_finalizePanels = false, g_splitPanels = false, g_packGeometry = false, g_packYaw = false;
 struct PanelRecord
 {
+    ObstacleAdapter::Reference source{};
+    bool consumed = false;
     std::uintptr_t box{}, sibling{}, view{};
     unsigned ref{};
     ULONGLONG tick{};
@@ -619,6 +621,8 @@ void RecordPanel(std::uintptr_t box, unsigned ref, const CutVolume &v, std::uint
 {
     PanelRecord r{};
     r.box = box;
+    if (g_obstacle)
+        r.source = g_obstacle->reference;
     r.ref = ref;
     r.bounds = v;
     r.split = g_splitPanels;
@@ -629,9 +633,39 @@ void RecordPanel(std::uintptr_t box, unsigned ref, const CutVolume &v, std::uint
         !ReadCutVolume(r.sibling, r.authored))
         r.sibling = 0;
     const std::lock_guard lock(g_panelMutex);
-    std::erase_if(g_panels, [&](const auto &item) { return r.tick > item.second.tick + 30000; });
-    if (g_panels.size() < 512)
+    std::erase_if(g_panels, [&](const auto &item) {
+        return r.tick > item.second.tick + ((item.second.split || !item.second.packs.empty()) ? 120000 : 30000);
+    });
+    if (g_panels.size() >= 512 && !g_panels.contains(box))
+    {
+        auto it =
+            std::find_if(g_panels.begin(), g_panels.end(), [](const auto &kv) { return kv.second.consumed; });
+        if (it != g_panels.end())
+            g_panels.erase(it);
+    }
+    if (g_panels.size() < 512 || g_panels.contains(box))
         g_panels[box] = r;
+}
+// Reuse only an active reference and a physical first half independently
+// confirmed in the current engine job. Never revive a historical view address.
+bool VerifyPanel(const PanelRecord &r) noexcept
+{
+    const auto &a = r.source;
+    if (!a.address || !r.ref || r.ref != a.id)
+        return false;
+    if (r.split ? a.baseType != 0x29 : (a.baseType != 0x2B || r.packs.empty()))
+        return false;
+    auto b = ObstacleAdapter::Capture(a.address, [](auto p, auto &v) { return Read(p, v); });
+    if (!b || b->id != a.id || b->base != a.base || b->baseId != a.baseId || b->cell != a.cell ||
+        b->cellId != a.cellId || b->flags != a.flags)
+        return false;
+    Position pos{}, angles{};
+    if (!Read(a.address + 0x8C, pos) || !Read(a.address + 0x80, angles))
+        return false;
+    for (unsigned i = 0; i < 3; ++i)
+        if (!(std::abs(pos[i] - a.position[i]) < .001f && std::abs(angles[i] - a.angles[i]) < .001f))
+            return false;
+    return true;
 }
 void BindPanel(std::uintptr_t view, const void *entry)
 {
@@ -640,7 +674,7 @@ void BindPanel(std::uintptr_t view, const void *entry)
         return;
     const std::lock_guard lock(g_panelMutex);
     for (auto &[_, r] : g_panels)
-        if (r.sibling == id)
+        if (!r.consumed && r.sibling == id)
         {
             CutVolume v{};
             if (ReadCutVolume(id, v) && SamePanel(v, r.authored))
@@ -805,6 +839,7 @@ bool HookCollisionPredicate(void *body)
                                                       context.node, g_image, false, g_packYaw);
                 const auto sameClass = std::count_if(g_obstacle->packs.begin(), g_obstacle->packs.end(),
                                                      [&](const auto &v) { return v.rotated == pack.rotated; });
+                pack.sourceNode = context.node;
                 if (std::string_view(why) == "ok" && sameClass < 4)
                     g_obstacle->packs.push_back(std::move(pack));
             }
@@ -964,11 +999,22 @@ bool HookObstacleSource(void *reference, const void *transform, std::uint8_t typ
                 {
                     record.tick = GetTickCount64();
                     record.ref = g_obstacle->reference.id;
+                    record.source = g_obstacle->reference;
                     record.packs = std::move(g_obstacle->packs);
                     const std::lock_guard lock(g_panelMutex);
-                    std::erase_if(g_panels,
-                                  [&](const auto &item) { return record.tick > item.second.tick + 30000; });
-                    if (g_panels.size() < 512)
+                    std::erase_if(g_panels, [&](const auto &item) {
+                        return record.tick >
+                               item.second.tick +
+                                   ((item.second.split || !item.second.packs.empty()) ? 120000 : 30000);
+                    });
+                    if (g_panels.size() >= 512 && !g_panels.contains(record.box))
+                    {
+                        auto stale = std::find_if(g_panels.begin(), g_panels.end(),
+                                                  [](const auto &kv) { return kv.second.consumed; });
+                        if (stale != g_panels.end())
+                            g_panels.erase(stale);
+                    }
+                    if (g_panels.size() < 512 || g_panels.contains(record.box))
                         g_panels[record.box] = std::move(record);
                 }
             }
@@ -981,7 +1027,7 @@ bool HookObstacleSource(void *reference, const void *transform, std::uint8_t typ
             std::uintptr_t old = 0, box = 0;
             CutVolume v{};
             CutVolume second{};
-            (void)ConvertPanel(*g_obstacle, output + lists[0], old, box, v, second);
+            ConvertPanel(*g_obstacle, output + lists[0], old, box, v, second);
             if (box && g_finalizePanels)
                 try
                 {
@@ -1143,6 +1189,7 @@ struct PanelBatch
             count > kMaxMeshCount || !Read(job + 0x10, components))
             return;
         std::map<std::uintptr_t, bool> present;
+        std::vector<CutVolume> activeVolumes;
         for (unsigned i = 0; i < count; ++i)
         {
             auto component = components + i * 0x98;
@@ -1172,6 +1219,9 @@ struct PanelBatch
                     std::uintptr_t id = 0;
                     if (!Read(h.entries + k * 8, id))
                         return;
+                    CutVolume current{};
+                    if (!deferred && ReadCutVolume(id, current))
+                        activeVolumes.push_back(current);
                     if (auto it = records.find(id); it != records.end())
                     {
                         CutVolume v{};
@@ -1195,7 +1245,18 @@ struct PanelBatch
             {
                 if (pass && r.packs.empty())
                     continue;
-                if (GetTickCount64() - r.tick > 30000 || r.view == UINTPTR_MAX || (r.view && r.view != view))
+                const auto age = GetTickCount64() - r.tick;
+                const bool replay = r.consumed || age > 30000;
+                if (replay)
+                {
+                    if (age > 120000 || !present.contains(id))
+                        continue;
+                    if (!VerifyPanel(r))
+                    {
+                        continue;
+                    }
+                }
+                else if (r.view == UINTPTR_MAX || (r.view && r.view != view))
                     continue;
                 const auto it = present.find(id);
                 if (it == present.end() && r.view != view)
@@ -1228,6 +1289,15 @@ struct PanelBatch
                     {
                         if (shape.rotated != (pass == 1))
                             continue;
+                        if (replay)
+                        {
+                            std::array<float, 16> m{};
+                            if (!shape.hasTransform || !shape.sourceNode || !Read(shape.sourceNode + 0x80, m) ||
+                                m != shape.world)
+                            {
+                                continue;
+                            }
+                        }
                         const auto floor = PackFloor(view, shape);
                         const auto parts =
                             floor ? PackGeometry::Parts(shape, *floor) : std::vector<PackGeometry::Box>{};
@@ -1252,6 +1322,12 @@ struct PanelBatch
                         for (std::size_t j = 0; j < parts.size(); ++j)
                         {
                             const auto box = pending[j];
+                            CutVolume piece{};
+                            piece.meshMin = parts[j].lo;
+                            piece.meshMax = parts[j].hi;
+                            if (replay && std::ranges::any_of(activeVolumes,
+                                                              [&](const auto &v) { return SamePanel(v, piece); }))
+                                continue;
                             entries.push_back(box);
                             ++packCount;
                         }
@@ -1261,8 +1337,12 @@ struct PanelBatch
                 if (entries.size() + unsigned(!active) + unsigned(r.split) > 4096)
                     continue;
                 const auto add = active ? id : it != present.end() ? id : create(r.bounds);
-                const auto other = r.split ? create(r.second) : 0;
-                if (!add || (r.split && !other))
+                bool needsOther = r.split;
+                if (replay &&
+                    std::ranges::any_of(activeVolumes, [&](const auto &v) { return SamePanel(v, r.second); }))
+                    needsOther = false;
+                const auto other = needsOther ? create(r.second) : 0;
+                if (!add || (needsOther && !other))
                     continue;
                 if (!active)
                     entries.push_back(add);
@@ -1279,7 +1359,16 @@ struct PanelBatch
                 {
                     auto it = g_panels.find(id);
                     if (it != g_panels.end() && it->second.tick == r.tick && it->second.ref == r.ref)
-                        g_panels.erase(it);
+                    {
+                        if (r.split || !r.packs.empty())
+                        {
+                            it->second.consumed = true;
+                            it->second.view = 0;
+                            it->second.sibling = 0;
+                        }
+                        else
+                            g_panels.erase(it);
+                    }
                 }
         }
         NativeArrayHeader now{};

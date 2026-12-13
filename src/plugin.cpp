@@ -1,3 +1,4 @@
+#include "wander-center.h"
 #include "actor-history.h"
 #include "SFSE/SFSE.h"
 #include "RE/Starfield.h"
@@ -12,6 +13,7 @@ void Install(std::uintptr_t, REL::Trampoline &);
 #include "arc-clearance.h"
 #include "ship-corridor.h"
 #include "route-guard.h"
+#include "route-area.h"
 #include "deck-branch.h"
 #include "local-branch.h"
 #include "approach.h"
@@ -113,6 +115,7 @@ struct FollowerBinding
 {
     std::uintptr_t type = 0, interfaceType = 0, controller = 0;
 };
+bool g_partialDeck = false;
 struct Pending
 {
     std::uintptr_t request;
@@ -262,6 +265,7 @@ std::uintptr_t MovementActor(std::uintptr_t owner) noexcept
                ? actor
                : 0;
 }
+#include "ship-wander.inl"
 void HookSetup(void *actor, void *const *requestSlot, const void *start, const void *goal, float radius,
                std::uint8_t flags, const void *auxiliary)
 {
@@ -314,6 +318,9 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
         pending.serial = ++g_serial;
         g_pending.Register(pending);
     }
+    ShipWander::Registered(pending);
+    ShipWander::Restart::Invalidate(pending);
+    WanderEndpoints::Register(pending);
 }
 bool GameType(std::uintptr_t type)
 {
@@ -480,6 +487,7 @@ Pending FindSearch(void *context)
 using RouteGuard::Point;
 struct CheckedRoute
 {
+    RouteArea::Keys area;
     std::uint64_t inheritedFrom = 0;
     std::uint64_t serial = 0, created = 0;
     std::uintptr_t request = 0, solution = 0;
@@ -488,31 +496,36 @@ struct CheckedRoute
     std::vector<Point> path;
     RouteGuard::Progress progress{};
 };
+std::optional<CorridorMemory::Stamp> AreaStamp(const CheckedRoute &r, RouteArea::Keys &keys)
+{
+    return CorridorMemory::Capture<false>(
+        CorridorFeedback::Portal{r.mesh.stamp.mesh},
+        [](std::uintptr_t a, void *p, std::size_t size) {
+            SIZE_T n = 0;
+            return a && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(a), p, size, &n) &&
+                   n == size;
+        },
+        [&](const auto &v, const auto &f) { keys = RouteArea::Scan(r.path, v, f); });
+}
+void SaveArea(CheckedRoute &r)
+{
+    r.area.clear();
+    auto live = AreaStamp(r, r.area);
+    if (!live || *live != r.mesh.stamp)
+        r.area.clear();
+}
 std::mutex g_guardLock;
 ActorHistory<CheckedRoute, 8> g_checked;
+ActorHistory<CheckedRoute, 8> g_partial;
 
 Point XYZ(const Location &l)
 {
     return {l.x, l.y, l.z};
 }
+bool ReadRoutePoints(std::uintptr_t solution, std::vector<Point> &points, bool allowPartial = true);
 bool ReadRoute(std::uintptr_t solution, std::vector<Point> &points)
 {
-    unsigned count = 0, capacity = 0;
-    std::uintptr_t data = 0;
-    std::uint8_t flag = 1;
-    if (!solution || !Read(solution + 0xA4, flag) || flag || !Read(solution + 0x90, count) || count < 2 ||
-        count > 256 || !Read(solution + 0x94, capacity) || capacity < count || !Read(solution + 0x98, data) ||
-        !data)
-        return false;
-    points.reserve(count);
-    for (unsigned i = 0; i < count; ++i)
-    {
-        Location l{};
-        if (!Read(data + i * kDetailedPointStride, l) || !Valid(l) || l.origin != UINT32_MAX)
-            return false;
-        points.push_back(XYZ(l));
-    }
-    return true;
+    return ReadRoutePoints(solution, points, false);
 }
 void RememberRoute(const Pending &p, std::uintptr_t solution, const CorridorMemory::Verified &mesh)
 {
@@ -526,8 +539,28 @@ void RememberRoute(const Pending &p, std::uintptr_t solution, const CorridorMemo
     saved.created = GetTickCount64();
     saved.progress.tick = saved.created;
     saved.mesh = mesh;
+    SaveArea(saved);
     std::lock_guard lock(g_guardLock);
     g_checked.Push(p.actorID, std::move(saved));
+}
+bool ReadRoutePoints(std::uintptr_t solution, std::vector<Point> &points, bool allowPartial)
+{
+    unsigned count = 0, capacity = 0;
+    std::uintptr_t data = 0;
+    std::uint8_t flag = 1;
+    if (!solution || !Read(solution + 0xA4, flag) || flag > unsigned(allowPartial) ||
+        !Read(solution + 0x90, count) || count < 2 || count > 256 || !Read(solution + 0x94, capacity) ||
+        capacity < count || !Read(solution + 0x98, data) || !data)
+        return false;
+    points.reserve(count);
+    for (unsigned i = 0; i < count; ++i)
+    {
+        Location l{};
+        if (!Read(data + i * kDetailedPointStride, l) || !Valid(l) || l.origin != UINT32_MAX)
+            return false;
+        points.push_back(XYZ(l));
+    }
+    return true;
 }
 bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
 {
@@ -542,6 +575,35 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
     }
     const bool found = g_segment(context, first, last);
 
+    if (g_partialDeck && !found && pending.serial && g_segmentState.routeMesh &&
+        g_segmentState.retryRequest == pending.request && first == 0 && last == 1 && g_segmentState.fullChain &&
+        pending.retry.ship && pending.retry.cabin &&
+        (g_segmentState.crossDeckProof || std::abs(pending.goal.z - pending.start.z) <= .25f))
+    {
+        try
+        {
+            CheckedRoute r{};
+            r.solution = Ptr(reinterpret_cast<std::uintptr_t>(context) + 0x40);
+            std::uint8_t flag = 0;
+            if (r.solution && Read(r.solution + 0xA4, flag) && flag == 1 && ReadRoutePoints(r.solution, r.path) &&
+                r.path.size() >= 6 && (g_segmentState.crossDeckProof || r.path.size() >= 12) &&
+                std::abs(r.path.back()[2] - pending.goal.z) <= .45f)
+            {
+                r.serial = pending.serial;
+                r.request = pending.request;
+                r.created = GetTickCount64();
+                r.progress.tick = r.created;
+                r.goal = XYZ(pending.goal);
+                r.mesh = *g_segmentState.routeMesh;
+                SaveArea(r);
+                std::lock_guard lock(g_guardLock);
+                g_partial.Push(pending.actorID, std::move(r));
+            }
+        }
+        catch (...)
+        {
+        }
+    }
     if (found && pending.serial && g_segmentState.routeMesh && g_segmentState.routeSmoothed &&
         g_segmentState.retryRequest == pending.request && first == 0 && last == 1)
     {
@@ -669,7 +731,7 @@ ShipCorridor::Proof AuditShipCorridor(std::uintptr_t data, unsigned count, const
             }
         }
         if (checked && g_segmentState.routeMesh && !g_segmentState.feedbackUsed &&
-            checked.maxZ - checked.minZ < .70f)
+            (checked.maxZ - checked.minZ < .70f || (g_segmentState.retryRequest && g_segmentState.attempt <= 2)))
         {
             try
             {
@@ -779,6 +841,7 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
             feedback.memory = saved;
     }
     const auto previousFeedback = std::exchange(g_feedbackFilter, reuse ? &feedback : nullptr);
+
     const bool found = g_graph(context, start, goal, badNodes, triangles, exclusions, controls);
 
     g_feedbackFilter = previousFeedback;
@@ -1126,15 +1189,20 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
     const auto priorCollect = std::exchange(g_collectCorridorRetry, feedbackEligible);
     if (feedbackEligible)
         Smoothing::ResetRetryPortal();
+    if (!partialInput)
+        WanderEndpoints::Slope(context, goal, triangles);
     const bool found = g_smooth(context, start, goal, badNodes, triangles, exclusions, partialInput);
     auto proposal = feedbackEligible ? Smoothing::TakeRetryPortal() : std::optional<CorridorFeedback::Portal>{};
     g_collectCorridorRetry = priorCollect;
     unsigned badAfterNative = UINT32_MAX;
     auto &tr = g_segmentState;
     bool localProposal = false;
-    if (!found && !crossDeck && align && !partialInput && tr.local && tr.routeMesh && !tr.feedbackUsed &&
-        tr.serial == pending.serial && tr.retryRequest == pending.request && known && !reasons.overflow &&
-        Read(reasons.list, badAfterNative) && badAfterNative > originalBad && badAfterNative <= 16384)
+    const bool deckFallback = crossDeck && crossVerified && feedbackEligible && !proposal && !tr.reusedFeedback &&
+                              tr.attempt <= 2 && std::abs(pending.goal.z - pending.start.z) > 1.5f;
+    if (!found && (!crossDeck || deckFallback) && align && !partialInput && tr.local && tr.routeMesh &&
+        !tr.feedbackUsed && tr.serial == pending.serial && tr.retryRequest == pending.request && known &&
+        !reasons.overflow && Read(reasons.list, badAfterNative) && badAfterNative > originalBad &&
+        badAfterNative <= 16384)
     {
         try
         {
@@ -1159,6 +1227,23 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
             {
                 auto pick = LocalBranch::Select(snap.mesh, snap.path, snap.faces, snap.vertices, blocked,
                                                 cornerRadius, pending.start.z);
+                if (deckFallback && !pick.steps)
+                {
+                    pick = LocalBranch::Select(snap.mesh, snap.path, snap.faces, snap.vertices, blocked,
+                                               cornerRadius, pending.goal.z);
+                }
+                if (deckFallback && !pick.steps)
+                {
+                    for (float floor : {pending.start.z, pending.goal.z})
+                    {
+                        pick = LocalBranch::AroundGroup(snap.mesh, snap.path, snap.faces, snap.vertices, blocked,
+                                                        cornerRadius, floor);
+                        if (pick.steps)
+                        {
+                            break;
+                        }
+                    }
+                }
                 const auto live =
                     pick.steps ? CaptureFeedbackMesh(pick.edge) : std::optional<CorridorMemory::Stamp>{};
                 localProposal = live && *live == tr.routeMesh->stamp;
@@ -1181,6 +1266,23 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
         const bool stable = live && tr.branchStamp && *live == *tr.branchStamp;
         if (stable && candidate.length)
             proposal = edge;
+        else if (tr.local && tr.routeMesh && deltaZ > 1.5f)
+        {
+            try
+            {
+                const auto &snap = *tr.local;
+                float width = std::max(.05f, std::max(EffectiveWidth(tr.stockWidth, g_edgeWidthCap),
+                                                      EffectiveWidth(tr.stockWidth, g_requestFilterWidthCap)));
+                auto alt = DeckBranch::OtherRamp(snap.mesh, snap.path, snap.faces, snap.vertices, pending.start.z,
+                                                 pending.goal.z, width, edge.pathIndex);
+                auto stamp = alt.length ? CaptureFeedbackMesh(alt.portal) : std::optional<CorridorMemory::Stamp>{};
+                if (stamp && *stamp == tr.routeMesh->stamp)
+                    proposal = alt.portal;
+            }
+            catch (...)
+            {
+            }
+        }
     }
     if (!found && (feedbackEligible || localProposal) && proposal &&
         Read(reinterpret_cast<std::uintptr_t>(badNodes), badAfterNative) && badAfterNative >= originalBad &&
@@ -1284,6 +1386,8 @@ SwapSnapshot FollowerSnapshot(std::uintptr_t follower)
     Read(follower + 0x240, solution);
     return Snapshot(request, solution);
 }
+// Input is the final point after native Wander shortening, in ship space.
+#include "wander-endpoints.inl"
 // Only the normal replacement call. The caller owns both queued slots and releases them
 // after the void install call. Never retain a native pointer by changing a reference count.
 struct Splice
@@ -1340,8 +1444,132 @@ void PromoteRoute(const Pending &child, std::uintptr_t agent, const Splice &spli
     saved.path = std::move(active);
     // Keep original age and mesh signature. The local prefix has a new distance origin.
     saved.progress = {0, saved.created};
+    SaveArea(saved);
     std::lock_guard lock(g_guardLock);
     g_checked.Push(child.actorID, std::move(saved));
+}
+// A child may carry a splice of the parent's native partial route.
+// Fallback for a verified ancestor when the immediate native splice was not retained.
+void BindFullPrefix(const Pending &p, std::uintptr_t agent, std::uintptr_t solution)
+{
+    if (!p.serial || !p.parentSerial || !solution || p.follower != agent || !p.retry.ship || !p.retry.cabin)
+        return;
+    std::vector<Point> path;
+    if (!ReadRoute(solution, path) || path.size() < 7 || RouteGuard::Distance(path.back(), XYZ(p.goal)) > .24f)
+        return;
+    const auto now = GetTickCount64();
+    std::vector<CheckedRoute> sources;
+    {
+        std::lock_guard lock(g_guardLock);
+        for (const auto &r : g_checked.For(p.actorID))
+        {
+            if (r.serial == p.serial && r.solution == solution)
+                return;
+            if (r.serial && r.serial < p.serial && !r.inheritedFrom && now - r.created <= 1500 &&
+                RouteGuard::Distance(r.goal, XYZ(p.goal)) <= .015f)
+                sources.push_back(r);
+        }
+    }
+    std::sort(sources.begin(), sources.end(), [](auto &a, auto &b) { return a.created > b.created; });
+    for (auto &r : sources)
+    {
+        if (!SameFamily(p, r.serial))
+            continue;
+        unsigned tail = 0;
+        const char *reason = "";
+        bool ok = RouteArea::PrefixMatch(r.path, path, tail, reason) != 0;
+        if (!ok)
+            continue;
+        auto proof = RequestOwnership(p);
+        if (!proof.shipLocal || !proof.actor || !proof.held || !proof.cell)
+            return;
+        auto live = AreaStamp(r, r.area);
+        if (!live || *live != r.mesh.stamp)
+        {
+            return;
+        }
+        r.inheritedFrom = r.serial;
+        r.serial = p.serial;
+        r.request = p.request;
+        r.solution = solution;
+        r.path = std::move(path);
+        r.progress = {0, r.created};
+        SaveArea(r);
+        std::lock_guard lock(g_guardLock);
+        g_checked.Push(p.actorID, std::move(r));
+        return;
+    }
+}
+void BindShort(const Pending &p, std::uintptr_t solution)
+{
+    if (!p.parentSerial || !p.serial || !solution)
+        return;
+    unsigned count = 0;
+    if (!Read(solution + 0x90, count) || count < 3 || count > 4)
+        return;
+    std::vector<Point> path;
+    if (!ReadRoute(solution, path))
+        return;
+    CheckedRoute r{};
+    const auto now = GetTickCount64();
+    {
+        std::lock_guard lock(g_guardLock);
+        for (const auto &x : g_checked.For(p.actorID))
+        {
+            if (x.serial == p.serial && x.solution == solution)
+                return;
+            if (x.serial && x.serial < p.serial && !x.inheritedFrom && now - x.created <= 500 &&
+                x.created >= r.created && RouteArea::Short(x.path, path))
+                r = x;
+        }
+    }
+    if (!r.serial || !SameFamily(p, r.serial))
+        return;
+    auto proof = RequestOwnership(p);
+    if (!proof.shipLocal || !proof.actor || !proof.held || !proof.cell)
+        return;
+    auto stamp = AreaStamp(r, r.area);
+    if (!stamp || *stamp != r.mesh.stamp)
+        return;
+    r.inheritedFrom = r.serial;
+    r.serial = p.serial;
+    r.request = p.request;
+    r.solution = solution;
+    r.path = std::move(path);
+    r.progress = {0, r.created};
+    SaveArea(r);
+    std::lock_guard lock(g_guardLock);
+    g_checked.Push(p.actorID, std::move(r));
+}
+void BindPartial(const Pending &p, std::uintptr_t solution)
+{
+    if (!g_partialDeck || !p.parentSerial || !p.serial || !solution)
+        return;
+    std::uint8_t flag = 0;
+    std::vector<Point> path;
+    if (!Read(solution + 0xA4, flag) || flag != 1 || !ReadRoutePoints(solution, path) || path.size() < 6 ||
+        std::abs(path.back()[2] - p.goal.z) > .45f)
+        return;
+    CheckedRoute saved{};
+    const auto now = GetTickCount64();
+    {
+        std::lock_guard lock(g_guardLock);
+        for (auto &r : g_partial.For(p.actorID))
+            if (r.serial && r.serial < p.serial && !r.inheritedFrom && now - r.created < 30000 &&
+                r.created >= saved.created && RouteGuard::Suffix(r.path, path) >= 4)
+                saved = r;
+    }
+    if (!saved.serial || !SameFamily(p, saved.serial))
+        return;
+    saved.inheritedFrom = saved.serial;
+    saved.serial = p.serial;
+    saved.request = p.request;
+    saved.solution = solution;
+    saved.path = std::move(path);
+    saved.progress = {0, now};
+    SaveArea(saved);
+    std::lock_guard lock(g_guardLock);
+    g_partial.Push(p.actorID, std::move(saved));
 }
 bool PreserveRoute(std::uintptr_t agent, const void *requestSlot, const void *solutionSlot)
 {
@@ -1352,19 +1580,25 @@ bool PreserveRoute(std::uintptr_t agent, const void *requestSlot, const void *so
     const bool linked = old.request && old.request != next.request;
     // Prove ownership on the live parent. A declined child must never enter the pending table.
     auto p = FindPending(linked ? old.request : next.request);
+
     if (!p.serial)
         return false;
     RouteGuard::Decision d;
     auto now = GetTickCount64();
     std::uint64_t age = 0;
     Point here{};
-    if (!old.pathKnown || old.flag || old.solution == next.solution)
+    const bool partial = g_partialDeck && old.flag == 1 && old.count >= 6 && p.retry.ship && p.retry.cabin;
+    if (!old.pathKnown || (old.flag && !partial) || old.solution == next.solution)
+    {
         return false;
+    }
     if (!old.requestKnown || !next.requestKnown || (!linked && old.request != next.request) ||
         old.vtable != p.vtable || agent != p.follower || next.goal.origin != UINT32_MAX ||
         p.goal.origin != UINT32_MAX || next.last.origin != UINT32_MAX ||
         RouteGuard::Distance(XYZ(next.goal), XYZ(p.goal)) > .015f)
+    {
         return false;
+    }
     if (linked)
     {
         auto known = FindPending(next.request);
@@ -1372,49 +1606,89 @@ bool PreserveRoute(std::uintptr_t agent, const void *requestSlot, const void *so
             next.first.origin != UINT32_MAX || !RequestIdentity::Same(old.goal, next.goal) ||
             RequestIdentity::Check(next.start, p.goal, next.start, next.goal, p.vtable, next.vtable, 0, {}) !=
                 RequestIdentity::Match::exact)
+        {
             return false;
+        }
     }
     auto proof = RequestOwnership(p);
     if (!proof.held || !proof.actor || !proof.cell || !proof.shipLocal || !Read(p.actor + 0x8C, here))
+    {
         return false;
+    }
     CheckedRoute saved;
     {
         std::lock_guard lock(g_guardLock);
-        for (auto &r : g_checked.For(p.actorID))
+        for (auto &r : (partial ? g_partial : g_checked).For(p.actorID))
             if (r.serial == p.serial && r.request == p.request && r.solution == old.solution &&
                 r.created >= saved.created)
                 saved = r;
     }
     if (!saved.serial)
+    {
         return false;
+    }
     if (linked && !(RouteGuard::Distance(here, XYZ(next.start)) <= 1.f))
+    {
         return false;
+    }
     age = now - saved.created;
     if (age > 30000)
+    {
         return false;
+    }
     std::vector<Point> path;
-    if (!ReadRoute(old.solution, path) || path != saved.path)
+    if (!(partial ? ReadRoutePoints(old.solution, path) : ReadRoute(old.solution, path)) || path != saved.path)
+    {
         return false;
-    d = RouteGuard::Check(path, here, XYZ(next.goal), saved.goal, XYZ(next.last), saved.progress, now);
+    }
+    if (partial)
+    {
+        d = RouteGuard::Partial(path, here, XYZ(next.goal), saved.goal, XYZ(next.last), saved.progress, now);
+    }
+    else
+        d = RouteGuard::Check(path, here, XYZ(next.goal), saved.goal, XYZ(next.last), saved.progress, now);
     if (!d.keep)
+    {
         return false;
-    auto live = CaptureFeedbackMesh(saved.mesh.portal);
-    if (!live || *live != saved.mesh.stamp)
+    }
+    const char *validation = "whole_mesh";
+    bool same = false;
+    {
+        const RouteArea::Keys empty;
+        same = RouteArea::Refresh(
+            saved.mesh.stamp, path, d.offset <= .32f ? saved.area : empty, d.edge,
+            [](std::uintptr_t addr, void *dst, std::size_t bytes) {
+                SIZE_T n = 0;
+                return addr &&
+                       ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(addr), dst, bytes,
+                                         &n) &&
+                       n == bytes;
+            },
+            validation);
+    }
+    if (!same)
+    {
         return false;
+    }
     auto check = FollowerSnapshot(agent);
     auto queued = SlotSnapshot(requestSlot, solutionSlot);
-    if (check.solution != old.solution || check.request != p.request || !check.requestKnown ||
-        check.goal.origin != UINT32_MAX || RouteGuard::Distance(XYZ(check.goal), saved.goal) > .015f ||
-        queued.request != next.request || !queued.requestKnown || !RequestIdentity::Same(queued.goal, next.goal) ||
+    if ((partial && (!check.pathKnown || check.flag != 1)) || check.solution != old.solution ||
+        check.request != p.request || !check.requestKnown || check.goal.origin != UINT32_MAX ||
+        RouteGuard::Distance(XYZ(check.goal), saved.goal) > .015f || queued.request != next.request ||
+        !queued.requestKnown || !RequestIdentity::Same(queued.goal, next.goal) ||
         queued.solution != next.solution || !queued.pathKnown || queued.flag != 1)
+    {
         return false;
+    }
     {
         std::lock_guard lock(g_guardLock);
-        for (auto &r : g_checked.For(p.actorID))
+        for (auto &r : (partial ? g_partial : g_checked).For(p.actorID))
             if (r.serial == saved.serial && r.solution == saved.solution && r.created == saved.created)
                 r.progress = saved.progress;
     }
-    return true;
+    {
+        return true;
+    }
 }
 void HookInstall(void *follower, const void *requestSlot, const void *solutionSlot, std::uintptr_t caller)
 {
@@ -1428,7 +1702,8 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
         bool keep = false;
         try
         {
-            keep = PreserveRoute(agent, requestSlot, solutionSlot);
+            keep = WanderEndpoints::Keep(agent, requestSlot, solutionSlot) ||
+                   PreserveRoute(agent, requestSlot, solutionSlot);
         }
         catch (...)
         {
@@ -1447,6 +1722,10 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
                 pending = InheritOwnedRequest(agent, request);
         },
         [&] {
+            auto installed = FollowerSnapshot(agent);
+            ShipWander::Restart::Installed(agent, installed.request, installed.solution);
+            if (caller == 0x271248A)
+                WanderEndpoints::Installed(agent, installed);
             if (pending.serial)
             {
                 std::uintptr_t activeRequest = 0, activeSolution = 0;
@@ -1457,6 +1736,9 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
                     try
                     {
                         PromoteRoute(pending, agent, splice, activeSolution);
+                        BindFullPrefix(pending, agent, activeSolution);
+                        BindShort(pending, activeSolution);
+                        BindPartial(pending, activeSolution);
                     }
                     catch (...)
                     {
@@ -1698,6 +1980,7 @@ bool InstallWidthCap(float cap, REL::Trampoline &trampoline, std::uintptr_t rva,
     const bool flushed = FlushInstructionCache(process, reinterpret_cast<const void *>(site), entry.size());
     return protectionRestored && flushed;
 }
+#include "wander-install.inl"
 } // namespace
 SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
 {
@@ -1731,6 +2014,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
         Matches(kSmoothFallbackSquare + kSmoothFallbackSquareBytes.size(), kSmoothFallbackContinuation) &&
         Matches(kSmoothFallbackCompareSite, kSmoothFallbackCompare);
 
+    ShipWander::Height::Load(PluginIni());
     const auto cap = ReadWidthCap(PluginIni());
     if (!forwardChecks || trampoline.free_size() < 3500 ||
         (cap > 0 && (!smoothingSites || !Matches(kEdgeWidthCompare, kOriginalWidthCompare) ||
@@ -1797,5 +2081,6 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
 
     trampoline.write_call<5>(g_base + 0x27122FA, HookLocalReplacement);
     ShipMesh::Install(g_base, trampoline);
+    InstallShipWander(trampoline);
     return true;
 }

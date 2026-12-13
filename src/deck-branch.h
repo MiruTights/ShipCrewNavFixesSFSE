@@ -13,7 +13,7 @@ struct Candidate
 // A hint for one retry, never a substitute for engine filters or smoothing.
 inline Candidate Select(std::uintptr_t mesh, std::span<const unsigned> path,
                         std::span<const SeamWeld::Triangle> faces, std::span<const SeamWeld::Vertex> vertices,
-                        float startZ, float endZ, float width)
+                        float startZ, float endZ, float width, unsigned specific = UINT32_MAX)
 {
     Candidate out;
     if (!mesh || path.size() < 3 || faces.size() > 65535 || !std::isfinite(width) ||
@@ -35,7 +35,9 @@ inline Candidate Select(std::uintptr_t mesh, std::span<const unsigned> path,
                 const auto &a = vertices[f.vertices[j]];
                 const auto &b = vertices[f.vertices[(j + 1) % 3]];
                 const float rise = std::abs(a.z - b.z);
-                if (rise < .4f || rise <= best || std::min(a.z, b.z) > mid || std::max(a.z, b.z) < mid)
+                if (specific != UINT32_MAX
+                        ? i != specific
+                        : (rise < .4f || rise <= best || std::min(a.z, b.z) > mid || std::max(a.z, b.z) < mid))
                     continue;
                 for (unsigned k = 0; k < 3; ++k)
                     if (g.neighbors[k] == u && g.vertices[k] == f.vertices[(j + 1) % 3] &&
@@ -44,7 +46,7 @@ inline Candidate Select(std::uintptr_t mesh, std::span<const unsigned> path,
                     {
                         out.portal = {mesh, u, j, v, k, i};
                         out.portal.reason = 2;
-                        best = rise;
+                        best = std::max(.001f, rise);
                     }
             }
     }
@@ -95,5 +97,52 @@ inline Candidate Select(std::uintptr_t mesh, std::span<const unsigned> path,
         }
     }
     return out;
+}
+} // namespace DeckBranch
+
+namespace DeckBranch
+{
+inline Candidate OtherRamp(std::uintptr_t mesh, std::span<const unsigned> path,
+                           std::span<const SeamWeld::Triangle> faces, std::span<const SeamWeld::Vertex> verts,
+                           float from, float to, float width, unsigned skip)
+{
+    Candidate result;
+    if (!mesh || path.size() > 16384 || !(std::abs(from - to) > 1.5f) ||
+        !ShipCorridor::Validate(path, faces, verts, path.front(), path.back()))
+        return result;
+    struct Option
+    {
+        unsigned i;
+        float z, rise;
+    };
+    std::vector<Option> options;
+    for (unsigned i = 0; i + 1 < path.size(); ++i)
+    {
+        if (i == skip || path[i] == path[i + 1])
+            continue;
+        auto &f = faces[path[i]];
+        for (unsigned j = 0; j < 3; ++j)
+            if (f.neighbors[j] == path[i + 1])
+            {
+                auto &a = verts[f.vertices[j]];
+                auto &b = verts[f.vertices[(j + 1) % 3]];
+                float z = (a.z + b.z) * .5f, rise = std::abs(a.z - b.z);
+                float t = (z - from) / (to - from);
+                if (rise >= .12f && t > 0 && t < 1)
+                    options.push_back({i, z, rise});
+            }
+    }
+    std::stable_sort(options.begin(), options.end(), [](auto a, auto b) { return a.rise > b.rise; });
+    std::vector<float> tried;
+    for (auto opt : options)
+    {
+        if (std::any_of(tried.begin(), tried.end(), [&](float z) { return std::abs(opt.z - z) < .60f; }))
+            continue;
+        tried.push_back(opt.z);
+        result = Select(mesh, path, faces, verts, from, to, width, opt.i);
+        if (result.length || tried.size() >= 4)
+            break;
+    }
+    return result;
 }
 } // namespace DeckBranch

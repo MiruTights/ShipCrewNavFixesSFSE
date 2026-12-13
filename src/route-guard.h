@@ -91,3 +91,39 @@ inline Decision Check(std::span<const Point> path, Point actor, Point goal, Poin
     return d;
 }
 } // namespace RouteGuard
+
+namespace RouteGuard
+{
+// The partial endpoint is only a progress reference. Never relabel a path as complete.
+inline Decision Partial(std::span<const Point> path, Point here, Point goal, Point original, Point incoming,
+                        Progress &progress, std::uint64_t now)
+{
+    Decision d{};
+    if (path.size() < 6 || !(Distance(goal, original) <= .015f))
+    {
+        d.reason = "partial_identity";
+        return d;
+    }
+    const auto end = path.back();
+    // Prefer a route reaching the correct deck over a dead end below it.
+    // Also catch a large regression after reaching the landing.
+    const float left = Distance(end, goal), other = Distance(incoming, goal);
+    const float dz = std::abs(incoming[2] - goal[2]);
+    const bool wrongDeck = dz >= 1.5f && left <= other + dz && left < Distance(here, goal);
+    const bool retreat = std::abs(here[2] - goal[2]) < .8f && other > left + 3.f && other > left * 1.5f &&
+                         other >= Distance(here, goal) - 3.f;
+    if (!(std::abs(end[2] - goal[2]) <= .45f && (wrongDeck || retreat)))
+    {
+        d.reason = "partial_not_downgrade";
+        return d;
+    }
+    d = Check(path, here, end, end, incoming, progress, now);
+    if (d.keep &&
+        (d.remaining < 1.f || (d.along < .18f && now - progress.tick > 450) || now - progress.tick > 1600))
+    {
+        d.keep = false;
+        d.reason = "partial_no_progress";
+    }
+    return d;
+}
+} // namespace RouteGuard
