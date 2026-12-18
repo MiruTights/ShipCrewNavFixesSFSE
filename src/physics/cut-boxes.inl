@@ -1,0 +1,52 @@
+bool ReadCutVolume(std::uintptr_t obstacle, CutVolume &volume) noexcept;
+bool ObstacleBoxes(void *ctx, uintptr_t mesh, std::vector<FloorOpenings::Box> &boxes,
+                   std::vector<uintptr_t> *ids = nullptr)
+{
+    uintptr_t job = 0, components = 0;
+    unsigned count = 0, matched = 0;
+    if (!Read(uintptr_t(ctx) + 8, job) || !job || !Read(job + 8, count) || !count || count > kMaxMeshCount ||
+        !Read(job + 0x10, components) || !components)
+        return false;
+    for (unsigned i = 0; i < count; ++i)
+    {
+        auto component = components + i * 0x98;
+        uintptr_t record = 0, current = 0, runs = 0;
+        unsigned n = 0;
+        if (!Read(component + 0x60, record) || !record || !Read(record + 0x30, current) || current != mesh)
+            continue;
+        ++matched;
+        if (!Read(component, n) || n > 4096 || !Read(component + 8, runs) || (!runs && n))
+            return false;
+        for (unsigned j = 0; j < n; ++j)
+        {
+            auto run = runs + j * 0xB0;
+            uintptr_t deferred = 0;
+            NativeArrayHeader list{};
+            if (!Read(run + 0xA0, deferred) || !Read(run + 0x78, list) || list.count > 4096 ||
+                list.count > list.capacity)
+                return false;
+            if (deferred)
+                continue;
+            for (unsigned k = 0; k < list.count; ++k)
+            {
+                uintptr_t id = 0;
+                CutVolume b{};
+                Position x{}, y{};
+                if (boxes.size() >= 32768 || !Read(list.entries + k * 8, id) || !ReadCutVolume(id, b))
+                    return false;
+                for (auto p : {b.meshMin, b.meshMax, b.origin, b.localMin, b.localMax})
+                    for (float a : p)
+                        if (!std::isfinite(a))
+                            return false;
+                bool upright = Read(id + 0x90, x) && Read(id + 0xA0, y) &&
+                               std::abs(x[2]) + std::abs(y[2]) < .001f &&
+                               std::abs(x[0] * y[1] - x[1] * y[0] - 1) < .001f &&
+                               std::min(std::abs(x[0]), std::abs(x[1])) < .001f;
+                if (ids)
+                    ids->push_back(id);
+                boxes.push_back({b.origin, b.localMin, b.localMax, b.meshMin, b.meshMax, upright});
+            }
+        }
+    }
+    return matched && !boxes.empty();
+}

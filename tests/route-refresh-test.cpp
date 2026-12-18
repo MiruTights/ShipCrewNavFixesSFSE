@@ -1,5 +1,5 @@
-#include "route-area.h"
-#include "corridor-memory.h"
+#include "routes/route-area.h"
+#include "smoothing/corridor-memory.h"
 #include <cassert>
 #include <cstring>
 using namespace RouteArea;

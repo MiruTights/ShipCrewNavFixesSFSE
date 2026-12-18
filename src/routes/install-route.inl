@@ -1,0 +1,73 @@
+// Observe the actual controller slots after forwarding the call. A submitted solution can differ from the
+// installed one.
+void HookInstall(void *follower, const void *requestSlot, const void *solutionSlot, std::uintptr_t caller)
+{
+    Pending pending{};
+    std::uintptr_t request = 0, incoming = 0;
+    const auto agent = reinterpret_cast<std::uintptr_t>(follower);
+    // Only the replan site is eligible to suppress an install. The two other sites still need
+    // the native call even when the incoming path looks partial.
+    if (caller == AL::at<134905, 0x70A>)
+    {
+        auto error = GetLastError();
+        bool keep = false;
+        try
+        {
+            keep = WanderEndpoints::Keep(agent, requestSlot, solutionSlot) ||
+                   ((taskEnabled || partialEnabled) && PreserveTask(agent, requestSlot, solutionSlot));
+        }
+        catch (...)
+        {
+        }
+        SetLastError(error);
+        if (keep)
+        {
+#ifdef CREW_TRACE
+            Autonomy::ErrorScope preserveError;
+            auto in = SlotSnapshot(requestSlot, solutionSlot), old = FollowerSnapshot(agent);
+            auto match = FindPending(in.request);
+            Flight::path(match, in.solution, "REJECT", in.request);
+            Flight::path(FindPending(old.request), old.solution, "KEEP", old.request);
+#endif
+            return;
+        }
+    }
+    NativeAdapter::Forward(
+        g_install,
+        [&] {
+            Read(reinterpret_cast<std::uintptr_t>(requestSlot), request);
+            Read(reinterpret_cast<std::uintptr_t>(solutionSlot), incoming);
+            pending = FindPending(request);
+            if (!pending.serial)
+                pending = InheritOwnedRequest(agent, request);
+        },
+        [&] {
+            auto installed = FollowerSnapshot(agent);
+#ifdef CREW_TRACE
+            Flight::path(pending, installed.solution, "INSTALL", installed.request);
+#endif
+            ShipWander::Restart::Installed(agent, installed.request, installed.solution);
+            if (caller == AL::at<134905, 0x70A>)
+                WanderEndpoints::Installed(agent, installed);
+            if (installed.request == request && installed.solution == incoming)
+            {
+                double gap = -1;
+
+                EarlyPlan::Installed(pending, agent, installed, gap);
+                ObserveInstalled(pending, installed);
+            }
+            if (pending.serial)
+            {
+                std::uintptr_t activeRequest = 0, activeSolution = 0;
+                const bool confirmed = Read(agent + 0x238, activeRequest) && Read(agent + 0x240, activeSolution) &&
+                                       activeRequest == request;
+                if (confirmed)
+                    BindRequest(pending, agent);
+            }
+        },
+        follower, requestSlot, solutionSlot);
+}
+template <AL::Location Site> void HookInstallAt(void *follower, const void *requestSlot, const void *solutionSlot)
+{
+    HookInstall(follower, requestSlot, solutionSlot, Site);
+}

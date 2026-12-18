@@ -1,0 +1,67 @@
+#include "runtime/addresses.h"
+void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
+{
+    if (!p.serial || !x.pathKnown || !x.requestKnown || !x.solution || x.request != p.request || x.count < 2 ||
+        !RequestIdentity::Same(x.goal, p.goal))
+        return;
+    Autonomy::ErrorScope scope;
+    try
+    {
+        const bool partial = x.flag == 1;
+        if (x.vtable != g_base + AL::at<429184> || x.vtable != p.vtable || !p.task.matches(CurrentTask(p)) ||
+            (partial ? (!partialEnabled || x.count < 6 || std::abs(x.last.z - p.goal.z) > .45f)
+                     : (!taskEnabled || x.flag != 0 || RouteGuard::Distance(XYZ(x.last), XYZ(p.goal)) > .24f)))
+            return;
+        CheckedRoute r{};
+        r.serial = p.serial;
+        r.request = p.request;
+        r.solution = x.solution;
+        r.created = GetTickCount64();
+        r.task = p.task;
+        r.goal = XYZ(p.goal);
+        r.progress.tick = r.created;
+        if (!(partial ? ReadPartialPath : ReadRoute)(x.solution, r.path) || r.path.size() != x.count ||
+            r.path.back() != XYZ(x.last))
+            return;
+        ProgressMesh source{};
+        {
+            std::lock_guard lock(g_guardLock);
+            for (auto &s : progressMeshes.For(p.actorID))
+                if (s.tick > source.tick && r.created >= s.tick && r.created - s.tick <= 120000 &&
+                    s.key.matches(p.task))
+                    source = s;
+        }
+        r.mesh = source.mesh;
+        auto stamp = source.serial ? AreaStamp(r, r.area) : std::nullopt;
+        bool valid = stamp && *stamp == source.mesh.stamp;
+        if (!valid)
+            return;
+        std::lock_guard lock(g_guardLock);
+        (partial ? progressPaths : installedFull).Push(p.actorID, std::move(r));
+    }
+    catch (...)
+    {
+    }
+}
+
+void SampleProgress(unsigned form, std::uintptr_t actor, std::uintptr_t agent, std::uint64_t now)
+{
+    if (!partialEnabled || !agent)
+        return;
+    auto request = Ptr(agent + 0x238), solution = Ptr(agent + 0x240);
+    Point here{};
+    if (!request || !solution || !Read(actor + 0x8C, here))
+        return;
+    std::lock_guard lock(g_guardLock);
+    for (auto &r : progressPaths.For(form))
+    {
+        if (r.task.actor != actor || r.request != request || r.solution != solution || now < r.created ||
+            now - r.created > 30000 || r.path.empty())
+            continue;
+        auto end = r.path.back();
+        auto progress = r.progress;
+        auto d = RouteGuard::Check(r.path, here, end, end, r.goal, progress, now);
+        if (d.keep)
+            r.progress = progress;
+    }
+}

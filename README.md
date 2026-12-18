@@ -1,47 +1,74 @@
 # Ship Crew Nav Fixes
 
-SFSE plugin for the Windows Steam build of **Starfield 1.16.244.0**. Version 0.3.0 keeps request and verified-route histories per actor, so frequent replanning by other NPCs cannot displace a crew memberвЂ™s route within the 128-actor pool. The plugin is based on navigation changes from CrewPathTrace 0.10.81.
+Mosher_ShipCrewNavFixes 0.5.0 is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
 
-## Install
+## Requirements and installation
 
-Install the ZIP in Mod Organizer 2, or copy its `SFSE` directory into Starfield's `Data` directory. Use the matching Starfield Script Extender and Address Library for SFSE Plugins. Disable CrewPathTrace and other plugins that patch the same navigation sites before starting through SFSE. Enter the ship from outside to rebuild the interior mesh. No quest, script, hotkey or actor selection is required.
+Use the Steam runtime **1.16.244.0**, its matching SFSE and Address Library for SFSE Plugins. Install the ZIP with MO2 or copy the SFSE directory into the game's Data directory. Keep the DLL and INI together under SFSE/Plugins. Disable other builds of this plugin and any tracing plugins that patch the same code. Restart through SFSE and enter the ship from outside so its navigation mesh can be built again.
 
-## Scope
+The plugin has no quest, controls, external geometry catalog or route recorder. Other mods that patch these navigation functions can conflict.
 
-* During ship assembly the plugin joins compatible long and short edges, checks obstacle height and repairs reciprocal links after cuts only if the surviving triangle still points back.
-* Supported vertical panels and PackIn objects use collision geometry to derive individual obstacles. The code accepts yaw rotation and preserves gaps between parts.
-* During local NPC queries in the player's ship interior, the solver coordinates width limits, corner radii and arc clearance. When smoothing fails it can exclude a rejected portal on a native retry, including on routes across decks.
-* A verified route can survive a worse partial recalculation or a related replacement request while the goal, mesh and progress checks hold. The game remains responsible for moving the actor and any native recovery or teleportation.
+## What changes
 
-The NPC filter checks the movement controller and a shared dynamic ship cell. It does not check the crew roster. Interior mesh changes affect every actor using that mesh. When the game rebuilds a mesh, the guard checks the remaining route against two fresh reads of the same mesh. A removed edge behind the actor can be ignored. A changed or unreadable section ahead releases the guard.
+- Mesh assembly connects split edges and repairs reciprocal links. Collision geometry from Havok is used to account for walls, rotated objects, low obstacles and supported openings in the floor.
+- Path search and smoothing share edge width limits. Ship requests can retry rejected transitions, use local detours and advance along a verified section of a longer route.
+- Route protection checks the actor, task, destination, mesh and progress before retaining a route across replans. Goal correction handles supported floor surfaces.
+- Ship sandbox movement preserves the native wander center and extends the vertical range. Short bursts of duplicate requests can wait up to 150 ms for a pending route. Verified furniture approaches can use the configured width during initial path search. The slope test applies to wander destinations. Actors can still cross stairs.
 
-During free walks the plugin limits rapid restarts while a full path is still active. It can retain a recent path when a replacement ends on the wrong level and shorten idle waits on steep slopes.
+- On the home ship, ordinary path failures can be prevented from triggering long warps. Off-mesh actors can recover to a nearby connected surface when both the mesh and sampled Havok geometry support it. Forced moves and other relocation mechanisms remain under game control.
 
 ## Configuration
 
-`Mosher_ShipCrewNavFixes.ini` belongs beside the DLL. The navigation option is `MaxMinimumEdgeWidthMeters` under `[Navigation]`. The default is 0.20 m. It caps the minimum edge width used by A* and smoothing on eligible queries. Zero restores vanilla width thresholds while leaving the other fixes enabled. Restart the game after editing.
+Restart the game after changing the INI. Switches use 1 for enabled and 0 for disabled.
 
-Under `[Sandbox]`, `WanderHeightMeters=10.0` sets the range above and below the package center for both destination selection and the check that can send actors back. Set it to 0 to keep native height limits. Values above 100 or invalid values also retain native limits.
+| Section | Setting | Default | Purpose |
+| --- | --- | --- | --- |
+| Navigation | MaxMinimumEdgeWidthMeters | 0.20 | Cap on minimum edge width in meters. Zero skips the width patches. This does not resize actor collision. |
+| Navigation | FilterLowObstacles | 1 | Use live physics to identify low objects before cutting the mesh. |
+| Navigation | RepairWalkableSurfaces | 1 | Repair supported floor openings and enable goal correction on repaired surfaces. |
+| Navigation | ProtectRoutes | 1 | Enable task, partial route and cross-deck progress protection, including dependent route retries. |
+| Navigation | WarpFailureLimit | 0 | Use -1 for native recovery, 0 to block ordinary failure warps, or a positive number for the failure count before a warp. |
+| Navigation | LocalWarpRecovery | 1 | For off-mesh recovery with WarpFailureLimit active, prefer a verified nearby landing over a farther native one. |
+| Navigation | LocalWarpRecoveryRadius | 2.0 | Local search radius in meters (0.5 to 3.0). |
+| Sandbox | WanderHeightMeters | 10.0 | Vertical range in meters for supported ship wander packages. Zero uses the stock range. |
+| Sandbox | WanderSlopeDegrees | 30 | Minimum slope to exclude a wander destination, in whole degrees from horizontal (1 to 90). |
 
-`DynamicWanderCenter=1` uses the actor position when choosing a free walk. Set it to 0 for the standard center. The experiment leaves the package marker, vertical limits and furniture targets in place. These two options apply to `SQ_CrewOnShipLanded` and `SQ_Followers_Sandbox_OnShipAlways` in the player's ship. They do not guarantee an even distribution across decks.
+Local recovery checks support under five points and clearance for a humanoid capsule. It favors clear approaches but may cross a partition if the actor is stuck. Dynamic objects can move before arrival. If verification fails or the actor is too far from the mesh, the game may still move them farther than the local radius. Missing WarpFailureLimit uses the native policy, so install the supplied INI when upgrading.
 
-`ExtendWanderOnProgress=1` allows up to 20 seconds of restart protection during an active walk while the NPC advances. Set it to 0 for the original four-second window.
+## Source guide
 
-`AvoidWanderSlopeDestinations=1` filters free-walk endpoints on slopes of at least `WanderSlopeDegrees=30` degrees from horizontal. Valid angles are 1 through 90. Routes may still cross stairs.
+Start with [plugin.cpp](src/plugin.cpp) for runtime checks and hook registration. [ship-mesh.cpp](src/ship-mesh.cpp) owns the ship assembly hooks. Both files include implementation fragments in dependency order. The folders group related code without changing the lifetime of the shared state.
 
-Under `[Routes]`, `ProtectPartialDeckProgress=1` permits the guard to keep an advancing partial path toward the destination deck when a replacement would end on another deck or lose substantial progress near the landing. Set it to 0 to disable partial-path retention. Full paths remain protected.
+| Folder | Responsibility | First file to read |
+| --- | --- | --- |
+| runtime | Address Library IDs, byte signatures and trampolines | [Navigation sites](src/runtime/navigation-sites.inl) |
+| requests | Actor, controller, task and request identity | [Request binding](src/requests/request-binding.inl) |
+| mesh | Build stages, seam welding and reciprocal neighbors | [Finalization](src/mesh/finalize.inl) |
+| physics | Havok shapes, panel bounds and cut filtering | [Cut candidates](src/physics/filter-cuts.inl) |
+| search | A* inputs, full-chain verification and retries | [Graph hook](src/search/graph.inl) |
+| smoothing | Turn clearance, detours and validated prefixes | [Smoothing hook](src/smoothing/smooth-route.inl) |
+| routes | Installed solutions, progress and replanning | [Controller installation](src/routes/install-route.inl) |
+| sandbox | Wander selection, slope limits and furniture approaches | [Wander hooks](src/sandbox/ship-wander.inl) |
+| recovery | Warp policy and nearby landing checks | [Warp decision](src/recovery/warp-decision.inl) |
 
-## Build
+### Follow one route
 
-Use Windows x64, Xmake 3.1.2, Visual Studio 2026 with MSVC 14.44 (C++23) and the Windows SDK. The build uses [CommonLibSF](https://github.com/libxse/commonlibsf) with its recursive dependencies. The tested revision is pinned below.
+1. [HookSetup](src/requests/request-binding.inl) associates a native request with the actor and ship. Native addresses can be reused. Check the serial and the task before relying on a cached record.
+2. [HookSegment](src/search/segment.inl) scopes one search. Each attempt in [HookGraph](src/search/graph.inl) may produce a different chain. A complete chain only establishes connectivity between the endpoints.
+3. [HookSmooth](src/smoothing/smooth-route.inl) turns a chain into movement points. [Detour trials](src/smoothing/detour-trials.inl) use scratch storage. [Progressive smoothing](src/smoothing/progressive-smoothing.inl) checks the actor and mesh again before publishing a partial path.
+4. [HookInstall](src/routes/install-route.inl) observes the controller. If a complete path disappears, compare the previous solution, incoming solution and final controller slots. Check the caller before assuming that [PreserveTask](src/routes/task-guard.inl) ran. Only the replan site at Address Library ID 134905 plus 0x70A calls the guard. The other two sites forward directly.
+5. If movement stops, examine [early replanning](src/routes/early-plan.inl) and [recovery](src/recovery/warp-decision.inl) separately. A successful controller install does not guarantee that the AI task is still active.
 
-```powershell
-git clone https://github.com/libxse/commonlibsf.git lib/commonlibsf
-git -C lib/commonlibsf checkout e1096784d5cb3263953f6e2ceeed1f12c2a14ebc
-git -C lib/commonlibsf submodule update --init --recursive
-.\build.ps1
-```
+### Editing the implementation
 
-Alternatively set `COMMONLIBSF_ROOT` and `XMAKE_EXE` to existing local installations. The optional ignored `build.local.ps1` can set those environment variables. Xmake may fetch dependencies on the first build. The packaging step writes the DLL, INI and a mod manager ZIP under `dist`. The public source tree contains no game or SDK binaries.
+The .inl files share the enclosing translation unit. [Global retry](src/search/global-retry.inl), [independent retry](src/search/independent-retry.inl) and [tail revalidation](src/routes/revalidate-tail.inl) are included inside functions and use their local variables. Keep those include sites in place when reorganizing hooks. Build paths are relative to the src include directory.
 
-Run `.\test.ps1` in an x64 Visual Studio developer shell. These tests operate on synthetic inputs and recorded positions. In-game verification is still needed for native hooks. Test travel in both directions through a narrow doorway, a stair and a long route across decks, then observe idle crew with no active command.
+The standard build omits CREW_TRACE. Tracing uses the same hook implementations and adds a separate include directory at compile time. The optional Experimental keys IndependentPortalRetry and PreserveFullChainForProgressive default to off when absent. The first varies temporary exclusions. The second prepares a prefix while the first full chain is still available.
+
+## Build and test
+
+Use XMake, Visual Studio 2026 with the MSVC 14.44 toolset, Windows SDK and CommonLibSF with its dependencies. Set COMMONLIBSF_ROOT to a CommonLibSF checkout or use lib/commonlibsf. XMAKE_EXE can point to a local xmake.exe. An optional build.local.ps1 can set both variables. Keep local tools outside version control.
+
+Run **./build.ps1** in PowerShell to create dist/Mosher_ShipCrewNavFixes.zip. Run **./test.ps1** in a Visual Studio x64 developer shell for the native regression tests. These tests cover isolated logic and recorded routes. Runtime hooks and movement still need an in-game smoke test.
+
+Address Library supplies the base locations. Several patches target instructions within functions and rely on engine data layouts. The loader checks the runtime and verifies hook sites. Validate both the layouts and instruction sequences before enabling another game build.

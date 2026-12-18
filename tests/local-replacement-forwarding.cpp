@@ -1,4 +1,4 @@
-#include "native-adapter.h"
+#include "runtime/native-adapter.h"
 #include <array>
 #include <cassert>
 #include <bit>

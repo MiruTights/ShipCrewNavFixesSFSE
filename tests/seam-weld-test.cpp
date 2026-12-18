@@ -1,4 +1,4 @@
-#include "seam-weld.h"
+#include "mesh/seam-weld.h"
 #include <cassert>
 using namespace SeamWeld;
 int main()

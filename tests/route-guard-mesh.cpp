@@ -1,4 +1,4 @@
-#include "corridor-memory.h"
+#include "smoothing/corridor-memory.h"
 #include <cassert>
 #include <iostream>
 int main()

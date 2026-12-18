@@ -1,0 +1,267 @@
+// Register ship requests and bind them to a movement controller. Request storage can be reused, so validate
+// the actor, task and goal before inheriting a serial.
+void HookSetup(void *actor, void *const *requestSlot, const void *start, const void *goal, float radius,
+               std::uint8_t flags, const void *auxiliary)
+{
+    std::uintptr_t request = 0;
+    std::uint32_t formId = 0;
+    const auto actorAddress = reinterpret_cast<std::uintptr_t>(actor);
+    Read(reinterpret_cast<std::uintptr_t>(requestSlot), request);
+
+    const bool selected = actorAddress && Read(actorAddress + 0x28, formId) && formId && formId != 0x14 &&
+                          MovementActor(actorAddress + 0xF0) == actorAddress;
+    Location inputStart{}, inputGoal{};
+    const bool hasInput = selected && Read(reinterpret_cast<std::uintptr_t>(start), inputStart) &&
+                          Read(reinterpret_cast<std::uintptr_t>(goal), inputGoal) && Valid(inputStart) &&
+                          Valid(inputGoal);
+    if (request)
+    {
+        std::lock_guard lock(g_pendingLock);
+        g_pending.Forget(request);
+    }
+    g_setup(actor, requestSlot, start, goal, radius, flags, auxiliary);
+    Pending pending{.request = request, .submitted = GetTickCount64()};
+    pending.actor = actorAddress;
+    Read(request, pending.vtable);
+    if (!request || !hasInput || !Read(request + 0x18, pending.start) || !Read(request + 0x60, pending.goal))
+    {
+        return;
+    }
+
+    pending.actorID = formId;
+    if (!Valid(pending.start) || !Valid(pending.goal) || pending.start.origin != UINT32_MAX ||
+        pending.goal.origin != UINT32_MAX)
+    {
+        return;
+    }
+    auto *player = RE::PlayerCharacter::GetSingleton();
+    std::uintptr_t actorCell = 0;
+    if (!player || !Read(actorAddress + 0xB0, actorCell) || !actorCell ||
+        Ptr(reinterpret_cast<std::uintptr_t>(player) + 0xB0) != actorCell)
+    {
+        return;
+    }
+    auto *ship = player->GetSpaceship(true);
+    if (!ship || !Read(actorCell + 0x28, pending.retry.cabin) || (pending.retry.cabin >> 24) != 0xFF)
+    {
+        return;
+    }
+    std::uintptr_t interior = 0;
+    std::uint8_t kind = 0;
+    if (!Read(actorCell + 0x58, interior) || !interior || !Read(interior + 0x68, kind) || kind != 1)
+    {
+        return;
+    }
+    pending.retry.ship = ship->GetFormID();
+    pending.requestSlot = reinterpret_cast<uintptr_t>(requestSlot);
+    pending.actorCell = actorCell;
+    pending.moveController = Ptr(actorAddress + 0x240);
+    pending.requestFlags = flags;
+    pending.task = CurrentTask(pending);
+    if (!pending.retry.ship)
+    {
+        return;
+    }
+    {
+        std::lock_guard lock(g_pendingLock);
+        pending.serial = ++g_serial;
+        g_pending.Register(pending);
+    }
+#ifdef CREW_TRACE
+    Flight::track(pending, reinterpret_cast<uintptr_t>(player));
+#endif
+    EarlyPlan::Submitted(pending);
+    Warp::remember(pending, actorCell, reinterpret_cast<uintptr_t>(player));
+    ShipWander::Registered(pending);
+    ShipWander::Restart::Invalidate(pending);
+    WanderEndpoints::Register(pending);
+}
+bool GameType(std::uintptr_t type)
+{
+    return type >= g_base && type - g_base < 0x7000000;
+}
+bool BoundActor(const Pending &pending, std::uintptr_t follower, const FollowerBinding &binding)
+{
+    if (!binding.type || !binding.interfaceType || !binding.controller || !pending.actor || !follower)
+        return false;
+    std::uintptr_t type = 0, interfaceType = 0, controller = 0, owner = 0, ownerType = 0;
+    unsigned form = 0;
+    if (!Read(follower, type) || type != binding.type || !Read(follower + 0x30, interfaceType) ||
+        interfaceType != binding.interfaceType || !Read(pending.actor + 0x240, controller) ||
+        controller != binding.controller || !Read(pending.actor + 0x28, form) || form != pending.actorID ||
+        MovementActor(pending.actor + 0xF0) != pending.actor || !Read(follower + 0x10, owner) ||
+        !Read(owner, ownerType) || !GameType(ownerType))
+        return false;
+    // A directly decoded different actor always invalidates the cached binding.
+    const auto direct = MovementActor(owner);
+    return !direct || direct == pending.actor;
+}
+RequestIdentity::Ownership RequestOwnership(const Pending &pending)
+{
+    RequestIdentity::Ownership proof;
+    proof.shipLocal = pending.retry.ship && pending.retry.cabin;
+    if (!proof.shipLocal || !pending.follower || !pending.actor)
+        return proof;
+    std::uintptr_t owner = 0, active = 0, queued = 0, cell = 0;
+    unsigned form = 0, cellId = 0;
+    Read(pending.follower + 0x10, owner);
+    Read(pending.follower + 0x238, active);
+    Read(pending.follower + 0x248, queued);
+    proof.held = active == pending.request || queued == pending.request;
+    proof.actor =
+        Read(pending.actor + 0x28, form) && form == pending.actorID &&
+        (MovementActor(owner) == pending.actor || BoundActor(pending, pending.follower, pending.binding));
+    proof.cell = Read(pending.actor + 0xB0, cell) && Read(cell + 0x28, cellId) && cellId == pending.retry.cabin;
+    return proof;
+}
+namespace WanderEndpoints
+{
+bool ownsRequest(const Pending &) noexcept;
+}
+Pending FindPending(std::uintptr_t request)
+{
+    if (!request)
+        return {};
+    Pending pending{};
+    const auto now = GetTickCount64();
+    {
+        const std::lock_guard lock(g_pendingLock);
+        if (const auto *entry = g_pending.Find(request))
+            pending = *entry;
+    }
+    Location start{}, goal{};
+    std::uintptr_t type = 0;
+    if (!pending.serial || !Read(request + 0x18, start) || !Read(request + 0x60, goal) || !Read(request, type))
+        return {};
+    const auto age = now >= pending.submitted ? now - pending.submitted : UINT64_MAX;
+    const bool changed = !RequestIdentity::Same(start, pending.start) || age > 30000;
+    const auto owner = changed ? RequestOwnership(pending) : RequestIdentity::Ownership{};
+    auto match =
+        RequestIdentity::Check(pending.start, pending.goal, start, goal, pending.vtable, type, age, owner);
+    if (EdgeEligibility::stable && match == RequestIdentity::Match::changed_goal && pending.serial &&
+        pending.retry.ship && RequestIdentity::requestDrift(pending.start, pending.goal, start, goal, age))
+    {
+        // A Wander request is registered before the follower receives it.
+        const bool wander = type == g_base + AL::at<428716>;
+        const auto proof = RequestOwnership(pending);
+        const bool bound = wander ? WanderEndpoints::ownsRequest(pending)
+                                  : (type == g_base + AL::at<429184> && proof.held && proof.actor && proof.cell);
+        const bool task = bound && pending.task.matches(CurrentTask(pending));
+        bool generation = false;
+        if (task)
+        {
+            std::lock_guard lock(g_pendingLock);
+            auto *slot = g_pending.Find(request);
+            generation = slot && slot->serial == pending.serial && slot->actor == pending.actor &&
+                         slot->vtable == type && slot->submitted == pending.submitted;
+        }
+        if (generation)
+        {
+            match = RequestIdentity::Match::owned_update;
+            pending.goal = goal; // Local view only. Keep the original registration as the tolerance anchor.
+        }
+    }
+    if (!RequestIdentity::Accepted(match))
+    {
+        return {};
+    }
+    // Use the current descriptor for all floor/chain checks, not the creation snapshot.
+    std::uintptr_t currentCell = 0;
+    unsigned id = 0, form = 0;
+    if (!Read(pending.actor + 0x28, form) || form != pending.actorID || !Read(pending.actor + 0xB0, currentCell) ||
+        !Read(currentCell + 0x28, id) || id != pending.retry.cabin)
+        return {};
+    pending.start = start;
+    return pending;
+}
+void BindRequest(const Pending &pending, std::uintptr_t follower)
+{
+    if (!pending.retry.ship || !pending.actor || !follower)
+        return;
+    std::uintptr_t owner = 0;
+    Read(follower + 0x10, owner);
+    FollowerBinding binding{};
+    if (MovementActor(owner) == pending.actor)
+    {
+        Read(follower, binding.type);
+        Read(follower + 0x30, binding.interfaceType);
+        Read(pending.actor + 0x240, binding.controller);
+        if (!GameType(binding.type) || !GameType(binding.interfaceType))
+            binding = {};
+    }
+    else
+    {
+        // Reuse only a binding established earlier through the actor's verified inline state.
+        std::array<Pending, 128> candidates{};
+        {
+            const std::lock_guard lock(g_pendingLock);
+            std::ranges::copy(g_pending.For(pending.actorID), candidates.begin());
+        }
+        for (const auto &old : candidates)
+            if (old.actor == pending.actor && old.follower == follower && old.retry.ship == pending.retry.ship &&
+                old.retry.cabin == pending.retry.cabin && BoundActor(pending, follower, old.binding))
+            {
+                binding = old.binding;
+                break;
+            }
+        if (!binding.type)
+            return;
+    }
+    const std::lock_guard lock(g_pendingLock);
+    auto *entry = g_pending.Find(pending.request);
+    if (entry && entry->serial == pending.serial)
+
+    {
+        entry->follower = follower;
+        entry->binding = binding;
+    }
+}
+Pending InheritOwnedRequest(std::uintptr_t follower, std::uintptr_t request)
+{
+    std::uintptr_t previous = 0;
+    Read(follower + 0x238, previous);
+    if (!request || !previous || request == previous)
+        return {};
+    const auto parent = FindPending(previous);
+    if (!parent.serial)
+        return {};
+    const auto owned = RequestOwnership(parent);
+    if (!owned.shipLocal || !owned.held || !owned.actor || !owned.cell || parent.follower != follower)
+        return {};
+    Pending child{};
+    child.request = request;
+    child.submitted = GetTickCount64();
+    child.actor = parent.actor;
+    child.actorID = parent.actorID;
+    child.follower = follower;
+    child.parentSerial = parent.serial;
+    child.binding = parent.binding;
+    if (!Read(request, child.vtable) || !Read(request + 0x18, child.start) || !Read(request + 0x60, child.goal) ||
+        RequestIdentity::Check(child.start, parent.goal, child.start, child.goal, parent.vtable, child.vtable, 0,
+                               {}) != RequestIdentity::Match::exact ||
+        child.start.origin != UINT32_MAX || child.goal.origin != UINT32_MAX)
+        return {};
+    child.retry = parent.retry;
+    child.task = parent.task;
+    {
+        const std::lock_guard lock(g_pendingLock);
+        child.serial = ++g_serial;
+        g_pending.Register(child);
+    }
+    return child;
+}
+std::optional<CorridorMemory::Stamp> CaptureFeedbackMesh(const CorridorFeedback::Portal &portal)
+{
+    return CorridorMemory::Capture(portal, [](std::uintptr_t address, void *data, std::size_t size) {
+        SIZE_T n = 0;
+        return address &&
+               ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), data, size, &n) &&
+               n == size;
+    });
+}
+Pending FindSearch(void *context)
+{
+    std::uintptr_t request = 0;
+    Read(reinterpret_cast<std::uintptr_t>(context) + 0x38, request);
+    return FindPending(request);
+}

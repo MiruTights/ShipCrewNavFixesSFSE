@@ -1,0 +1,148 @@
+// Included inside HookGraph. Scratch controls may change the trial input. Roll back failed outputs before
+// calling the native fallback.
+#include "runtime/addresses.h"
+segment.triedPortal = false;
+bool found = false;
+bool fallbackToNative = false;
+// Eligibility uses a mesh witnessed in this segment or the native rejection list.
+const bool eligibleForPreflight = EdgeEligibility::align && attempt >= 2 && pending.serial && pending.retry.ship &&
+                                  pending.retry.cabin && pending.request == segment.retryRequest &&
+                                  EdgeEligibility::mode1(pending, context);
+bool standaloneTrial = false;
+if (usePortal || eligibleForPreflight)
+{
+    auto port = usePortal ? portalTicket->portal : CorridorFeedback::Portal{};
+    auto ctl = reinterpret_cast<uintptr_t>(controls);
+    auto *outputFaces = static_cast<TrialInput::Array *>(triangles);
+    auto *outputLinks = static_cast<TrialInput::Array *>(exclusions);
+    auto *nativeExclusions = static_cast<TrialInput::Array *>(const_cast<void *>(badNodes));
+    auto controlSource = Ptr(ctl + 8);
+    TrialInput::Trial trial;
+    // The +0x238 pointer is captured by the native constructor before HookGraph.
+    // The wrapper's fourth argument is also the writable post-filter output.
+    const bool layout = ctl && Ptr(ctl) == g_base + AL::at<479524> && controlSource &&
+                        Ptr(ctl + 0x238) == badNodeArray &&
+                        Ptr(reinterpret_cast<uintptr_t>(context) + 0x38) == pending.request && outputFaces &&
+                        outputLinks && nativeExclusions && !outputFaces->size && !outputLinks->size &&
+                        Matches(CallSite{AL::at<134119, 0x5A0>, AL::at<135671>}) &&
+                        Matches(CallSite{AL::at<134119, 0xC26>, AL::at<72276>});
+    bool portalReady = layout && usePortal && trial.prepare(*nativeExclusions, port);
+    unsigned preflightStart = 0, preflightEnd = 0, addedExclusions = 0;
+    if (layout && eligibleForPreflight && (portalReady || !usePortal) && nativeExclusions->size <= 128 &&
+        nativeExclusions->size <= nativeExclusions->capacity &&
+        (!nativeExclusions->size || nativeExclusions->data))
+    {
+        if (!usePortal)
+        {
+            trial.previous = nativeExclusions->size;
+            if (trial.previous)
+                std::memcpy(trial.keys.data(), reinterpret_cast<void *>(nativeExclusions->data),
+                            trial.previous * sizeof(TrialInput::Key));
+            trial.input = {trial.previous, unsigned(trial.keys.size()), nativeExclusions->arena,
+                           reinterpret_cast<uintptr_t>(trial.keys.data())};
+            port.mesh =
+                segment.routeMesh ? segment.routeMesh->stamp.mesh : (trial.previous ? trial.keys[0].mesh : 0);
+        }
+        addedExclusions = EdgeEligibility::preflight(pending, context, start, goal, trial, port.mesh,
+                                                     preflightStart, preflightEnd);
+        standaloneTrial = !usePortal && addedExclusions;
+    }
+#ifdef CREW_TRACE
+    if (pending.serial)
+        Flight::log(pending.actorID, pending.serial, "GLOBAL_INPUT",
+                    "attempt=%u ticket=%d layout=%d ready=%d standalone=%d extra=%u", unsigned(attempt),
+                    int(usePortal), int(layout), int(portalReady), int(standaloneTrial), addedExclusions);
+#endif
+    if (portalReady || standaloneTrial)
+    {
+        const auto initialExclusions = trial.input.size;
+        const auto retryStarted = GetTickCount64();
+        for (unsigned trialNumber = 1; trialNumber <= (!standaloneTrial && RetryHistory::sequential ? 5u : 1u);
+             ++trialNumber)
+        {
+            retryRound = trialNumber;
+            // Independent native controls. Never shallow-copy native caches, refcounts or self pointers.
+            alignas(16) std::array<std::byte, 0x340> tmp{};
+            auto addr = reinterpret_cast<uintptr_t>(tmp.data());
+            using Init = void *(*)(void *, uintptr_t, uintptr_t, const void *);
+            reinterpret_cast<Init>(g_base + AL::at<135671>)(tmp.data(), pending.request, controlSource,
+                                                            &trial.input);
+            struct ReleaseControls
+            {
+                void *ctl;
+                ~ReleaseControls()
+                {
+                    reinterpret_cast<void (*)(void *)>(g_base + AL::at<72276>)(ctl);
+                }
+            } releaseControls{tmp.data()};
+            // 0x26C3AAD..0x26C3AE3: scalar search limits set after construction.
+            std::memcpy(tmp.data() + 0x90, reinterpret_cast<const void *>(ctl + 0x90), 0x11);
+            const bool bound =
+                Ptr(addr) == Ptr(ctl) && Ptr(addr + 0x238) == reinterpret_cast<uintptr_t>(&trial.input);
+            if (bound)
+            {
+                segment.triedPortal = usePortal;
+                auto retryGates = EdgeEligibility::retainExclusions && usePortal &&
+                                          trial.input.size <= trial.keys.size() &&
+                                          trial.input.size > trial.previous
+                                      ? std::span<const TrialInput::Key>(trial.keys)
+                                            .subspan(trial.previous, trial.input.size - trial.previous)
+                                      : std::span<const TrialInput::Key>{};
+                found = runGraph(tmp.data(), retryGates);
+                auto reason = TrialInput::check(
+                    found, *outputFaces, *outputLinks, port, standaloneTrial ? preflightStart : segment.startFace,
+                    standaloneTrial ? preflightEnd : segment.endFace, trial.previous, nativeExclusions->size);
+                if (trialNumber > 1 && (!reason || std::string_view(reason) == "post_filter") &&
+                    RetryHistory::repeat(trial, *outputLinks, initialExclusions))
+                    reason = "repeated_edge";
+                if (usePortal)
+                {
+                    auto live = CaptureFeedbackMesh(port);
+                    if (!live || *live != portalTicket->stamp)
+                        reason = "mesh_changed";
+                }
+                if (!reason && addedExclusions &&
+                    RetryHistory::repeat(trial, *outputLinks, initialExclusions - addedExclusions))
+                    reason = "excluded";
+                if (!reason && FindPending(pending.request).serial != pending.serial)
+                    reason = "stale";
+#ifdef CREW_TRACE
+                Flight::log(pending.actorID, pending.serial, "GLOBAL_TRIAL", "turn=%u count=%u result=%s",
+                            trialNumber, outputFaces->size, reason ? reason : "accepted");
+#endif
+                bool retryPostFilter = false;
+                if (reason && usePortal && RetryHistory::sequential && std::string_view(reason) == "post_filter" &&
+                    trialNumber < 5 && GetTickCount64() - retryStarted < 250 &&
+                    Ptr(reinterpret_cast<uintptr_t>(context) + 0x38) == pending.request)
+                {
+                    Location retryGoal{};
+                    if (Read(pending.request + 0x60, retryGoal) && RequestIdentity::Same(retryGoal, pending.goal))
+                        retryPostFilter = RetryHistory::accumulate(trial, *nativeExclusions, port.mesh,
+                                                                   portalTicket->stamp.faceCount) > 0;
+                }
+                if (reason)
+                {
+                    segment.preparedSearch.reset();
+                    TrialInput::rollback(*outputFaces, *outputLinks, *nativeExclusions, trial);
+                    fallbackToNative = true;
+                    if (retryPostFilter)
+                        continue;
+                }
+                else
+                {
+                    fallbackToNative = false;
+                    for (auto &k : retryGates)
+                        segment.retryGates[segment.retryGateCount++] = {k.mesh, k.face, k.side};
+                }
+            }
+            break;
+        }
+        retryRound = 0;
+    }
+#include "search/independent-retry.inl"
+}
+if ((!segment.triedPortal && !(standaloneTrial && found)) || fallbackToNative)
+{
+    found = runGraph(controls);
+}
+segment.acceptedPortal = segment.triedPortal && !fallbackToNative;
