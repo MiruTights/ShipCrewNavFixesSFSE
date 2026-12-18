@@ -4,28 +4,46 @@
 #include "smoothing/corridor-feedback.h"
 namespace TrialInput
 {
+/** @brief Layout of a native array passed to graph search. */
 struct Array
 {
     unsigned size, capacity;
     uintptr_t arena, data;
 };
+
+/** @brief Directed face side qualified by its owning mesh. */
 struct Key
 {
     uintptr_t mesh;
     uint16_t face;
     std::byte pad[6];
     unsigned side, tail;
+
+    /**
+     * @brief Compare mesh, face and side identity.
+     *
+     * @param b Other directed edge key.
+     */
     bool same(const Key &b) const
     {
         return mesh == b.mesh && face == b.face && side == b.side;
     }
 };
 static_assert(sizeof(Key) == 24 && offsetof(Key, side) == 16 && sizeof(Array) == 24);
+
+/** @brief Private storage for trial keys and the corresponding native view. */
 struct Trial
 {
     std::array<Key, 194> keys{};
     Array input{};
     unsigned previous{};
+
+    /**
+     * @brief Copy native exclusions into bounded scratch storage.
+     *
+     * @param src Original native exclusions.
+     * @param p Portal to exclude during this trial.
+     */
     bool prepare(Array src, const CorridorFeedback::Portal &p)
     {
         if (src.size > 128 || src.size > src.capacity || (src.size && !src.data) || !p.mesh ||
@@ -51,6 +69,18 @@ struct Trial
     }
 };
 // Native graph outputs are flat 32-byte face records and 24-byte edge keys.
+/**
+ * @brief Validate the trial output against the original request.
+ *
+ * @param found Whether native search reported a path.
+ * @param faces Face array produced by the trial.
+ * @param links Link array produced by the trial.
+ * @param p Portal the trial was meant to avoid.
+ * @param start Expected start face.
+ * @param end Expected end face.
+ * @param before Exclusion count before the trial.
+ * @param after Exclusion count after the trial.
+ */
 inline const char *check(bool found, Array faces, Array links, const CorridorFeedback::Portal &p, unsigned start,
                          unsigned end, unsigned before, unsigned after)
 {
@@ -79,6 +109,15 @@ inline const char *check(bool found, Array faces, Array links, const CorridorFee
         return "post_filter";
     return nullptr;
 }
+
+/**
+ * @brief Restore the saved array state after an unsuccessful attempt.
+ *
+ * @param[in,out] faces Face array to reset.
+ * @param[in,out] links Transition array to reset.
+ * @param[in,out] bad Exclusions to restore.
+ * @param t Trial holding the original keys and count.
+ */
 inline void rollback(Array &faces, Array &links, Array &bad, const Trial &t)
 {
     faces.size = links.size = 0;

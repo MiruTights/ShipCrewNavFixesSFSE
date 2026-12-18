@@ -1,5 +1,19 @@
 // Register ship requests and bind them to a movement controller. Request storage can be reused, so validate
 // the actor, task and goal before inheriting a serial.
+/**
+ * @brief Capture request identity and navigation context at native setup.
+ *
+ * @param actor Actor reference address.
+ * @param requestSlot Address of the incoming request pointer.
+ * @param start Requested starting location.
+ * @param goal Requested destination before projection.
+ * @param radius Movement radius in meters.
+ * @param flags Native request flags.
+ * @param auxiliary Additional setup data forwarded unchanged.
+ *
+ * @note The engine may reuse a request address. Correlate later observations with the recorded owner and
+ *     submission serial.
+ */
 void HookSetup(void *actor, void *const *requestSlot, const void *start, const void *goal, float radius,
                std::uint8_t flags, const void *auxiliary)
 {
@@ -76,10 +90,24 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
     ShipWander::Restart::Invalidate(pending);
     WanderEndpoints::Register(pending);
 }
+
+/**
+ * @brief Check whether a type address belongs to the game image.
+ *
+ * @param type Candidate type address to check against the image.
+ */
 bool GameType(std::uintptr_t type)
 {
     return type >= g_base && type - g_base < 0x7000000;
 }
+
+/**
+ * @brief Validate the actor associated with a movement controller.
+ *
+ * @param pending Captured request and actor context.
+ * @param follower Movement controller associated with the actor.
+ * @param binding Captured controller identity to validate.
+ */
 bool BoundActor(const Pending &pending, std::uintptr_t follower, const FollowerBinding &binding)
 {
     if (!binding.type || !binding.interfaceType || !binding.controller || !pending.actor || !follower)
@@ -96,6 +124,12 @@ bool BoundActor(const Pending &pending, std::uintptr_t follower, const FollowerB
     const auto direct = MovementActor(owner);
     return !direct || direct == pending.actor;
 }
+
+/**
+ * @brief Collect evidence that the controller owns the submitted request.
+ *
+ * @param pending Captured request and actor context.
+ */
 RequestIdentity::Ownership RequestOwnership(const Pending &pending)
 {
     RequestIdentity::Ownership proof;
@@ -116,8 +150,20 @@ RequestIdentity::Ownership RequestOwnership(const Pending &pending)
 }
 namespace WanderEndpoints
 {
+/**
+ * @brief Check ownership before reusing cached request state.
+ *
+ * @par Parameters in declaration order
+ * 1. Captured request and actor context.
+ */
 bool ownsRequest(const Pending &) noexcept;
 }
+
+/**
+ * @brief Find the retained context for a native request.
+ *
+ * @param request Native movement request address.
+ */
 Pending FindPending(std::uintptr_t request)
 {
     if (!request)
@@ -174,6 +220,13 @@ Pending FindPending(std::uintptr_t request)
     pending.start = start;
     return pending;
 }
+
+/**
+ * @brief Associate a verified request with its active follower.
+ *
+ * @param pending Captured request and actor context.
+ * @param follower Movement controller associated with the actor.
+ */
 void BindRequest(const Pending &pending, std::uintptr_t follower)
 {
     if (!pending.retry.ship || !pending.actor || !follower)
@@ -216,6 +269,13 @@ void BindRequest(const Pending &pending, std::uintptr_t follower)
         entry->binding = binding;
     }
 }
+
+/**
+ * @brief Transfer context to a related request after verifying controller ownership.
+ *
+ * @param follower Movement controller associated with the actor.
+ * @param request Related request whose ownership must be verified.
+ */
 Pending InheritOwnedRequest(std::uintptr_t follower, std::uintptr_t request)
 {
     std::uintptr_t previous = 0;
@@ -250,6 +310,12 @@ Pending InheritOwnedRequest(std::uintptr_t follower, std::uintptr_t request)
     }
     return child;
 }
+
+/**
+ * @brief Record the mesh used to evaluate corridor feedback.
+ *
+ * @param portal Directed transition identifying the mesh to retain.
+ */
 std::optional<CorridorMemory::Stamp> CaptureFeedbackMesh(const CorridorFeedback::Portal &portal)
 {
     return CorridorMemory::Capture(portal, [](std::uintptr_t address, void *data, std::size_t size) {
@@ -259,6 +325,12 @@ std::optional<CorridorMemory::Stamp> CaptureFeedbackMesh(const CorridorFeedback:
                n == size;
     });
 }
+
+/**
+ * @brief Resolve the pending context for a native search.
+ *
+ * @param context Native navigation search context.
+ */
 Pending FindSearch(void *context)
 {
     std::uintptr_t request = 0;

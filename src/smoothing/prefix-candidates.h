@@ -5,10 +5,20 @@ namespace ProgressiveSmoothing
 {
 using RouteGuard::Distance;
 using RouteGuard::Point;
+
+/** @brief History of recently attempted prefix endpoints. */
 struct History
 {
     Point start{}, end{};
     uint64_t time{};
+
+    /**
+     * @brief Reject an endpoint that would repeat a recent attempt.
+     *
+     * @param a Proposed prefix start.
+     * @param b Proposed prefix endpoint.
+     * @param now Current monotonic tick count in milliseconds.
+     */
     bool blocks(Point a, Point b, uint64_t now) const
     {
         if (!time || now - time > 18000)
@@ -17,6 +27,14 @@ struct History
                (Distance(a, end) < 2.5f && Distance(b, start) < Distance(a, start) * .5f);
     }
 };
+
+/**
+ * @brief Check that a partial route offers useful additional progress.
+ *
+ * @param prior Distance covered by the existing result.
+ * @param proposed Distance from the start to the proposed endpoint.
+ * @param left Distance from the proposed endpoint to the goal.
+ */
 inline bool improves(float prior, float proposed, float left)
 {
     return std::isfinite(prior) && std::isfinite(proposed) && std::isfinite(left) && proposed >= 4.f &&
@@ -24,6 +42,16 @@ inline bool improves(float prior, float proposed, float left)
 }
 // Work backwards along the verified original strip. A failed long strip may
 // report high=3 even when a fresh, shorter native query crosses that frontier.
+/**
+ * @brief Enumerate intermediate goals along the original chain.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param chain Ordered triangle indices along the corridor.
+ * @param radius Actor radius in meters.
+ * @param start Requested start position.
+ * @param goal Final requested destination.
+ */
 inline auto candidates(DirectRoute::Faces f, DirectRoute::Verts v, const std::vector<unsigned> &chain,
                        float radius, Point start, Point goal)
 {

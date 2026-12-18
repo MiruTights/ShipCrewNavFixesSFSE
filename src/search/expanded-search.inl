@@ -2,6 +2,7 @@
 // just like NativeSections::direct. Do not expose private vector storage to the caller.
 namespace ExpandedSearch
 {
+/** @brief Proposed search result awaiting validation before publication. */
 struct Prepared
 {
     NativeSections::Scratch scratch;
@@ -12,8 +13,30 @@ struct Prepared
     std::array<TrialInput::Key, 8> rejected{};
     const void *triangles{};
     const void *bad{};
+
+    /**
+     * @brief Initialize storage for an expanded search result.
+     *
+     * @param initial Original solution address used to initialize scratch state.
+     */
     explicit Prepared(uintptr_t initial) : scratch(initial), output(initial) {}
 };
+
+/**
+ * @brief Explore alternatives when the local eligibility pass needs additional capacity.
+ *
+ * @param p Captured request and actor context.
+ * @param ctx Native navigation search context.
+ * @param from Native search start descriptor.
+ * @param to Native search destination descriptor.
+ * @param triangles Native graph face storage.
+ * @param links Native graph transition storage.
+ * @param bad Native list of rejected transitions.
+ * @param before Rejection count before this attempt.
+ * @param[in,out] nodes Working copy of the graph nodes.
+ * @param[in,out] keys Working copy of the directed edge keys.
+ * @param[out] reason Reason for the decision.
+ */
 inline bool expanded(const Pending &p, void *ctx, const void *from, const void *to, void *triangles, void *links,
                      const void *bad, unsigned before, std::vector<EdgeEligibility::Node> &nodes,
                      std::vector<TrialInput::Key> &keys, const char *&reason)
@@ -62,6 +85,8 @@ inline bool expanded(const Pending &p, void *ctx, const void *from, const void *
     Array edges{count - 1, cap, static_cast<TrialInput::Array *>(links)->arena,
                 reinterpret_cast<uintptr_t>(keys.data())};
     Array rejected{before, cap, original.arena, reinterpret_cast<uintptr_t>(failures.data())};
+
+    /** @brief State confined to this expanded graph attempt. */
     struct Local
     {
         std::byte pad[0x38];
@@ -93,6 +118,19 @@ inline bool expanded(const Pending &p, void *ctx, const void *from, const void *
     reason = "scratch_ready";
     return true;
 }
+
+/**
+ * @brief Commit a prepared alternative only while its request and mesh remain valid.
+ *
+ * @param plan Prepared alternative awaiting publication.
+ * @param p Captured request and actor context.
+ * @param ctx Native navigation search context.
+ * @param start Native search start descriptor.
+ * @param goal Native search destination descriptor.
+ * @param triangles Original triangle chain for comparison.
+ * @param bad Native rejection list.
+ * @param partial Whether the input corridor is incomplete.
+ */
 inline bool publish(const Prepared &plan, const Pending &p, void *ctx, const void *start, const void *goal,
                     const void *triangles, void *bad, bool partial) noexcept
 {

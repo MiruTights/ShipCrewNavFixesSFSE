@@ -3,7 +3,17 @@
 namespace BranchProgress
 {
 using namespace DirectRoute;
+
+/** @brief Point used to compare candidate branches. */
 using P = std::array<double, 3>;
+
+/**
+ * @brief Calculate the center of a navigation face.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param face Triangle index whose centroid is needed.
+ */
 inline P center(Faces f, Verts v, unsigned face)
 {
     P p{};
@@ -15,10 +25,19 @@ inline P center(Faces f, Verts v, unsigned face)
     }
     return p;
 }
+
+/**
+ * @brief Measure separation between branch positions.
+ *
+ * @param a First branch position.
+ * @param b Second branch position.
+ */
 inline double dist(P a, P b)
 {
     return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
+
+/** @brief Location of a point relative to a route chain. */
 struct Position
 {
     bool valid{}, inside{};
@@ -27,6 +46,15 @@ struct Position
     P point{};
 };
 // Coordinates are indexed from 1 to match the legacy progress counter.
+/**
+ * @brief Locate the nearest relevant position along the chain.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param base Reference chain before the detour.
+ * @param path Candidate chain to evaluate.
+ * @param h Furthest reached index in the candidate chain.
+ */
 inline Position locate(Faces f, Verts v, const std::vector<unsigned> &base, const std::vector<unsigned> &path,
                        unsigned h)
 {
@@ -70,10 +98,21 @@ inline Position locate(Faces f, Verts v, const std::vector<unsigned> &base, cons
     p.valid = true;
     return p;
 }
+
+/** @brief Comparison of progress offered by competing branches. */
 struct Decision
 {
     bool restore{}, grace{};
 };
+
+/**
+ * @brief Compare branches using their advancement toward the goal.
+ *
+ * @param old Previous position on the reference corridor.
+ * @param now Position reached by the candidate.
+ * @param legacy Original comparison result.
+ * @param used Whether the previous result has been used.
+ */
 inline Decision compare(const Position &old, const Position &now, bool legacy, bool used)
 {
     if (!old.valid || !now.valid)
@@ -86,6 +125,8 @@ inline Decision compare(const Position &old, const Position &now, bool legacy, b
         return {false, true};
     return {true, false};
 }
+
+/** @brief Possible stopping point for a usable prefix. */
 struct Candidate
 {
     unsigned index = UINT32_MAX, face = UINT32_MAX;
@@ -94,6 +135,15 @@ struct Candidate
 };
 // Only identify a flat gathering point for a future native prefix trial.
 // Incircle clearance is conservative. No movement, no publication.
+/**
+ * @brief Choose a prefix that advances through the available branch.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param path Ordered triangle indices along the corridor.
+ * @param high Furthest reached corridor index.
+ * @param radius Actor radius in meters.
+ */
 inline Candidate prefix(Faces f, Verts v, const std::vector<unsigned> &path, unsigned high, float radius)
 {
     if (high >= path.size() || high < 4 || !(radius > 0 && radius < 1))

@@ -20,6 +20,9 @@
 #include "SFSE/SFSE.h"
 #include "runtime/native-adapter.h"
 #include <Windows.h>
+#ifdef CREW_PROBE
+#include <diagnostics/release-probe.h>
+#endif
 #undef ERROR
 #include <algorithm>
 #include <array>
@@ -45,6 +48,9 @@ namespace
 
 // Obstacle filtering and panel geometry
 #include "physics/cut-footprint.inl"
+#if defined(CREW_PROBE) || defined(CREW_TRACE)
+#include <diagnostics/weld-report.inl>
+#endif
 #include "mesh/weld-pass.inl"
 #include "physics/filter-cuts.inl"
 #include "physics/panel-registry.inl"
@@ -61,6 +67,14 @@ namespace
 } // namespace
 namespace ShipMesh
 {
+/**
+ * @brief Verify a floor opening against physical evidence retained during assembly.
+ *
+ * @param actor Actor reference address.
+ * @param cabin Expected interior cell identifier.
+ * @param goal Requested position on the repaired floor.
+ * @param[out] proof Physical evidence for the selected surface.
+ */
 bool HasSurfaceSupport(uintptr_t actor, unsigned cabin, Geometry::P goal, Geometry::SurfaceProof &proof) noexcept
 {
     using namespace ShipPhysics;
@@ -98,9 +112,17 @@ bool HasSurfaceSupport(uintptr_t actor, unsigned cabin, Geometry::P goal, Geomet
         return false;
     }
 }
-void Install(std::uintptr_t image, REL::Trampoline &trampoline)
+
+/**
+ * @brief Validate assembly hook sites and install the supported mesh callbacks.
+ *
+ * @param image Loaded game image base.
+ * @param trampoline SFSE trampoline used to allocate the patch.
+ * @param seamOverlap Maximum covered seam overlap in meters.
+ */
+void Install(std::uintptr_t image, REL::Trampoline &trampoline, double seamOverlap)
 {
-    g_maxSeamOverlapMeters = .05;
+    g_maxSeamOverlapMeters = seamOverlap;
     g_image = image;
     if (trampoline.free_size() < 512 || !Matches(kComponents) || !Matches(kFinalize))
     {
@@ -171,6 +193,12 @@ void Install(std::uintptr_t image, REL::Trampoline &trampoline)
 #ifdef CREW_TRACE
     TraceMeshHooks(g_weldSeamEdges, g_repairReciprocalLinks, g_filterCutHeight, g_finalizePanels, g_packGeometry,
                    g_packYaw);
+#endif
+#ifdef CREW_PROBE
+    ReleaseProbe::record("PROBE_READY weld=%d links=%d height=%d panels=%d packs=%d yaw=%d",
+                       int(g_weldSeamEdges), int(g_repairReciprocalLinks), int(g_filterCutHeight),
+                       int(g_finalizePanels), int(g_packGeometry), int(g_packYaw));
+    ReleaseProbe::flush();
 #endif
     if (g_filterCutHeight || (g_finalizePanels && verifiedCandidates))
     {

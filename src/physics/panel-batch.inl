@@ -3,6 +3,12 @@
 #include "mesh/restore-link.inl"
 // The native finalizer skips runs with +A0 set. Only borrow bodies that are
 // still in this build, or recreate verified bounds linked by the same precut.
+/**
+ * @brief Determine the reference floor for a packed object.
+ *
+ * @param view Mesh view under the object.
+ * @param shape Packed object geometry.
+ */
 std::optional<float> PackFloor(std::uintptr_t view, const PackGeometry::Mesh &shape)
 {
     MeshArrays ar{};
@@ -38,13 +44,25 @@ std::optional<float> PackFloor(std::uintptr_t view, const PackGeometry::Mesh &sh
         return {};
     return samples[samples.size() / 2];
 }
+
+/** @brief Owner of temporary cut volumes used during native processing. */
 struct PanelBatch
 {
+    /** @brief Create an empty owner for temporary obstacle storage. */
     PanelBatch() = default;
+
+    /**
+     * @brief Prevent duplicate ownership of temporary panel storage.
+     *
+     * @par Parameters in declaration order
+     * 1. Panel batch whose temporary objects must not be copied.
+     */
     PanelBatch(const PanelBatch &) = delete;
     std::uintptr_t list = 0;
     NativeArrayHeader saved{};
     std::vector<std::uintptr_t> entries, owned;
+
+    /** @brief Release the temporary panel objects. */
     ~PanelBatch()
     {
         if (list)
@@ -56,8 +74,34 @@ struct PanelBatch
         for (auto box : owned)
             ReleasePanel(box);
     }
+
+    /**
+     * @brief Prepare separate cut boxes for validated object parts.
+     *
+     * @param context Native mesh assembly context.
+     * @param batch Mesh views affected by the temporary obstacles.
+     */
     void prepare(void *context, const WeldedBatch &batch)
     {
+#ifdef CREW_PROBE
+        /** @brief Report skip counts even on an early return from batch preparation. */
+        struct BatchReport
+        {
+            void *context;
+            const char *stage = "binding";
+            unsigned records{}, present{}, expired{}, invalid{}, wrongView{}, missing{}, noFloor{}, limit{},
+                failedBox{}, queued{}, packed{}, published{};
+
+            /** @brief Queue one summary while the native list is still owned by the batch. */
+            ~BatchReport()
+            {
+                ReleaseProbe::note("BATCH ctx=%p stage=%s records=%u present=%u expired=%u invalid=%u wrongView=%u "
+                                   "missing=%u noFloor=%u limit=%u failedBox=%u queued=%u packed=%u published=%u",
+                                   context, stage, records, present, expired, invalid, wrongView, missing, noFloor,
+                                   limit, failedBox, queued, packed, published);
+            }
+        } report{context};
+#endif
         if (!g_finalizePanels || batch.context != context || batch.views.size() != 1)
             return;
         const auto view = batch.views.front();
@@ -66,6 +110,10 @@ struct PanelBatch
             const std::lock_guard lock(g_panelMutex);
             records = g_panels;
         }
+#ifdef CREW_PROBE
+        report.records = unsigned(records.size());
+        report.stage = "records";
+#endif
         if (records.empty())
             return;
         std::uintptr_t job = 0, components = 0, target = 0;
@@ -116,6 +164,10 @@ struct PanelBatch
                 }
             }
         }
+#ifdef CREW_PROBE
+        report.present = unsigned(present.size());
+        report.stage = "target";
+#endif
         if (!target || !WritableSpan(target, sizeof(saved)))
             return;
         entries.resize(saved.count);
@@ -124,6 +176,9 @@ struct PanelBatch
         entries.reserve(4096);
         owned.reserve(4096);
         unsigned packCount = 0;
+#ifdef CREW_PROBE
+        report.stage = "selection";
+#endif
         // Spend the existing batch budget on previously supported geometry first.
         for (unsigned pass = 0; pass < (g_packYaw ? 2u : 1u); ++pass)
             for (auto &[id, r] : records)
@@ -135,17 +190,35 @@ struct PanelBatch
                 if (replay)
                 {
                     if (age > 120000 || !present.contains(id))
+                    {
+#ifdef CREW_PROBE
+                        ++report.expired;
+#endif
                         continue;
+                    }
                     if (!VerifyPanel(r))
                     {
+#ifdef CREW_PROBE
+                        ++report.invalid;
+#endif
                         continue;
                     }
                 }
                 else if (r.view == UINTPTR_MAX || (r.view && r.view != view))
+                {
+#ifdef CREW_PROBE
+                    ++report.wrongView;
+#endif
                     continue;
+                }
                 const auto it = present.find(id);
                 if (it == present.end() && r.view != view)
+                {
+#ifdef CREW_PROBE
+                    ++report.missing;
+#endif
                     continue;
+                }
                 const bool active = it != present.end() && it->second;
                 auto create = [&](const CutVolume &bounds) -> std::uintptr_t {
                     std::uintptr_t add = 0, source = 0;
@@ -157,6 +230,8 @@ struct PanelBatch
                         lo[k] = bounds.meshMin[k] - matrix[12 + k];
                         hi[k] = bounds.meshMax[k] - matrix[12 + k];
                     }
+
+                    /** @brief Native factory for a temporary cut volume. */
                     using Make = void *(*)(std::uintptr_t *, const float *, const Position *, const Position *,
                                            std::uint16_t, const std::uintptr_t *);
                     reinterpret_cast<Make>(g_image + kPanelBoxMaker.original)(&add, matrix.data(), &lo, &hi, 0,
@@ -189,6 +264,12 @@ struct PanelBatch
                         if (parts.empty() || packCount + parts.size() > 192 ||
                             entries.size() + parts.size() > 4096)
                         {
+#ifdef CREW_PROBE
+                            if (!floor)
+                                ++report.noFloor;
+                            else if (!parts.empty())
+                                ++report.limit;
+#endif
                             continue;
                         }
                         std::vector<std::uintptr_t> pending;
@@ -203,7 +284,12 @@ struct PanelBatch
                             pending.push_back(box);
                         }
                         if (pending.size() != parts.size())
+                        {
+#ifdef CREW_PROBE
+                            ++report.failedBox;
+#endif
                             continue;
+                        }
                         for (std::size_t j = 0; j < parts.size(); ++j)
                         {
                             const auto box = pending[j];
@@ -220,15 +306,29 @@ struct PanelBatch
                     continue;
                 }
                 if (entries.size() + unsigned(!active) + unsigned(r.split) > 4096)
+                {
+#ifdef CREW_PROBE
+                    ++report.limit;
+#endif
                     continue;
+                }
                 const auto add = active ? id : it != present.end() ? id : create(r.bounds);
                 bool needsOther = r.split;
                 if (replay &&
                     std::ranges::any_of(activeVolumes, [&](const auto &v) { return SamePanel(v, r.second); }))
                     needsOther = false;
                 const auto other = needsOther ? create(r.second) : 0;
+#ifdef CREW_PROBE
+                ReleaseProbe::note("PAIR ctx=%p ref=%08X box=%llX active=%d replay=%d first=%llX needOther=%d second=%llX",
+                                   context, r.ref, id, int(active), int(replay), add, int(needsOther), other);
+#endif
                 if (!add || (needsOther && !other))
+                {
+#ifdef CREW_PROBE
+                    ++report.failedBox;
+#endif
                     continue;
+                }
                 if (!active)
                     entries.push_back(add);
                 if (other)
@@ -236,6 +336,11 @@ struct PanelBatch
                     entries.push_back(other);
                 }
             }
+#ifdef CREW_PROBE
+        report.packed = packCount;
+        report.queued = unsigned(entries.size() - saved.count);
+        report.stage = report.queued ? "recheck" : "empty";
+#endif
         // A view address can be reused on re-entry. Consume only this batch's bindings.
         {
             const std::lock_guard lock(g_panelMutex);
@@ -263,5 +368,9 @@ struct PanelBatch
         const NativeArrayHeader updated{size, size, reinterpret_cast<std::uintptr_t>(entries.data())};
         list = target;
         std::memcpy(reinterpret_cast<void *>(list), &updated, sizeof(updated));
+#ifdef CREW_PROBE
+        report.published = report.queued;
+        report.stage = "published";
+#endif
     }
 };

@@ -5,7 +5,20 @@ namespace ProjectedGoal
 {
 using DirectRoute::Faces;
 using DirectRoute::Verts;
+
+/** @brief Position used by projected goal checks. */
 using Pos = std::array<float, 3>;
+
+/**
+ * @brief Check whether the current result qualifies for projection correction.
+ *
+ * @param requested Requested destination.
+ * @param selected Position selected by native projection.
+ * @param face Face selected for the goal.
+ * @param tail Last face in the chain.
+ * @param task Whether the task is eligible for correction.
+ * @param live Whether the request remains current.
+ */
 inline const char *eligible(Pos requested, Pos selected, unsigned face, unsigned tail, bool task, bool live)
 {
     if (!task)
@@ -22,6 +35,15 @@ inline const char *eligible(Pos requested, Pos selected, unsigned face, unsigned
 }
 // Only for checking the native projection and measuring the unplanned tail.
 // Never append a straight segment or declare the last metres collision-free.
+/**
+ * @brief Evaluate a candidate surface near the intended goal.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param i Candidate face index.
+ * @param p Position projected onto the candidate.
+ * @param pad Allowed geometric tolerance.
+ */
 inline bool surface(Faces f, Verts v, unsigned i, Pos p, float pad)
 {
     if (i >= f.size() || (f[i].flags & 0x28))
@@ -52,12 +74,21 @@ inline bool surface(Faces f, Verts v, unsigned i, Pos p, float pad)
     return false;
 }
 // Vertical ray at the exact requested XY, independent of the permitted tail height.
+/** @brief Walkable surfaces found along the goal's vertical axis. */
 struct Column
 {
     int face = -1;
     float dz = 0;
     unsigned layers = 0;
 };
+
+/**
+ * @brief Inspect faces above and below the requested location.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param goal Requested position defining the vertical query.
+ */
 inline Column column(Faces f, Verts v, Pos goal)
 {
     Column r;
@@ -92,11 +123,22 @@ inline Column column(Faces f, Verts v, Pos goal)
     }
     return r;
 }
+
+/** @brief Measurement of the final section of a solution. */
 struct Tail
 {
     int target = -1;
     unsigned count = 0, covered = 0;
 };
+
+/**
+ * @brief Measure the endpoint discrepancy relative to the intended goal.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param from Last position reached by the native route.
+ * @param goal Requested destination.
+ */
 inline Tail measure(Faces f, Verts v, Pos from, Pos goal)
 {
     Tail r;

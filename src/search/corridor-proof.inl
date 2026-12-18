@@ -1,6 +1,21 @@
 // Check the native triangle chain and build the evidence needed for cross-deck retries.
+#ifdef CREW_TRACE
+/**
+ * @brief Resolve a smoothing identifier for corridor comparison.
+ *
+ * @par Parameters in declaration order
+ * 1. Native address to convert into a smoothing key.
+ */
 RejectedEdge SmoothKey(std::uintptr_t);
+#endif
 
+/**
+ * @brief Copy validated search data out of native storage.
+ *
+ * @param address Source address in game memory.
+ * @param[out] data Buffer receiving a complete copy.
+ * @param size Number of bytes to read.
+ */
 bool CopySearchBytes(std::uintptr_t address, void *data, std::size_t size) noexcept
 {
     SIZE_T read = 0;
@@ -11,8 +26,18 @@ bool CopySearchBytes(std::uintptr_t address, void *data, std::size_t size) noexc
 
 namespace SectionInput
 {
+/** @brief Native link representation used in the corridor audit. */
 using Link = TrialInput::Key;
 }
+
+/**
+ * @brief Check that the graph result describes a coherent ship corridor.
+ *
+ * @param data Address of the corridor entries.
+ * @param count Number of corridor entries.
+ * @param start Native start descriptor.
+ * @param goal Native destination descriptor.
+ */
 ShipCorridor::Proof AuditShipCorridor(std::uintptr_t data, unsigned count, const void *start,
                                       const void *goal) noexcept
 {
@@ -125,9 +150,10 @@ ShipCorridor::Proof AuditShipCorridor(std::uintptr_t data, unsigned count, const
 }
 namespace Filter
 {
+/** @brief Counts and outcomes of native corridor checks. */
 struct Audit
 {
-    unsigned calls{}, nativeRejects{};
+    unsigned nativeRejects{};
 };
 inline thread_local Audit *active = nullptr;
 } // namespace Filter

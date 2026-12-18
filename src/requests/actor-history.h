@@ -7,9 +7,12 @@
 // Access under the owning subsystem's lock. Other actors cannot consume slots
 // in an actor's history. When all actor slots are occupied, retire the oldest
 // bank by time of last insertion, never by global request serial.
+/** @brief Bounded per-actor history for recent movement state. */
 template <class T, std::size_t Depth, std::size_t Owners = 128> class ActorHistory
 {
     static_assert(Depth && Owners);
+
+    /** @brief Storage associated with an actor identity. */
     struct Bank
     {
         unsigned actor = 0;
@@ -21,6 +24,11 @@ template <class T, std::size_t Depth, std::size_t Owners = 128> class ActorHisto
     std::uint64_t clock = 0;
 
   public:
+    /**
+     * @brief Obtain the bank assigned to the actor.
+     *
+     * @param actor Actor identity selecting the history bank.
+     */
     std::span<T> For(unsigned actor)
     {
         if (actor)
@@ -29,6 +37,12 @@ template <class T, std::size_t Depth, std::size_t Owners = 128> class ActorHisto
                     return bank.records;
         return {};
     }
+
+    /**
+     * @brief Look up a retained record matching the supplied criteria.
+     *
+     * @param request Native movement request address.
+     */
     T *Find(std::uintptr_t request)
     {
         if (!request)
@@ -43,11 +57,24 @@ template <class T, std::size_t Depth, std::size_t Owners = 128> class ActorHisto
         }
         return nullptr;
     }
+
+    /**
+     * @brief Invalidate matching history for an actor.
+     *
+     * @param request Request whose cached association should be cleared.
+     */
     void Forget(std::uintptr_t request)
     {
         if (auto *entry = Find(request))
             *entry = {};
     }
+
+    /**
+     * @brief Insert a recent record into the bounded history.
+     *
+     * @param actor Actor identity selecting the history bank.
+     * @param item Record to retain.
+     */
     void Push(unsigned actor, T item)
     {
         if (!actor)
@@ -76,6 +103,11 @@ template <class T, std::size_t Depth, std::size_t Owners = 128> class ActorHisto
     }
     // An engine address may be recycled for a different actor. Invalidate
     // the previous generation across banks before publishing its successor.
+    /**
+     * @brief Associate incoming state with its actor history.
+     *
+     * @param item Record to register under its actor identity.
+     */
     void Register(const T &item)
     {
         Forget(item.request);

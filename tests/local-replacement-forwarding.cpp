@@ -4,6 +4,7 @@
 #include <bit>
 #include <stdexcept>
 #include <iostream>
+/** @brief Local replacement callback type used by the forwarding test. */
 using Local = bool (*)(void *, const void *, const void *, float, void *, void *);
 static void *expectedFollower;
 static const void *expectedRequest;
@@ -11,6 +12,17 @@ static const void *expectedSolution;
 static void *expectedOutRequest;
 static void *expectedOutSolution;
 static unsigned expectedFloat, calls;
+
+/**
+ * @brief Simulate the native call and record the forwarded arguments.
+ *
+ * @param f Expected native follower pointer.
+ * @param r Input request slot.
+ * @param s Input solution slot.
+ * @param parameter Floating point value checked for exact forwarding.
+ * @param outR Destination request slot.
+ * @param outS Destination solution slot.
+ */
 __declspec(noinline) bool Native(void *f, const void *r, const void *s, float parameter, void *outR, void *outS)
 {
     assert(GetLastError() == 1234 && f == expectedFollower && r == expectedRequest && s == expectedSolution &&
@@ -22,6 +34,8 @@ __declspec(noinline) bool Native(void *f, const void *r, const void *s, float pa
     SetLastError(5678);
     return true;
 }
+
+/** @brief Verify that the local replacement preserves the native calling contract. */
 int main()
 {
     std::array<unsigned, 5> input{1, 2, 3, 4, 5};

@@ -1,5 +1,7 @@
 // Remember panel bounds and match them to cut entries before using them in another stage.
 bool g_finalizePanels = false, g_splitPanels = false, g_packGeometry = false, g_packYaw = false;
+
+/** @brief Identity and geometry retained for a registered panel. */
 struct PanelRecord
 {
     ObstacleAdapter::Reference source{};
@@ -13,6 +15,13 @@ struct PanelRecord
 };
 std::mutex g_panelMutex;
 std::map<std::uintptr_t, PanelRecord> g_panels;
+
+/**
+ * @brief Check whether a reference still describes the recorded panel.
+ *
+ * @param a First cut volume.
+ * @param b Second cut volume.
+ */
 bool SamePanel(const CutVolume &a, const CutVolume &b) noexcept
 {
     for (unsigned i = 0; i < 3; ++i)
@@ -20,6 +29,16 @@ bool SamePanel(const CutVolume &a, const CutVolume &b) noexcept
             return false;
     return true;
 }
+
+/**
+ * @brief Store a panel for use during candidate selection.
+ *
+ * @param box Address of the primary box.
+ * @param ref Reference form ID.
+ * @param v Primary cut volume.
+ * @param list Native list owning the cut.
+ * @param second Companion cut volume.
+ */
 void RecordPanel(std::uintptr_t box, unsigned ref, const CutVolume &v, std::uintptr_t list,
                  const CutVolume &second)
 {
@@ -52,6 +71,11 @@ void RecordPanel(std::uintptr_t box, unsigned ref, const CutVolume &v, std::uint
 }
 // Reuse only an active reference and a physical first half independently
 // confirmed in the current engine job. Never revive a historical view address.
+/**
+ * @brief Validate the recorded panel against the live obstacle.
+ *
+ * @param r Panel record to compare with native storage.
+ */
 bool VerifyPanel(const PanelRecord &r) noexcept
 {
     const auto &a = r.source;
@@ -71,6 +95,13 @@ bool VerifyPanel(const PanelRecord &r) noexcept
             return false;
     return true;
 }
+
+/**
+ * @brief Associate a native cut with a verified panel.
+ *
+ * @param view Mesh view receiving the cut.
+ * @param entry Cut entry to associate with a panel.
+ */
 void BindPanel(std::uintptr_t view, const void *entry)
 {
     std::uintptr_t id = 0;
@@ -85,6 +116,15 @@ void BindPanel(std::uintptr_t view, const void *entry)
                 r.view = (!r.view || r.view == view) ? view : UINTPTR_MAX;
         }
 }
+
+/**
+ * @brief Select cut candidates with the current panel geometry bound.
+ *
+ * @param view Mesh view receiving the cut.
+ * @param cutEntry Native obstacle entry.
+ * @param padding Extra clearance around the cut.
+ * @param[in,out] candidates Candidate triangles supplied to the native selector.
+ */
 void HookCutCandidates(void *view, const void *cutEntry, const Position *padding, NativeArrayHeader *candidates)
 {
     reinterpret_cast<CutCandidatesFn>(g_image + kCutCandidates.original)(view, cutEntry, padding, candidates);

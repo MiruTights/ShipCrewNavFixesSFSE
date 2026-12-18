@@ -5,18 +5,33 @@ namespace FloorOpenings
 {
 using SeamWeld::Triangle;
 using SeamWeld::Vertex;
+
+/** @brief Coordinates shared with the floor overlap tests. */
 using P = FloorOverlap::P;
+
+/** @brief Index into a native mesh array. */
 using Id = uint16_t;
+
+/** @brief Boundary side with its incident face. */
 struct Edge
 {
     Id face, side, a, b;
 };
+
+/** @brief Closed opening bounded by candidate floor edges. */
 struct Hole
 {
     Edge edge[4]{};
     P center{};
     float half{};
 };
+
+/**
+ * @brief Collect closed boundary loops that match the supported opening geometry.
+ *
+ * @param v Mesh vertices indexed by the faces.
+ * @param f Mesh triangles and their neighbor links.
+ */
 inline std::vector<Hole> find(const std::vector<Vertex> &v, const std::vector<Triangle> &f)
 {
     std::vector<Hole> holes;
@@ -90,11 +105,22 @@ inline std::vector<Hole> find(const std::vector<Vertex> &v, const std::vector<Tr
     }
     return holes;
 }
+
+/** @brief Bounds used to reject unrelated floor geometry. */
 struct Box
 {
     P origin, localMin, localMax, low, high;
     bool upright = false;
 };
+
+/**
+ * @brief Test a triangle against the opening footprint.
+ *
+ * @param h Opening whose footprint is being tested.
+ * @param a First triangle vertex.
+ * @param b Second triangle vertex.
+ * @param c Third triangle vertex.
+ */
 inline bool overlaps(const Hole &h, const Vertex &a, const Vertex &b, const Vertex &c)
 {
     if (std::max({a.z, b.z, c.z}) < h.center[2] - .12f || std::min({a.z, b.z, c.z}) > h.center[2] + 1.95f)
@@ -109,6 +135,14 @@ inline bool overlaps(const Hole &h, const Vertex &a, const Vertex &b, const Vert
     return !(separate(1, 0) || separate(0, 1) || separate(a.y - b.y, b.x - a.x) ||
              separate(b.y - c.y, c.x - b.x) || separate(c.y - a.y, a.x - c.x));
 }
+
+/**
+ * @brief Check index capacity and overlap before filling a hole, returning ready on success.
+ *
+ * @param h Proposed floor opening.
+ * @param v Mesh vertices indexed by the faces.
+ * @param f Mesh triangles and their neighbor links.
+ */
 inline const char *check(const Hole &h, const std::vector<Vertex> &v, const std::vector<Triangle> &f)
 {
     if (f.size() + 2 >= 65535)
@@ -132,6 +166,13 @@ inline const char *check(const Hole &h, const std::vector<Vertex> &v, const std:
     }
     return "ready";
 }
+
+/**
+ * @brief Append fill triangles and attach their boundary neighbors.
+ *
+ * @param h Validated opening to fill.
+ * @param[in,out] f Faces receiving the patch and updated neighbor links.
+ */
 inline void append(const Hole &h, std::vector<Triangle> &f)
 {
     auto id = Id(f.size());

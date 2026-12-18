@@ -4,7 +4,10 @@
 
 namespace Approach
 {
+/** @brief Directed transition identified by smoothing feedback. */
 using Portal = CorridorFeedback::Portal;
+
+/** @brief Alternative approach selected for a rejected transition. */
 struct Choice
 {
     Portal avoid{};
@@ -12,12 +15,24 @@ struct Choice
 };
 // Work only on a validated, single-mesh chain. Look for a shorter way around the
 // same vertex immediately before a cluster of narrow edges. Never change the mesh.
+/**
+ * @brief Choose an approach that bypasses the rejected portion of the corridor.
+ *
+ * @param mesh Navigation mesh address.
+ * @param path Ordered triangle indices along the corridor.
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param radius Actor radius in meters.
+ * @param floor Floor elevation used to reject transitions on another deck.
+ */
 inline Choice Select(std::uintptr_t mesh, std::span<const unsigned> path, std::span<const SeamWeld::Triangle> f,
                      std::span<const SeamWeld::Vertex> v, float radius, float floor)
 {
     if (!mesh || path.size() < 9 || path.size() > 16384 || !(radius >= .15f && radius <= .65f) ||
         !ShipCorridor::Validate(path, f, v, path.front(), path.back()))
         return {};
+
+    /** @brief Connection explored while evaluating alternative approaches. */
     struct Link
     {
         Portal key;

@@ -1,4 +1,5 @@
 // Read both the incoming solution and the one the follower is currently using.
+/** @brief Request and solution read together at a controller transition. */
 struct SwapSnapshot
 {
     std::uintptr_t request = 0, solution = 0, vtable = 0;
@@ -7,6 +8,13 @@ struct SwapSnapshot
     unsigned count = 0;
     std::uint8_t flag = 0;
 };
+
+/**
+ * @brief Capture movement state for a request and solution pair.
+ *
+ * @param request Native movement request address.
+ * @param solution Native path solution address.
+ */
 SwapSnapshot Snapshot(std::uintptr_t request, std::uintptr_t solution)
 {
     SwapSnapshot x;
@@ -23,6 +31,13 @@ SwapSnapshot Snapshot(std::uintptr_t request, std::uintptr_t solution)
                   Read(data + 0x58 * (x.count - 1), x.last) && Valid(x.first) && Valid(x.last);
     return x;
 }
+
+/**
+ * @brief Read the incoming slots before native installation.
+ *
+ * @param requestSlot Address of the incoming request pointer.
+ * @param solutionSlot Address of the incoming solution pointer.
+ */
 SwapSnapshot SlotSnapshot(const void *requestSlot, const void *solutionSlot)
 {
     std::uintptr_t request = 0, solution = 0;
@@ -30,6 +45,12 @@ SwapSnapshot SlotSnapshot(const void *requestSlot, const void *solutionSlot)
     Read(reinterpret_cast<std::uintptr_t>(solutionSlot), solution);
     return Snapshot(request, solution);
 }
+
+/**
+ * @brief Read the request and solution actually held by the follower.
+ *
+ * @param follower Movement controller associated with the actor.
+ */
 SwapSnapshot FollowerSnapshot(std::uintptr_t follower)
 {
     std::uintptr_t request = 0, solution = 0;

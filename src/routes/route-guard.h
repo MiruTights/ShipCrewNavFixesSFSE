@@ -6,12 +6,26 @@
 #include <cstdint>
 namespace RouteGuard
 {
+/** @brief Route position in ship coordinates. */
 using Point = std::array<float, 3>;
+
+/**
+ * @brief Measure separation of route points.
+ *
+ * @param a First route position.
+ * @param b Second route position.
+ */
 inline float Distance(Point a, Point b)
 {
     return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 // Only a native local splice may replace the first two knots. No missing or reordered interior knots.
+/**
+ * @brief Locate the remaining route relative to the actor.
+ *
+ * @param source Original route points.
+ * @param active Currently installed route points.
+ */
 inline unsigned Suffix(std::span<const Point> source, std::span<const Point> active)
 {
     auto n = active.size(), m = source.size();
@@ -27,11 +41,15 @@ inline unsigned Suffix(std::span<const Point> source, std::span<const Point> act
             return 0;
     return tail;
 }
+
+/** @brief Measured advancement along a retained path. */
 struct Progress
 {
     float along = 0;
     std::uint64_t tick = 0;
 };
+
+/** @brief Outcome of comparing an incoming route with saved progress. */
 struct Decision
 {
     bool keep = false;
@@ -40,6 +58,19 @@ struct Decision
     unsigned edge = 0;
     Point nearest{};
 };
+
+/**
+ * @brief Check whether the existing route can safely survive a replan.
+ *
+ * @param path Retained route points in traversal order.
+ * @param actor Current actor position.
+ * @param goal Requested destination.
+ * @param original Destination recorded with the retained route.
+ * @param incoming Endpoint of the proposed replacement route.
+ * @param[in,out] state Progress history retained between replans.
+ * @param now Current monotonic tick count in milliseconds.
+ * @param limit Maximum lateral distance from the retained path in meters.
+ */
 inline Decision Check(std::span<const Point> path, Point actor, Point goal, Point original, Point incoming,
                       Progress &state, std::uint64_t now, float limit = .48f)
 {
@@ -97,6 +128,17 @@ inline Decision Check(std::span<const Point> path, Point actor, Point goal, Poin
 namespace RouteGuard
 {
 // The partial endpoint is only a progress reference. Never relabel a path as complete.
+/**
+ * @brief Compare the useful progress of two incomplete paths.
+ *
+ * @param path Retained route points in traversal order.
+ * @param here Current actor position.
+ * @param goal Requested destination.
+ * @param original Destination recorded with the retained route.
+ * @param incoming Endpoint of the proposed replacement route.
+ * @param[in,out] progress Progress history retained between replans.
+ * @param now Current monotonic tick count in milliseconds.
+ */
 inline Decision Partial(std::span<const Point> path, Point here, Point goal, Point original, Point incoming,
                         Progress &progress, std::uint64_t now)
 {

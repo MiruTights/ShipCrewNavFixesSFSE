@@ -1,3 +1,7 @@
+/**
+ * @file global-retry.inl
+ * @brief Run a global search with temporary exclusions and retain the native fallback.
+ */
 // Included inside HookGraph. Scratch controls may change the trial input. Roll back failed outputs before
 // calling the native fallback.
 #include "runtime/addresses.h"
@@ -53,6 +57,12 @@ if (usePortal || eligibleForPreflight)
                     "attempt=%u ticket=%d layout=%d ready=%d standalone=%d extra=%u", unsigned(attempt),
                     int(usePortal), int(layout), int(portalReady), int(standaloneTrial), addedExclusions);
 #endif
+#ifdef CREW_PROBE
+    if (pending.serial)
+        RouteProbe::log(pending, "GLOBAL_INPUT",
+                    "attempt=%u ticket=%d layout=%d ready=%d standalone=%d extra=%u", unsigned(attempt),
+                    int(usePortal), int(layout), int(portalReady), int(standaloneTrial), addedExclusions);
+#endif
     if (portalReady || standaloneTrial)
     {
         const auto initialExclusions = trial.input.size;
@@ -64,12 +74,18 @@ if (usePortal || eligibleForPreflight)
             // Independent native controls. Never shallow-copy native caches, refcounts or self pointers.
             alignas(16) std::array<std::byte, 0x340> tmp{};
             auto addr = reinterpret_cast<uintptr_t>(tmp.data());
+
+            /** @brief Native initializer for temporary search controls. */
             using Init = void *(*)(void *, uintptr_t, uintptr_t, const void *);
             reinterpret_cast<Init>(g_base + AL::at<135671>)(tmp.data(), pending.request, controlSource,
                                                             &trial.input);
+
+            /** @brief Owner of the controls allocated for a global retry. */
             struct ReleaseControls
             {
                 void *ctl;
+
+                /** @brief Release temporary controls when leaving the retry. */
                 ~ReleaseControls()
                 {
                     reinterpret_cast<void (*)(void *)>(g_base + AL::at<72276>)(ctl);
@@ -110,6 +126,10 @@ if (usePortal || eligibleForPreflight)
                 Flight::log(pending.actorID, pending.serial, "GLOBAL_TRIAL", "turn=%u count=%u result=%s",
                             trialNumber, outputFaces->size, reason ? reason : "accepted");
 #endif
+#ifdef CREW_PROBE
+                RouteProbe::log(pending, "GLOBAL_TRIAL", "turn=%u count=%u result=%s",
+                            trialNumber, outputFaces->size, reason ? reason : "accepted");
+#endif
                 bool retryPostFilter = false;
                 if (reason && usePortal && RetryHistory::sequential && std::string_view(reason) == "post_filter" &&
                     trialNumber < 5 && GetTickCount64() - retryStarted < 250 &&
@@ -139,7 +159,9 @@ if (usePortal || eligibleForPreflight)
         }
         retryRound = 0;
     }
+#ifdef CREW_DEV
 #include "search/independent-retry.inl"
+#endif
 }
 if ((!segment.triedPortal && !(standaloneTrial && found)) || fallbackToNative)
 {

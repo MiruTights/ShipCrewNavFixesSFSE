@@ -4,6 +4,13 @@
 namespace PanelParts
 {
 // Project clipped collision faces, never the render bounds or the model name.
+/**
+ * @brief Derive panel geometry from live collision data.
+ *
+ * @param mesh Decoded collision faces.
+ * @param[out] output Dimensions inferred from the panel geometry.
+ * @param[out] yaw Rotation inferred for the panel.
+ */
 inline const char *Analyze(const PackGeometry::Mesh &mesh, Profile &output, float &yaw)
 {
     const auto &lo = mesh.bounds.lo;
@@ -16,6 +23,8 @@ inline const char *Analyze(const PackGeometry::Mesh &mesh, Profile &output, floa
     if (!(length >= 2.39f && length <= 6.01f && depth > .14f && depth < .61f && std::abs(lo[2]) < .11f &&
           hi[2] > 1.9f && hi[2] < 3.3f))
         return "extent";
+
+    /** @brief Contiguous portion of the sampled panel profile. */
     struct Strip
     {
         float start, end, nearX, farX;

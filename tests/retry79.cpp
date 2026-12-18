@@ -2,6 +2,7 @@
 #include "search/retry-policy.h"
 #include <cassert>
 #include <cstdio>
+/** @brief Exercise independent retry evidence and progressive prefix timing. */
 int main()
 {
     using namespace RetryPolicy;

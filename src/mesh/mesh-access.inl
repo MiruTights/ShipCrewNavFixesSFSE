@@ -1,4 +1,9 @@
 // Validate native arrays and collect the views belonging to this build.
+/**
+ * @brief Verify the target of a relative call before patching it.
+ *
+ * @param site Call site and expected native target.
+ */
 bool Matches(Site site) noexcept
 {
     std::array<std::uint8_t, 5> instruction{};
@@ -11,11 +16,26 @@ bool Matches(Site site) noexcept
     return static_cast<std::int64_t>(site.call + instruction.size()) + displacement ==
            static_cast<std::int64_t>(site.original);
 }
+
+/**
+ * @brief Compare the instruction bytes at a relative address with the expected sequence.
+ *
+ * @param rva Instruction offset from the game image base.
+ * @param expected Expected instruction bytes.
+ */
 template <std::size_t N> bool Matches(std::uintptr_t rva, const std::array<std::uint8_t, N> &expected) noexcept
 {
     std::array<std::uint8_t, N> actual{};
     return Read(g_image + rva, actual) && actual == expected;
 }
+
+/**
+ * @brief Read and validate native vertex and triangle array descriptors.
+ *
+ * @param mesh Navigation mesh address.
+ * @param published Select the published layout instead of the construction layout.
+ * @param[out] a Validated array addresses and counts.
+ */
 bool ReadArrays(std::uintptr_t mesh, bool published, MeshArrays &a) noexcept
 {
     if (!mesh)
@@ -42,6 +62,16 @@ bool ReadArrays(std::uintptr_t mesh, bool published, MeshArrays &a) noexcept
            a.triangleCount <= UINT16_MAX && Read(mesh + (published ? 0x18 : 0x58), a.vertices) && a.vertices &&
            Read(mesh + (published ? 0x28 : 0x68), a.triangles) && a.triangles;
 }
+
+/**
+ * @brief Interpolate the face height at a sample within the allowed tolerance.
+ *
+ * @param sample Position to project onto the wall face.
+ * @param a First triangle vertex.
+ * @param b Second triangle vertex.
+ * @param c Third triangle vertex.
+ * @param heightTolerance Maximum allowed height difference in meters.
+ */
 std::optional<float> WallFaceHeight(const Position &sample, const Vertex &a, const Vertex &b, const Vertex &c,
                                     float heightTolerance = kWallHeightTolerance) noexcept
 {
@@ -60,6 +90,13 @@ std::optional<float> WallFaceHeight(const Position &sample, const Vertex &a, con
     const auto z = a.z + u * (b.z - a.z) + v * (c.z - a.z);
     return std::isfinite(z) && std::abs(z - sample[2]) <= heightTolerance ? std::optional<float>(z) : std::nullopt;
 }
+
+/**
+ * @brief Collect the mesh views referenced by the component builder.
+ *
+ * @param array Native array of built components.
+ * @param[in,out] batch Batch receiving matching mesh views.
+ */
 void CollectComponents(const void *array, WeldedBatch &batch)
 {
     const auto header = reinterpret_cast<std::uintptr_t>(array);
@@ -81,6 +118,13 @@ void CollectComponents(const void *array, WeldedBatch &batch)
         }
     }
 }
+
+/**
+ * @brief Resolve the live mesh from its assembly context.
+ *
+ * @param context Native mesh assembly context.
+ * @param matches Predicate that accepts the desired mesh address.
+ */
 template <class Predicate> bool FindBuildMesh(const void *context, Predicate &&matches)
 {
     std::uintptr_t job = 0, entries = 0;

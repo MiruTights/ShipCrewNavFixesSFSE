@@ -1,6 +1,15 @@
 // Only the replan call site invokes this guard. Other install sites still forward directly to the
 // controller.
 // Runs only before the native install. Never replace a solution or revive a stale path.
+/**
+ * @brief Check task identity, mesh validity and remaining progress before suppressing a replacement.
+ *
+ * @param agent Movement controller associated with the actor.
+ * @param requestSlot Address of the incoming request pointer.
+ * @param solutionSlot Address of the incoming solution pointer.
+ *
+ * @return True when the caller should skip the replacement and retain the installed solution.
+ */
 bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *solutionSlot)
 {
     auto next = SlotSnapshot(requestSlot, solutionSlot);
@@ -51,6 +60,10 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
     auto reportDecision = [&](bool keep, [[maybe_unused]] const char *reason) {
 #ifdef CREW_TRACE
         Flight::log(p.actorID, p.serial, "GUARD", "keep=%d old=%llX next=%llX partial=%d reason=%s", int(keep),
+                    old.request, next.request, int(partial), reason ? reason : "unknown");
+#endif
+#ifdef CREW_PROBE
+        RouteProbe::log(p, "GUARD", "keep=%d old=%llX next=%llX partial=%d reason=%s", int(keep),
                     old.request, next.request, int(partial), reason ? reason : "unknown");
 #endif
         return keep;

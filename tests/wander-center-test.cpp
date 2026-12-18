@@ -1,6 +1,7 @@
 #include "sandbox/wander-center.h"
 #include "recovery/recovery-policy.h"
 #include <cassert>
+/** @brief Verify the package restrictions for Wander handling. */
 int main()
 {
     using namespace WanderCenter;

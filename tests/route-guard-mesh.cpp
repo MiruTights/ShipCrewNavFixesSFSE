@@ -1,6 +1,7 @@
 #include "smoothing/corridor-memory.h"
 #include <cassert>
 #include <iostream>
+/** @brief Check route protection against changes to the navigation mesh. */
 int main()
 {
     unsigned char mesh[512]{}, info[256]{};

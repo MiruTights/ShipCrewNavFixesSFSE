@@ -1,5 +1,14 @@
 // A cleared neighbor can be restored only if the replacement triangle survives and still points back across
 // the same edge.
+/**
+ * @brief Convert a neighbor field address into a triangle index and side.
+ *
+ * @param address Address of the neighbor field being written.
+ * @param triangles Base address of the triangle array.
+ * @param count Triangle count.
+ * @param[out] index Index of the containing triangle.
+ * @param[out] side Local side index within that triangle.
+ */
 bool DecodeNeighbor(std::uintptr_t address, std::uintptr_t triangles, std::uint32_t count, std::size_t &index,
                     std::size_t &side) noexcept
 {
@@ -19,6 +28,15 @@ bool DecodeNeighbor(std::uintptr_t address, std::uintptr_t triangles, std::uint3
     side = (field - neighbors) / sizeof(std::uint16_t);
     return true;
 }
+
+/**
+ * @brief Check the opposite face across a shared edge.
+ *
+ * @param arrays Current mesh storage descriptor.
+ * @param repair Proposed reciprocal link repair.
+ * @param a Face with the missing neighbor.
+ * @param b Surviving replacement face.
+ */
 bool AcrossEdge(const MeshArrays &arrays, const Repair &repair, const Triangle &a, const Triangle &b) noexcept
 {
     Vertex first{}, last{}, thirdA{}, thirdB{};
@@ -36,6 +54,16 @@ bool AcrossEdge(const MeshArrays &arrays, const Repair &repair, const Triangle &
            std::isfinite(crossA) && std::isfinite(crossB) &&
            ((crossA > epsilon && crossB < -epsilon) || (crossA < -epsilon && crossB > epsilon));
 }
+
+/**
+ * @brief Restore a missing neighbor only if the surviving opposite side still points back.
+ *
+ * @param context Native mesh assembly context.
+ * @param repair Pinned sides and expected replacement face.
+ *
+ * @note Recheck the backing arrays and use an atomic comparison so a later neighbor assignment is never
+ *     overwritten.
+ */
 const char *RestoreLink(const void *context, const Repair &repair) noexcept
 {
     const auto mesh = repair.edge.view - 0x40;

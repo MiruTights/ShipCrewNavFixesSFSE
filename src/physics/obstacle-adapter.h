@@ -4,6 +4,7 @@
 #include <optional>
 namespace ObstacleAdapter
 {
+/** @brief Identity and placement of an obstacle reference. */
 struct Reference
 {
     std::uintptr_t address = 0, base = 0, cell = 0;
@@ -11,6 +12,13 @@ struct Reference
     std::uint8_t type = 0, baseType = 0;
     std::array<float, 3> position{}, angles{}, minimum{}, maximum{};
 };
+
+/**
+ * @brief Capture obstacle identity and placement before native collection.
+ *
+ * @param address Object reference address.
+ * @param read Callback for reading native memory.
+ */
 template <class Reader> std::optional<Reference> Capture(std::uintptr_t address, Reader &&read)
 {
     Reference r;
@@ -31,6 +39,8 @@ template <class Reader> std::optional<Reference> Capture(std::uintptr_t address,
     read(r.base + 0x5C, r.maximum);
     return r;
 }
+
+/** @brief Outcome of adapting an obstacle to the mesh builder. */
 struct Decision
 {
     bool eligible = false, cellAllowed = false, objectAllowed = false;

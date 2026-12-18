@@ -3,6 +3,21 @@
 #include "runtime/addresses.h"
 namespace NativeSections
 {
+/**
+ * @brief Try corrected chains in scratch storage and keep only acceptable smoothing results.
+ *
+ * @param p Captured request and actor context.
+ * @param context Native navigation search context.
+ * @param from Native search start descriptor.
+ * @param to Native search destination descriptor.
+ * @param badNodes Native list of rejected transitions.
+ * @param triangles Original triangle chain.
+ * @param exclusions Native transition storage.
+ * @param before Rejection count before this attempt.
+ * @param initial Original solution address.
+ * @param radius Actor radius in meters.
+ * @param[in,out] reach Reachability evidence from the detour trials.
+ */
 inline bool direct(const Pending &p, void *context, const void *from, const void *to, void *badNodes,
                    const void *triangles, void *exclusions, unsigned before, uintptr_t initial, float radius,
                    DirectRoute::Reach &reach) noexcept
@@ -12,6 +27,9 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
     auto stop = [&]([[maybe_unused]] const char *stopReason) {
 #ifdef CREW_TRACE
         Flight::log(p.actorID, p.serial, "DIRECT_STOP", "reason=%s", stopReason);
+#endif
+#ifdef CREW_PROBE
+        RouteProbe::log(p, "DIRECT_STOP", "reason=%s", stopReason);
 #endif
         return false;
     };
@@ -61,6 +79,8 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
         if (!m || !stable())
             return stop("snapshot");
         std::vector<Entry> nodes(list.size);
+
+        /** @brief Native connection between consecutive faces in the trial. */
         using Link = SectionInput::Link;
         std::vector<Link> links(extra.size), keys(bad.size);
         if (!CopySearchBytes(list.data, nodes.data(), nodes.size() * sizeof(Entry)) ||
@@ -164,6 +184,7 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
                 return stop("key");
             (i < before ? prior : rejected).push_back({k.face, k.side});
         }
+#ifdef CREW_DEV
         if (RetryPolicy::independent && tr.attempt == 1 && !shifted && bad.size > before &&
             keys.size() >= bad.size && tr.routeMesh && chain.size() <= 768 && registered() && current() &&
             stable())
@@ -181,6 +202,7 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
             tr.firstPassEvidence = ev;
             tr.firstPassMesh = *tr.routeMesh;
         }
+#endif
         float width = std::max(EffectiveWidth(tr.stockWidth, g_edgeWidthCap),
                                EffectiveWidth(tr.stockWidth, g_requestFilterWidthCap));
         if (!(tr.stockWidth > 0 && std::isfinite(tr.stockWidth)))
@@ -204,6 +226,13 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
         bool graceUsed = false;
 
         const auto nativeFrontier = reach.last(chain);
+#ifdef CREW_PROBE
+        RouteProbe::log(p, "BOUNDARY", "attempt=%u count=%zu high=%u from=%u to=%u added=%u",
+                        unsigned(tr.attempt), chain.size(), nativeFrontier,
+                        nativeFrontier < chain.size() ? chain[nativeFrontier] : UINT32_MAX,
+                        nativeFrontier < chain.size() - 1 ? chain[nativeFrontier + 1] : UINT32_MAX,
+                        unsigned(bad.size - before));
+#endif
         PortalSelection::Hits frontierStops;
         const auto firstRejections = rejected;
         const bool collectPortalEvidence =
@@ -326,6 +355,12 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
                         unsigned(trial), unsigned(high), unsigned(face), unsigned(next), plan.path.size(),
                         plan.reason ? plan.reason : "ok");
 #endif
+#ifdef CREW_PROBE
+            RouteProbe::log(p, "FRONTIER",
+                        "attempt=%u trial=%u high=%u face=%u next=%u plan=%zu reason=%s", unsigned(tr.attempt),
+                        unsigned(trial), unsigned(high), unsigned(face), unsigned(next), plan.path.size(),
+                        plan.reason ? plan.reason : "ok");
+#endif
             if (plan.path.empty())
                 return finishDetour(plan.reason);
             if (!pinnedEdges.empty())
@@ -384,6 +419,8 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
             Array blocked{before, cap, bad.arena, reinterpret_cast<uintptr_t>(failures.data())};
             Array special{n - 1, cap, extra.arena, reinterpret_cast<uintptr_t>(edges.data())};
             Scratch scratch(initial);
+
+            /** @brief Temporary navigation context for a single detour attempt. */
             struct LocalContext
             {
                 std::byte reserved[0x38];
@@ -400,6 +437,10 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
                 g_smoothReasons = &reasons;
                 reach = DirectRoute::Reach{};
                 DirectRoute::Observe watch(frontierEnabled ? &reach : nullptr);
+#ifdef CREW_PROBE
+                if (ArcProbe::active)
+                    ArcProbe::active->trial = unsigned(trial);
+#endif
                 found = g_smooth(&probe, &a, &b, &blocked, &sub, &special, false);
                 if (blocked.data != reinterpret_cast<uintptr_t>(failures.data()) || blocked.size < before ||
                     blocked.size > cap)
@@ -408,6 +449,10 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
             auto addr = reinterpret_cast<uintptr_t>(scratch.data.data());
             std::vector<Point> points;
             bool valid = found && ReadRoute(addr, points) && points.size() >= 2 && points.size() <= 256;
+#ifdef CREW_PROBE
+            RouteProbe::log(p, "DETOUR", "trial=%u ok=%d valid=%d points=%zu", unsigned(trial), int(found),
+                            int(valid), points.size());
+#endif
             if (!found)
             {
                 if (frontierEnabled)

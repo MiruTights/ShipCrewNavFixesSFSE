@@ -2,8 +2,11 @@
 // two engine callbacks.
 namespace LocalRecovery
 {
+/** @brief Native address used by the recovery hooks. */
 using Addr = uintptr_t;
 using RescuePoint::P;
+
+/** @brief Pending landing tied to an actor, controller and request. */
 struct Record
 {
     Addr actor{}, agent{}, cell{};
@@ -20,18 +23,46 @@ struct Record
 };
 inline std::mutex guard;
 inline Record entries[128]{};
+
+/**
+ * @brief Select the pending recovery slot for a form identifier.
+ *
+ * @param form Actor form ID selecting the recovery record.
+ */
 inline Record &slot(unsigned form)
 {
     return entries[(form ^ (form >> 8)) % 128];
 }
+
+/**
+ * @brief Measure separation between landing positions.
+ *
+ * @param a First landing position.
+ * @param b Second landing position.
+ */
 inline float dist(P a, P b)
 {
     return std::sqrt((a - b).sq());
 }
+
+/**
+ * @brief Convert a game location into a recovery vector.
+ *
+ * @param p Engine location to convert.
+ */
 inline P point(Location p)
 {
     return {p.x, p.y, p.z};
 }
+
+/**
+ * @brief Search for a nearby supported landing and retain it for the matching warp.
+ *
+ * @param p Captured request and actor context.
+ * @param agent Movement controller associated with the actor.
+ * @param cell Address of the current interior cell.
+ * @param xyz Actor position at the failure decision.
+ */
 void prepare(const Pending &p, Addr agent, Addr cell, const std::array<float, 3> &xyz) noexcept
 {
     try
@@ -100,6 +131,12 @@ void prepare(const Pending &p, Addr agent, Addr cell, const std::array<float, 3>
         return;
     }
 }
+
+/**
+ * @brief Validate that the actor and recovery context have not changed.
+ *
+ * @param s Saved recovery candidate and ownership information.
+ */
 bool unchanged(const Record &s) noexcept
 {
     if (!s.mesh.live() || s.face >= s.mesh.nt)
@@ -118,6 +155,15 @@ bool unchanged(const Record &s) noexcept
 }
 // Only the private, just-copied, unprojected destination is writable.
 // Leave the AI request, world origin, mesh handles and refcounts to the engine.
+/**
+ * @brief Substitute a verified landing for the native destination.
+ *
+ * @param[in,out] out Native destination storage.
+ * @param s Verified local recovery record.
+ * @param state Native destination state.
+ * @param face Native destination face index.
+ * @param native Position selected by the engine.
+ */
 void apply(Addr out, const Record &s, unsigned state, uint16_t face, Location native) noexcept
 {
     if (!s.armed || !Rescue::localEnabled)
@@ -155,6 +201,12 @@ void apply(Addr out, const Record &s, unsigned state, uint16_t face, Location na
         }
     }
 }
+
+/**
+ * @brief Inspect a native landing against the pending recovery record.
+ *
+ * @param[in,out] out Destination record produced by the native copy.
+ */
 void observe(Addr out) noexcept
 {
     Autonomy::ErrorScope save;
@@ -188,22 +240,35 @@ void observe(Addr out) noexcept
     if (dest.origin == UINT32_MAX)
         apply(out, snap, state, face, dest);
 }
+
+/**
+ * @brief Forward the target copy and inspect the result for local recovery.
+ *
+ * @param[in,out] out Destination record to inspect after the copy.
+ * @param source Original engine target record.
+ */
 Addr copyTarget(Addr out, Addr source)
 {
     auto value = reinterpret_cast<Addr (*)(Addr, Addr)>(g_base + AL::at<133604>)(out, source);
     observe(out);
     return value;
 }
-void install(REL::Trampoline &tramp, const std::filesystem::path &ini)
+
+/**
+ * @brief Install target interception only when the warp hook is active.
+ *
+ * @param tramp SFSE trampoline used to allocate the patch.
+ * @param enabled Enable local recovery for eligible warps.
+ * @param radius Maximum local search distance in meters.
+ */
+void install(REL::Trampoline &tramp, bool enabled, float radius)
 {
-    if (!Warp::ready || !GetPrivateProfileIntW(L"Navigation", L"LocalWarpRecovery", 0, ini.c_str()))
+    if (!Warp::ready || !enabled)
         return;
     constexpr CallSite site{AL::at<103708, 0xF80>, AL::at<133604>};
     if (tramp.free_size() < 16 || !Matches(site))
         return;
-    wchar_t text[64]{};
-    GetPrivateProfileStringW(L"Navigation", L"LocalWarpRecoveryRadius", L"2.0", text, 64, ini.c_str());
-    Rescue::radiusMeters = Rescue::parseRadius(text);
+    Rescue::radiusMeters = radius;
     tramp.write_call<5>(g_base + site.at, copyTarget);
     Rescue::localEnabled = true;
 }

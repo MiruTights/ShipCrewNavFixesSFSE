@@ -5,6 +5,18 @@
 namespace PartialProgress
 {
 using namespace RouteGuard;
+
+/**
+ * @brief Evaluate progress offered by a partial path toward the goal.
+ *
+ * @param path Retained route points in traversal order.
+ * @param here Current actor position.
+ * @param goal Requested destination.
+ * @param incoming Endpoint of the proposed replacement route.
+ * @param[in,out] state Progress history retained between replans.
+ * @param now Current monotonic tick count in milliseconds.
+ * @param protectCrossDeck Enable protection of useful progress between decks.
+ */
 inline Decision evaluate(std::span<const Point> path, Point here, Point goal, Point incoming, Progress &state,
                          std::uint64_t now, bool protectCrossDeck = false)
 {
@@ -46,6 +58,12 @@ inline Decision evaluate(std::span<const Point> path, Point here, Point goal, Po
     d.reason = "cross_deck_progress";
     return d;
 }
+
+/**
+ * @brief Identify collision layers occupied by moving actors.
+ *
+ * @param layer Collision layer identifier.
+ */
 inline bool actorLayer(unsigned layer)
 {
     // Biped, CharController, BipedNoCC, LivingAndDeadActors and CharBumper (COL_LAYER).
@@ -66,6 +84,12 @@ inline bool actorLayer(unsigned layer)
 // Secondary classification for diagnostic sweeps only. Never remove vertical faces.
 namespace CastCalibration
 {
+/**
+ * @brief Recognize low supporting contacts from the surface normal and foot height.
+ *
+ * @param normalZ Vertical component of the contact normal.
+ * @param footDelta Height of the contact relative to the actor's feet.
+ */
 inline bool lowSupport(float normalZ, float footDelta) noexcept
 {
     return normalZ >= .70f && normalZ <= 1.01f && std::abs(footDelta) <= .12f;

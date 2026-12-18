@@ -1,3 +1,7 @@
+/**
+ * @file route-options.h
+ * @brief Store route protection switches shared by installation and progress checks.
+ */
 #pragma once
 namespace RouteOptions
 {

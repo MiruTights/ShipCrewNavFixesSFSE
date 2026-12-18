@@ -1,3 +1,7 @@
+/**
+ * @file revalidate-tail.inl
+ * @brief Revalidate the remaining route against a newer mesh inside PreserveTask.
+ */
 // Included inside PreserveTask. Recheck the remaining corridor when a new mesh generation invalidates the
 // original identity.
 // Avoid retaining a native mesh pointer after a rebuild. Require the newest

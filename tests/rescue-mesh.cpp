@@ -1,6 +1,7 @@
 #include "recovery/rescue-physics.h"
 #include <cassert>
 #include <cstdio>
+/** @brief Check recovery component selection and nearby landing candidates. */
 int main()
 {
     using namespace Rescue;

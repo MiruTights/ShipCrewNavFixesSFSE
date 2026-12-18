@@ -1,5 +1,19 @@
 // Run A* with the native controls or an isolated retry. Verify the endpoints again before treating a
 // returned chain as complete.
+/**
+ * @brief Run native graph search and validate any alternative corridor before accepting it.
+ *
+ * @param context Native navigation search context.
+ * @param start Native search start descriptor.
+ * @param goal Native search destination descriptor.
+ * @param badNodes Native list of rejected transitions.
+ * @param triangles Native output array for the selected faces.
+ * @param exclusions Native transition array for the selected chain.
+ * @param controls Engine graph search controls.
+ *
+ * @note A complete triangle chain establishes connectivity only. Smoothing must still produce a usable
+ *     path.
+ */
 bool HookGraph(void *context, const void *start, const void *goal, const void *badNodes, void *triangles,
                void *exclusions, const void *controls)
 {
@@ -106,9 +120,12 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
         Filter::Audit audit{};
         bool result;
         {
+            /** @brief Scope guard for temporary graph search state. */
             struct Restore
             {
                 Filter::Audit *saved;
+
+                /** @brief Restore the original state after the graph attempt. */
                 ~Restore()
                 {
                     Filter::active = saved;
@@ -117,6 +134,9 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
             segment.preparedSearch.reset();
             result = g_graph(context, start, goal, badNodes, triangles, exclusions, settings);
         }
+#ifdef CREW_PROBE
+        RouteProbe::graph(pending, start, goal, triangles, badNodes, gates, before, result, audit.nativeRejects);
+#endif
 #ifdef CREW_TRACE
         if (pending.serial)
             Flight::log(pending.actorID, pending.serial, "ASTAR", "attempt=%u ok=%d audit=%d filterRejects=%u",
@@ -240,6 +260,11 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
                     unsigned(attempt), int(found), count, unsigned(firstFace), unsigned(lastFace),
                     int(segment.fullChain), badBefore, int(segment.acceptedPortal), segment.stockWidth);
     }
+#endif
+#ifdef CREW_PROBE
+    RouteProbe::log(pending, "GRAPH", "attempt=%u ok=%d count=%u full=%d portal=%d prepared=%d",
+                    unsigned(attempt), int(found), count, int(segment.fullChain), int(segment.acceptedPortal),
+                    int(bool(segment.preparedSearch)));
 #endif
     if (attempt == 1 && g_segmentState.fullChain && pending.request &&
         pending.request == g_segmentState.retryRequest)

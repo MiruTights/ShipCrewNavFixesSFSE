@@ -1,7 +1,11 @@
 namespace RescueWorld
 {
 using namespace Rescue;
+
+/** @brief Native address used to resolve physical bodies. */
 using Addr = uintptr_t;
+
+/** @brief Captured collision data for a local landing search. */
 struct World
 {
     std::vector<Shape> shapes;
@@ -10,6 +14,12 @@ struct World
     unsigned nearUnknown{};
     float cutoff = 12.f;
 };
+
+/**
+ * @brief Resolve the physics world for a reference.
+ *
+ * @param cell Address of the current interior cell.
+ */
 Addr worldOf(Addr cell)
 {
     auto head = Ptr(Ptr(cell + 0x50) + 8);
@@ -27,6 +37,13 @@ Addr worldOf(Addr cell)
     }
     return 0;
 }
+
+/**
+ * @brief Collect the nearby physical shapes needed by the recovery test.
+ *
+ * @param cell Address of the current interior cell.
+ * @param actor Actor position used to bound the physics query.
+ */
 World capture(Addr cell, P actor)
 {
     World w;
@@ -156,6 +173,15 @@ World capture(Addr cell, P actor)
               Read(iface + 0x20, current) && current == count;
     return w;
 }
+
+/**
+ * @brief Evaluate mesh candidates against the captured world.
+ *
+ * @param m Connectivity analysis for the current mesh.
+ * @param v Mesh vertices indexed by the faces.
+ * @param t Mesh triangles and their neighbor links.
+ * @param pos Current actor position.
+ */
 RescuePoint::Hit run(const ShipFloor::Mesh &m, const std::vector<V> &v, const std::vector<T> &t, P pos)
 {
     bool reused = false;

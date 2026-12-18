@@ -2,12 +2,24 @@
 #include "runtime/addresses.h"
 // Spatial index of static-layer body origins, valid for one copied table only.
 // The layer and geometric matches are evidence, never permission to modify the mesh.
+/**
+ * @brief Collect physical geometry for the current assembly batch.
+ *
+ * @param[in,out] batch Active geometry batch.
+ * @param iface Havok world interface.
+ * @param table Native body table address.
+ * @param count Number of entries in the body table.
+ * @param bytes Copied body table bytes.
+ * @param permit Allow verified geometry to influence navigation.
+ */
 void query61(Batch &batch, uintptr_t iface, uintptr_t table, unsigned count,
              const std::vector<unsigned char> &bytes, bool permit)
 {
     if (!Geometry::enabled || !batch.scene)
         return;
     const auto &scene = *batch.scene;
+
+    /** @brief Identity used to reuse decoded geometry during the query. */
     using Key = std::pair<int, int>;
     std::map<Key, std::vector<Body>> bins;
     auto key = [](P p) { return Key{int(std::floor(p[0])), int(std::floor(p[1]))}; };
@@ -27,6 +39,8 @@ void query61(Batch &batch, uintptr_t iface, uintptr_t table, unsigned count,
         bins[key(p)].push_back(b);
         ++indexed;
     }
+
+    /** @brief Decoded data retained for repeated body lookups. */
     struct Cached
     {
         Geometry::Geometry g;
@@ -164,6 +178,12 @@ void query61(Batch &batch, uintptr_t iface, uintptr_t table, unsigned count,
             batch.cutBodies.clear();
     }
 }
+
+/**
+ * @brief Find the Havok world associated with a cell.
+ *
+ * @param cell Cell owning the physics world.
+ */
 uintptr_t lookupPhysicsWorld(uintptr_t cell)
 {
     auto head = ptr(ptr(cell, 0x50), 8);
@@ -183,6 +203,12 @@ uintptr_t lookupPhysicsWorld(uintptr_t cell)
 }
 
 // Valid only during the current thread's embedded finalization.
+/**
+ * @brief Verify that a recorded body still belongs to the active world.
+ *
+ * @param id Expected world and body identity.
+ * @param b Batch whose live body table is checked.
+ */
 bool isBodyCurrent(const Geometry::BodyIdentity &id, const Batch *b = active)
 {
     if (!b || !b->physicsCell || !id.shape || ptr(b->physicsActor, 0xb0) != b->physicsCell ||
@@ -197,6 +223,13 @@ bool isBodyCurrent(const Geometry::BodyIdentity &id, const Batch *b = active)
            copy<unsigned>(r.data() + 0x8c) == id.flags && copy<uintptr_t>(r.data() + 0x78) == id.shape &&
            !memcmp(r.data(), id.matrix.data(), 60);
 }
+
+/**
+ * @brief Validate a support proof against the supplied physics batch.
+ *
+ * @param proof Captured support evidence.
+ * @param batch Physics batch used for revalidation.
+ */
 bool verifySurfaceSupport(const Geometry::SurfaceProof &proof, const Batch *batch)
 {
     auto &b = proof.body;
@@ -210,10 +243,27 @@ bool verifySurfaceSupport(const Geometry::SurfaceProof &proof, const Batch *batc
     return Geometry::supportsOpening(h.points, h.radius, b.matrix, proof.center, proof.half) &&
            isBodyCurrent(b, batch);
 }
+
+/**
+ * @brief Validate a support proof against the active physics batch.
+ *
+ * @param proof Captured support evidence for the floor opening.
+ */
 bool verifySurfaceSupport(const Geometry::SurfaceProof &proof)
 {
     return verifySurfaceSupport(proof, active);
 }
+
+/**
+ * @brief Classify the obstacle using its current collision geometry and cut footprint.
+ *
+ * @param b Collision body being evaluated.
+ * @param volume Cut bounds in mesh space.
+ * @param fp Projected cut footprint.
+ * @param v Mesh vertices indexed by the faces.
+ * @param f Mesh triangles and their neighbor links.
+ * @param[out] report Measured overlap and clearance evidence.
+ */
 const char *evaluateObstacle(const Geometry::BodyIdentity &b, const CutVolume &volume, const CutFootprint &fp,
                              const std::vector<Vertex> &v, const std::vector<Triangle> &f,
                              FloorOverlap::Report &report)

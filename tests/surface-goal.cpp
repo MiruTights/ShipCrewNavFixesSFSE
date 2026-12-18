@@ -2,6 +2,7 @@
 #include <cassert>
 #include <limits>
 #include <cstdio>
+/** @brief Check publication of corrected goals on supported surfaces. */
 int main()
 {
     using SurfacePolicy::reject66;

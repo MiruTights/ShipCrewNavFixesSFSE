@@ -4,26 +4,52 @@
 #include <memory>
 namespace Geometry
 {
+/** @brief Point in shape coordinates. */
 using P = FloorOverlap::P;
+
+/** @brief Transform used to place a collision shape. */
 using M = HavokTransform::Matrix;
 inline bool enabled = false, repairSurfaces = false;
 inline bool filterByShape = false, repairBeforeComponents = false;
+
+/** @brief World and body identity used to reject stale geometry. */
 struct BodyIdentity
 {
     uintptr_t shape{};
     unsigned id{}, flags{};
     M matrix{};
 };
+
+/** @brief Evidence that a live shape supports an opening. */
 struct SurfaceProof
 {
     P center;
     float half;
     BodyIdentity body{};
 };
+
+/**
+ * @brief Decide whether local shape data is usable.
+ *
+ * @param start Failure counter before the query.
+ * @param end Failure counter after the query.
+ * @param positives Number of positive shape matches.
+ * @param supported Whether the geometry passed the support test.
+ */
 inline bool useLocalShape(unsigned start, unsigned end, unsigned positives, bool supported)
 {
     return start == end && positives == 1 && supported;
 }
+
+/**
+ * @brief Check whether sampled geometry supports the proposed fill.
+ *
+ * @param pts Convex shape points.
+ * @param radius Shape radius.
+ * @param m Transform into ship space.
+ * @param pos Opening center.
+ * @param half Half extent of the opening.
+ */
 inline bool supportsOpening(const std::vector<P> &pts, float radius, const M &m, P pos, float half)
 {
     if (!(half > .30f && half < 3 && m[10] > .99999f && radius >= 0 && radius <= .04f) ||
@@ -44,6 +70,8 @@ inline bool supportsOpening(const std::vector<P> &pts, float radius, const M &m,
         }
     return level(PhysicalSupport::convex(pts, radius, m, pos, (half - std::min(.10f, half * .125f)) / .88f));
 }
+
+/** @brief Child shape and placement within a compound. */
 struct Child
 {
     std::array<float, 4> q;
@@ -54,6 +82,13 @@ struct Child
     uintptr_t shape, extra;
 };
 static_assert(sizeof(Child) == 64 && offsetof(Child, shape) == 48);
+
+/**
+ * @brief Apply a shape transform to a point.
+ *
+ * @param c Child shape placement.
+ * @param p Point in child coordinates.
+ */
 inline bool transform(const Child &c, P &p)
 {
     auto [x, y, z, w] = c.q;
@@ -75,12 +110,16 @@ inline bool transform(const Child &c, P &p)
     }
     return true;
 }
+
+/** @brief Convex hull data extracted from the physics shape. */
 struct Hull
 {
     std::vector<P> points;
     float radius{};
     bool boundsOnly{};
 };
+
+/** @brief Decoded collision geometry for support and obstacle tests. */
 struct Geometry
 {
     bool hasLod = false, recovery = false;
@@ -90,6 +129,16 @@ struct Geometry
     Child first{};
     uintptr_t firstType{};
 };
+
+/**
+ * @brief Read shape geometry through the supplied bounded reader.
+ *
+ * @param[in,out] g Destination for decoded shape data.
+ * @param read Callback for reading native memory.
+ * @param image Image base for resolving shape types.
+ * @param shape Native shape address.
+ * @param depth Current compound nesting depth.
+ */
 template <class Reader>
 const char *decode(Geometry &g, Reader read, uintptr_t image, uintptr_t shape, unsigned depth = 0)
 {
@@ -249,11 +298,15 @@ const char *decode(Geometry &g, Reader read, uintptr_t image, uintptr_t shape, u
     uintptr_t check{};
     return get(shape, check) && check == vt ? "ok" : "changed";
 }
+
+/** @brief Location associated with a geometry query. */
 struct Site
 {
     P pos, x, y;
     uintptr_t box{};
 };
+
+/** @brief Geometry retained for a set of related queries. */
 struct Scene
 {
     std::vector<Site> cuts;

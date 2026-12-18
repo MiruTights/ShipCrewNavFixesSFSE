@@ -7,12 +7,22 @@
 
 namespace ArcClearance
 {
+/** @brief Native description of the corner clearance geometry. */
 using Descriptor = std::array<std::byte, 0x30>;
+
+/** @brief Temporary changes needed to align an arc with the effective radius. */
 struct Edit
 {
     Descriptor descriptor;
     float original = 0, applied = 0;
 };
+
+/**
+ * @brief Prepare a bounded radius correction for the current arc test.
+ *
+ * @param source Original native arc descriptor.
+ * @param validatedRadius Radius validated for the current path in meters.
+ */
 inline std::optional<Edit> Prepare(const Descriptor &source, float validatedRadius)
 {
     float original = 0;

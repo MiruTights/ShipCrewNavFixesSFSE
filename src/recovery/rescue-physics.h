@@ -2,12 +2,15 @@
 #include "recovery/rescue-mesh.h"
 namespace Rescue
 {
+/** @brief Classification of contact with a sampled collision shape. */
 enum class Test
 {
     miss,
     hit,
     uncertain
 };
+
+/** @brief Physical geometry considered during a landing check. */
 struct Shape
 {
     std::vector<P> pts;
@@ -16,6 +19,14 @@ struct Shape
     P lo{}, hi{};
     bool boundsOnly{};
 };
+
+/**
+ * @brief Classify contact between a shape and the proposed landing volume.
+ *
+ * @param s Collision shape under test.
+ * @param axis Sample points on the capsule axis.
+ * @param radius Capsule radius in meters.
+ */
 inline Test contact(const Shape &s, std::span<const P> axis, float radius)
 {
     if (s.pts.empty() || axis.empty())
@@ -91,13 +102,19 @@ inline Test contact(const Shape &s, std::span<const P> axis, float radius)
     }
     return Test::uncertain;
 }
+
+/** @brief Support and clearance evidence for a landing point. */
 struct Check
 {
     unsigned support{}, block{}, wall{}, unknown{}, initial{}, later{}, uncertainSweep{}, boundBlock{};
+
+    /** @brief Check the minimum physical requirements for recovery. */
     bool viable() const
     {
         return support == 31 && !block && !unknown;
     }
+
+    /** @brief Order candidates by the quality of their physical evidence. */
     int rank() const
     {
         if (!viable())
@@ -106,11 +123,21 @@ struct Check
             return 0;
         return later || uncertainSweep ? 2 : 1;
     }
+
+    /** @brief Check whether the landing satisfies the acceptance policy. */
     bool pass() const
     {
         return rank() == 0;
     }
 };
+
+/**
+ * @brief Sample support and obstacles around a candidate landing.
+ *
+ * @param shapes Nearby collision geometry.
+ * @param actor Actor position before recovery.
+ * @param q Proposed landing position.
+ */
 inline Check check(const std::vector<Shape> &shapes, P actor, P q)
 {
     Check r;
@@ -158,6 +185,21 @@ inline Check check(const std::vector<Shape> &shapes, P actor, P q)
     }
     return r;
 }
+
+/**
+ * @brief Decide whether the current warp may use local recovery.
+ *
+ * @param outside Whether the actor is outside the supported region.
+ * @param forced Whether the game forced relocation.
+ * @param dispatch Whether recovery was dispatched.
+ * @param sameRequest Whether the movement request still matches.
+ * @param state State of the native destination.
+ * @param face Face selected by the game.
+ * @param elapsed Time since preparation in milliseconds.
+ * @param drift Actor displacement since preparation.
+ * @param nativeDistance Distance to the engine destination.
+ * @param localDistance Distance to the proposed local landing.
+ */
 inline bool eligible(bool outside, bool forced, bool dispatch, bool sameRequest, unsigned state, unsigned face,
                      uint64_t elapsed, float drift, float nativeDistance, float localDistance)
 {

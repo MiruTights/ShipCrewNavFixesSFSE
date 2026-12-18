@@ -1,6 +1,7 @@
 #include "recovery/rescue-physics.h"
 #include <cassert>
 #include <cstdio>
+/** @brief Check physical support and rejection of obstructed landing positions. */
 int main()
 {
     using namespace Rescue;

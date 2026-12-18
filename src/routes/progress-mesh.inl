@@ -1,3 +1,4 @@
+/** @brief Mesh identity and geometry used to validate progress. */
 struct ProgressMesh
 {
     TaskRoute::Key key{};
@@ -6,6 +7,7 @@ struct ProgressMesh
 };
 ActorHistory<ProgressMesh, 4> progressMeshes;
 // A geometry witness only. Never inherit another actor's route, key or goal.
+/** @brief Mesh evidence associated with one ship interior. */
 struct CabinRecord
 {
     unsigned cell{}, ship{};
@@ -15,6 +17,12 @@ struct CabinRecord
 std::array<CabinRecord, 32> cabinRecords{};
 unsigned cabinCursor = 0;
 ActorHistory<CheckedRoute, 8> progressPaths, installedFull;
+
+/**
+ * @brief Refresh the recorded cabin mesh for route validation.
+ *
+ * @param p Captured request and actor context.
+ */
 void TrackMesh(const Pending &p) noexcept
 {
     if (RouteOptions::revalidate && p.serial && p.retry.cabin && p.retry.ship &&

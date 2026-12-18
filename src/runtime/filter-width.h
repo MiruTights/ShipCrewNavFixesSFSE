@@ -9,6 +9,8 @@ constexpr AL::Location site = AL::at<134126, 0x638>;
 constexpr std::array<uint8_t, 8> cmpBytes{0xC5, 0xDA, 0x59, 0xCC, 0xC5, 0xF8, 0x2F, 0xD1};
 constexpr std::array<uint8_t, 7> nextBytes{0x0F, 0x93, 0xC0, 0x84, 0xC0, 0x75, 0x0B};
 inline float cap2 = 0;
+
+/** @brief Result and reason for a request width comparison. */
 struct Decision
 {
     const char *reason;
@@ -16,6 +18,17 @@ struct Decision
 };
 // Compare squared XY lengths exactly as the two native sites do. For unflagged
 // endpoints mode 1 can extend the segment. Never infer a saved edge in that case.
+/**
+ * @brief Determine whether the configured cap applies to the current filter mode.
+ *
+ * @param mode Native request filter mode.
+ * @param both Whether both endpoint flags are set.
+ * @param squared Squared edge length.
+ * @param stock Native minimum width.
+ * @param effective Width after applying the configured cap.
+ * @param rejected Whether the native filter rejected the edge.
+ * @param memory Whether the portal was excluded by retry history.
+ */
 inline Decision classify(unsigned mode, bool both, float squared, float stock, float effective, bool rejected,
                          bool memory)
 {

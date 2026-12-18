@@ -11,8 +11,13 @@
 #include <span>
 namespace FloorOverlap
 {
+/** @brief Coordinates for clipping collision geometry against a floor. */
 using P = std::array<float, 3>;
+
+/** @brief Three points defining a collision face. */
 using Tri = std::array<P, 3>;
+
+/** @brief Geometry participating in a floor overlap test. */
 struct Entry
 {
     std::array<float, 6> box;
@@ -21,25 +26,57 @@ struct Entry
 };
 inline bool rotate = false;
 inline unsigned stepCm = 0;
+
+/** @brief Result of matching overlapping surfaces. */
 struct Match
 {
     const Entry *entry{};
     double scale{};
 };
+
+/**
+ * @brief Compute the scalar product of two vectors.
+ *
+ * @param a Left vector.
+ * @param b Right vector.
+ */
 inline double dot(P a, P b)
 {
     return double(a[0]) * b[0] + double(a[1]) * b[1] + double(a[2]) * b[2];
 }
+
+/**
+ * @brief Compute the normal of two spanning vectors.
+ *
+ * @param a First spanning vector.
+ * @param b Second spanning vector.
+ */
 inline P cross(P a, P b)
 {
     return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 }
+
+/**
+ * @brief Evaluate the determinant for orientation tests.
+ *
+ * @param a First endpoint of the oriented line.
+ * @param b Second endpoint of the oriented line.
+ * @param p Point whose orientation is tested.
+ */
 inline double det(P a, P b, P p)
 {
     return double(b[0] - a[0]) * (p[1] - a[1]) - double(b[1] - a[1]) * (p[0] - a[0]);
 }
 // Clip actual 3D collider triangles against vertical planes of the navigation triangle.
 // Retain vertical faces and both windings. Height difference is affine inside this polygon.
+/**
+ * @brief Test projected intersection of the candidate surfaces.
+ *
+ * @param floor Walkable surface triangle.
+ * @param shape Collision triangle.
+ * @param[out] peak Peak height measured over the overlap.
+ * @param[out] area Projected overlap area.
+ */
 inline bool overlap(const Tri &floor, const Tri &shape, double &peak, double &area)
 {
     auto d = det(floor[0], floor[1], floor[2]);
@@ -86,11 +123,26 @@ inline bool overlap(const Tri &floor, const Tri &shape, double &peak, double &ar
     }
     return true;
 }
+
+/** @brief Summary of overlap and clearance evidence. */
 struct Report
 {
     double peak = -100., covered = 0;
     unsigned touched = 0, floorCount = 0;
 };
+
+/**
+ * @brief Evaluate obstacle height over the actual shared footprint.
+ *
+ * @param m Matched collision geometry.
+ * @param origin Placement origin.
+ * @param x Local X basis.
+ * @param y Local Y basis.
+ * @param vertices Mesh vertices indexed by the faces.
+ * @param faces Mesh triangles and their neighbor links.
+ * @param cm Permitted vertical step in centimeters.
+ * @param[out] out Evidence collected during the overlap test.
+ */
 inline const char *inspect(Match m, P origin, P x, P y, std::span<const SeamWeld::Vertex> vertices,
                            std::span<const SeamWeld::Triangle> faces, unsigned cm, Report &out)
 {

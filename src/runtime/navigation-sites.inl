@@ -42,6 +42,8 @@ constexpr std::array<std::uint8_t, 11> kSmoothFallbackCompare{
 constexpr std::array<std::uint8_t, 9> kClampSmoothFallbackWidth{
     0xC4, 0x61, 0x0A, 0x5D, 0x35, 0, 0, 0, 0 // vminss xmm14, xmm14, [rip + capSquared]
 };
+
+/** @brief Relative address of a call and its expected native target. */
 struct CallSite
 {
     AL::Location at;
@@ -50,6 +52,12 @@ struct CallSite
 constexpr CallSite kSetupSite1{AL::at<103434, 0x13D>, kSetup};
 constexpr CallSite kSetupSite2{AL::at<103440, 0x168>, kSetup};
 constexpr CallSite kSegmentSite{AL::at<134106, 0xCE>, AL::at<134112>};
+
+/**
+ * @brief Verify that the call still reaches the expected function.
+ *
+ * @param site Call site and expected native target.
+ */
 bool Matches(CallSite site) noexcept;
 constexpr CallSite kGraphSite{AL::at<134119, 0x77D>, AL::at<134126>};
 constexpr CallSite kBadNodeWarningSite{AL::at<134119, 0xC57>, AL::at<134089>};

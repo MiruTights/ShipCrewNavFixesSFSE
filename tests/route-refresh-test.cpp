@@ -3,6 +3,8 @@
 #include <cassert>
 #include <cstring>
 using namespace RouteArea;
+
+/** @brief Exercise route refresh against simulated native storage. */
 int main()
 {
     Point path[] = {{0, 0, 0}, {4, 0, 0}, {8, 0, 0}};
@@ -12,6 +14,8 @@ int main()
     assert(keys.size() == 2);
     unsigned char mesh[512]{}, info[256]{};
     auto set = [](auto *p, auto value) { std::memcpy(p, &value, sizeof value); };
+
+    /** @brief Address type used by the simulated memory reader. */
     using Addr = std::uintptr_t;
     set(mesh + 0x198, Addr(info));
     set(info + 0xb8, 42u);

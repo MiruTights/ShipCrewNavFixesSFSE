@@ -1,6 +1,8 @@
 // Keep a copy of the verified path and its mesh identity. A later controller update may replace the native
 // solution in place.
 using RouteGuard::Point;
+
+/** @brief Route geometry and ownership evidence retained for a later replan. */
 struct CheckedRoute
 {
     TaskRoute::Key task{};
@@ -15,6 +17,13 @@ struct CheckedRoute
     std::vector<Point> path;
     RouteGuard::Progress progress{};
 };
+
+/**
+ * @brief Compute a stamp for the relevant route area.
+ *
+ * @param r Route whose geometry is being sampled.
+ * @param[out] keys Area keys computed for the path.
+ */
 std::optional<CorridorMemory::Stamp> AreaStamp(const CheckedRoute &r, RouteArea::Keys &keys)
 {
     return CorridorMemory::Capture<false>(
@@ -26,6 +35,12 @@ std::optional<CorridorMemory::Stamp> AreaStamp(const CheckedRoute &r, RouteArea:
         },
         [&](const auto &v, const auto &f) { keys = RouteArea::Scan(r.path, v, f); });
 }
+
+/**
+ * @brief Capture geometry around the route for subsequent revalidation.
+ *
+ * @param[in,out] r Checked route receiving the current area evidence.
+ */
 void SaveArea(CheckedRoute &r)
 {
     r.area.clear();
@@ -36,10 +51,22 @@ void SaveArea(CheckedRoute &r)
 std::mutex g_guardLock;
 ActorHistory<CheckedRoute, 8> g_checked;
 
+/**
+ * @brief Convert an engine location into route coordinates.
+ *
+ * @param l Location to convert to route coordinates.
+ */
 Point XYZ(const Location &l)
 {
     return {l.x, l.y, l.z};
 }
+
+/**
+ * @brief Copy a validated route from native solution storage.
+ *
+ * @param solution Native path solution address.
+ * @param[out] points Validated path points in travel order.
+ */
 bool ReadRoute(std::uintptr_t solution, std::vector<Point> &points)
 {
     unsigned count = 0, capacity = 0;
@@ -59,6 +86,14 @@ bool ReadRoute(std::uintptr_t solution, std::vector<Point> &points)
     }
     return true;
 }
+
+/**
+ * @brief Cache a verified route for its owning actor.
+ *
+ * @param p Captured request and actor context.
+ * @param solution Native path solution address.
+ * @param mesh Mesh associated with the installed route.
+ */
 void RememberRoute(const Pending &p, std::uintptr_t solution, const CorridorMemory::Verified &mesh)
 {
     CheckedRoute saved;
@@ -76,6 +111,13 @@ void RememberRoute(const Pending &p, std::uintptr_t solution, const CorridorMemo
     std::lock_guard lock(g_guardLock);
     g_checked.Push(p.actorID, std::move(saved));
 }
+
+/**
+ * @brief Extract the available prefix of a partial solution.
+ *
+ * @param solution Native path solution address.
+ * @param[out] points Available points from the incomplete path.
+ */
 bool ReadPartialPath(std::uintptr_t solution, std::vector<Point> &points)
 {
     unsigned count = 0, capacity = 0;

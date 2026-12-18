@@ -1,4 +1,19 @@
+/**
+ * @brief Decode native bounds and transforms into a cut volume.
+ *
+ * @param obstacle Native cut box address.
+ * @param[out] volume Decoded cut bounds and placement.
+ */
 bool ReadCutVolume(std::uintptr_t obstacle, CutVolume &volume) noexcept;
+
+/**
+ * @brief Collect the cut boxes produced for an obstacle.
+ *
+ * @param ctx Native mesh assembly context.
+ * @param mesh Navigation mesh address.
+ * @param[in,out] boxes Collected obstacle bounds.
+ * @param ids Optional destination for the corresponding object identifiers.
+ */
 bool ObstacleBoxes(void *ctx, uintptr_t mesh, std::vector<FloorOpenings::Box> &boxes,
                    std::vector<uintptr_t> *ids = nullptr)
 {

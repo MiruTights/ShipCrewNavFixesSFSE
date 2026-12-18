@@ -3,7 +3,10 @@
 #include "runtime/addresses.h"
 namespace EarlyPlan
 {
+/** @brief Native controller or request address. */
 using Addr = std::uintptr_t;
+
+/** @brief Timing and ownership of a route eligible for early replanning. */
 struct Record
 {
     Addr actor{}, agent{}, request{}, solution{};
@@ -16,6 +19,12 @@ struct Record
 };
 inline std::mutex mutex;
 inline ActorHistory<Record, 1> records;
+
+/**
+ * @brief Record the pending request before a solution is available.
+ *
+ * @param p Captured request and actor context.
+ */
 void Submitted(const Pending &p) noexcept
 {
     if (!earlyEnabled || !p.actorID)
@@ -36,6 +45,15 @@ void Submitted(const Pending &p) noexcept
             }
     }
 }
+
+/**
+ * @brief Track the installed path and remaining distance for an early retry.
+ *
+ * @param p Captured request and actor context.
+ * @param agent Movement controller associated with the actor.
+ * @param x Installed request and solution snapshot.
+ * @param gap Endpoint gap supplied by the installation observer.
+ */
 void Installed(const Pending &p, Addr agent, const SwapSnapshot &x, double gap) noexcept
 {
     if (!earlyEnabled || !p.actorID || !p.serial || !x.pathKnown || !x.requestKnown || x.request != p.request)
@@ -91,6 +109,12 @@ void Installed(const Pending &p, Addr agent, const SwapSnapshot &x, double gap) 
 }
 // Travel's native comparison of its current movement token with the actor's token.
 // One false result allows the existing Travel branch to submit, never edit either token.
+/**
+ * @brief Request an early replan by reporting a movement change near a partial endpoint.
+ *
+ * @param travel Native travel state being checked.
+ * @param actor Actor reference address.
+ */
 bool SameMovement(Addr travel, Addr actor) noexcept
 {
     const auto same = reinterpret_cast<bool (*)(Addr, Addr)>(g_base + AL::at<70873>)(travel, actor);

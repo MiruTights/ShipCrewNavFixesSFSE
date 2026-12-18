@@ -2,12 +2,15 @@
 #include <cassert>
 #include <limits>
 #include <iostream>
+/** @brief Minimal location used to exercise request identity checks. */
 struct Point
 {
     float x, y, z;
     unsigned origin;
 };
 using namespace RequestIdentity;
+
+/** @brief Check request matching under changed coordinates and ownership. */
 int main()
 {
     const Point created{-8.249735F, 4.148728F, 1.1407654F, UINT32_MAX};

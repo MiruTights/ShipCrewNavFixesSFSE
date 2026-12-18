@@ -4,41 +4,95 @@
 #include "recovery/recovery-policy.h"
 namespace RescuePoint
 {
+/** @brief Vertex layout shared with the assembled mesh. */
 using V = SeamWeld::Vertex;
+
+/** @brief Native triangle layout used for connectivity checks. */
 using T = SeamWeld::Triangle;
+
+/** @brief Position used for local landing calculations. */
 struct P
 {
     float x{}, y{}, z{};
+
+    /**
+     * @brief Add a displacement to a position.
+     *
+     * @param q Displacement to add.
+     */
     P operator+(P q) const
     {
         return {x + q.x, y + q.y, z + q.z};
     }
+
+    /**
+     * @brief Compute the displacement between positions.
+     *
+     * @param q Position to subtract.
+     */
     P operator-(P q) const
     {
         return {x - q.x, y - q.y, z - q.z};
     }
+
+    /**
+     * @brief Scale a displacement by a scalar.
+     *
+     * @param v Scalar applied to each coordinate.
+     */
     P operator*(float v) const
     {
         return {x * v, y * v, z * v};
     }
+
+    /**
+     * @brief Compute the scalar product of two displacements.
+     *
+     * @param q Vector paired with this point.
+     */
     float dot(P q) const
     {
         return x * q.x + y * q.y + z * q.z;
     }
+
+    /** @brief Measure squared length without a square root. */
     float sq() const
     {
         return dot(*this);
     }
 };
+
+/**
+ * @brief Extract coordinates from a mesh vertex.
+ *
+ * @param v Mesh vertex to convert.
+ */
 inline P vertex(V v)
 {
     return {v.x, v.y, v.z};
 }
+
+/**
+ * @brief Find the nearest point along an edge.
+ *
+ * @param p Query position.
+ * @param a First edge endpoint.
+ * @param b Second edge endpoint.
+ */
 inline P line(P p, P a, P b)
 {
     auto u = b - a;
     return a + u * std::clamp((p - a).dot(u) / std::max(u.sq(), 1.e-15f), 0.f, 1.f);
 }
+
+/**
+ * @brief Project a position onto a triangle or its closest boundary.
+ *
+ * @param p Query position.
+ * @param a First triangle vertex.
+ * @param b Second triangle vertex.
+ * @param c Third triangle vertex.
+ */
 inline P closest(P p, P a, P b, P c)
 {
     auto u = b - a, v = c - a, w = p - a;
@@ -56,6 +110,8 @@ inline P closest(P p, P a, P b, P c)
             best = x;
     return best;
 }
+
+/** @brief Nearest surface point and its face identity. */
 struct Hit
 {
     unsigned face = UINT32_MAX;
@@ -63,6 +119,8 @@ struct Hit
     float dist = 1e9f, clearance{};
     bool normal{};
 };
+
+/** @brief Boundary segment used to measure landing clearance. */
 struct Edge
 {
     P a, b;
@@ -79,6 +137,12 @@ using namespace RescuePoint;
 
 inline bool localEnabled = false;
 inline float radiusMeters = 2.f;
+
+/**
+ * @brief Parse the local search radius in meters with range checks.
+ *
+ * @param text Radius setting in meters as read from the INI.
+ */
 inline float parseRadius(const wchar_t *text)
 {
     if (!text)
@@ -87,22 +151,40 @@ inline float parseRadius(const wchar_t *text)
     auto x = std::wcstof(text, &tail);
     return tail != text && !*tail && x >= .5f && x <= 3.f ? x : 2.f;
 }
+
+/**
+ * @brief Compute an oriented area for the projection test.
+ *
+ * @param a First vector in the horizontal plane.
+ * @param b Second vector in the horizontal plane.
+ */
 inline P cross(P a, P b)
 {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
 }
+
+/** @brief One connected set of usable triangles. */
 struct Part
 {
     double area{};
     unsigned count{};
     float low = 1e8f, high = -1e8f;
 };
+
+/** @brief Component membership and statistics for the mesh. */
 struct Groups
 {
     std::vector<unsigned> label;
     std::vector<Part> parts{Part{}};
     unsigned main{};
 };
+
+/**
+ * @brief Reject invalid or excluded faces before traversal.
+ *
+ * @param f Face to validate.
+ * @param v Mesh vertices indexed by the faces.
+ */
 inline bool usable(const T &f, std::span<const V> v)
 {
     if (!RecoveryPolicy::valid(f, v))
@@ -111,6 +193,16 @@ inline bool usable(const T &f, std::span<const V> v)
     auto n = cross(vertex(v[j]) - vertex(v[i]), vertex(v[k]) - vertex(v[i]));
     return std::isfinite(n.sq()) && std::abs(n.z) > 1e-8f;
 }
+
+/**
+ * @brief Check adjacency between two walkable faces.
+ *
+ * @param i Source face index.
+ * @param side Local side index from zero to two.
+ * @param v Mesh vertices indexed by the faces.
+ * @param t Mesh triangles and their neighbor links.
+ * @param width Minimum traversable edge width in meters.
+ */
 inline bool linked(unsigned i, unsigned side, std::span<const V> v, std::span<const T> t, float width)
 {
     auto &f = t[i];
@@ -130,6 +222,14 @@ inline bool linked(unsigned i, unsigned side, std::span<const V> v, std::span<co
         }
     return false;
 }
+
+/**
+ * @brief Group walkable faces by connectivity.
+ *
+ * @param v Mesh vertices indexed by the faces.
+ * @param t Mesh triangles and their neighbor links.
+ * @param width Minimum traversable edge width in meters.
+ */
 inline Groups components(std::span<const V> v, std::span<const T> t, float width)
 {
     Groups g;
@@ -170,6 +270,8 @@ inline Groups components(std::span<const V> v, std::span<const T> t, float width
     }
     return g;
 }
+
+/** @brief Connectivity analysis retained for candidate selection. */
 struct Map
 {
     uintptr_t mesh{};
@@ -180,6 +282,16 @@ struct Map
 };
 inline std::mutex mutex;
 inline std::shared_ptr<const Map> saved;
+
+/**
+ * @brief Analyze the current mesh and identify the main walkable region.
+ *
+ * @param mesh Navigation mesh address.
+ * @param v Mesh vertices indexed by the faces.
+ * @param t Mesh triangles and their neighbor links.
+ * @param width Minimum traversable edge width in meters.
+ * @param[out] reuse Whether the cached connectivity analysis was reused.
+ */
 inline std::shared_ptr<const Map> analyze(uintptr_t mesh, std::span<const V> v, std::span<const T> t, float width,
                                           bool &reuse)
 {
@@ -214,6 +326,8 @@ inline std::shared_ptr<const Map> analyze(uintptr_t mesh, std::span<const V> v, 
     saved = m;
     return m;
 }
+
+/** @brief Possible recovery point with its distance and clearance evidence. */
 struct Candidate
 {
     P point{};
@@ -221,10 +335,19 @@ struct Candidate
     float dist{}, gap{};
     bool normal{};
 };
+
+/** @brief Constraints for the local landing search. */
 struct Options
 {
     std::vector<Candidate> choices;
 };
+
+/**
+ * @brief Rank nearby points on usable connected surfaces for physical validation.
+ *
+ * @param m Mesh connectivity and component membership.
+ * @param actor Actor position around which to search.
+ */
 inline Options candidates(const Map &m, P actor)
 {
     Options r;

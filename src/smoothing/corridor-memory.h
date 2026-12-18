@@ -9,29 +9,66 @@
 // Never changes navigation topology or owns native pointers/references.
 namespace CorridorMemory
 {
+/** @brief Compact record of geometry used by a corridor. */
 struct Stamp
 {
     std::uintptr_t mesh = 0, info = 0, vertices = 0, faces = 0;
     unsigned vertexCount = 0, faceCount = 0, meshId = 0;
     std::uint64_t hash = 0;
+
+    /**
+     * @brief Compare two corridor stamps for exact agreement.
+     *
+     * @par Parameters in declaration order
+     * 1. Other corridor stamp to compare.
+     */
     bool operator==(const Stamp &) const = default;
 };
+
+/** @brief Corridor and mesh evidence retained across attempts. */
 struct Verified
 {
     CorridorFeedback::Portal portal{};
     Stamp stamp{};
     std::uint64_t tick = 0, source = 0;
 };
+
+/**
+ * @brief Check whether the recorded evidence rules out this alternative.
+ *
+ * @param memory Verified corridor containing remembered exclusions.
+ * @param mesh Navigation mesh address.
+ * @param triangle Incident triangle index.
+ * @param side Local side index from zero to two.
+ */
 inline bool Rejects(const Verified &memory, std::uintptr_t mesh, unsigned triangle, unsigned side) noexcept
 {
     const auto &p = memory.portal;
     return mesh == p.mesh && ((triangle == p.triangle && side == p.side) ||
                               (triangle == p.reverseTriangle && side == p.reverseSide));
 }
+
+/**
+ * @brief Verify that the recorded corridor is still current.
+ *
+ * @param memory Saved corridor proof.
+ * @param now Current monotonic tick count in milliseconds.
+ */
 inline bool Fresh(const Verified &memory, std::uint64_t now) noexcept
 {
     return memory.tick && now >= memory.tick && now - memory.tick <= 30000;
 }
+
+/**
+ * @brief Refresh the stored proof after checking live geometry.
+ *
+ * @param[in,out] current Cached proof to renew.
+ * @param used Proof used by the completed attempt.
+ * @param confirmed Latest validated mesh stamp.
+ * @param full Whether a full path was produced.
+ * @param owned Whether the caller still owns the request.
+ * @param now Current monotonic tick count in milliseconds.
+ */
 inline bool Renew(Verified &current, const Verified &used, const Stamp &confirmed, bool full, bool owned,
                   std::uint64_t now) noexcept
 {
@@ -42,6 +79,14 @@ inline bool Renew(Verified &current, const Verified &used, const Stamp &confirme
     current.tick = std::max(current.tick, now);
     return true;
 }
+
+/**
+ * @brief Capture the chain and its mesh evidence for later validation.
+ *
+ * @param p Portal whose neighborhood must remain stable.
+ * @param read Callback for reading native memory.
+ * @param inspect Optional callback for examining the captured geometry.
+ */
 template <bool checkPortal = true, class Reader, class Inspect = std::nullptr_t>
 std::optional<Stamp> Capture(const CorridorFeedback::Portal &p, Reader &&read, Inspect inspect = nullptr)
 {

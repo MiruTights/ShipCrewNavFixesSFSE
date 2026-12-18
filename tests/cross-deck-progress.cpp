@@ -5,6 +5,7 @@
 #include <vector>
 using namespace RouteGuard;
 #include <sstream>
+/** @brief Replay recorded cross-deck movement to check progress protection. */
 int main()
 {
     std::istringstream input(R"fixture(16

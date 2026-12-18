@@ -9,12 +9,19 @@
 #include <cstring>
 namespace PackGeometry
 {
+/** @brief Position in the decoded object geometry. */
 using P = std::array<float, 3>;
+
+/** @brief Triangle of a decoded collision mesh. */
 using Tri = std::array<P, 3>;
+
+/** @brief Bounds of one obstacle part. */
 struct Box
 {
     P lo, hi;
 };
+
+/** @brief Decoded collision faces for a placed object. */
 struct Mesh
 {
     std::vector<Tri> faces;
@@ -23,11 +30,15 @@ struct Mesh
     bool rotated = false, hasTransform = false;
     std::array<float, 16> world{};
 };
+
+/** @brief Native descriptor for packed data. */
 struct Array
 {
     std::uintptr_t data;
     unsigned count, capacity;
 };
+
+/** @brief Packed section layout used to decode Havok triangles. */
 struct Section
 {
     std::byte skip[48];
@@ -38,10 +49,22 @@ struct Section
 static_assert(sizeof(Section) == 96);
 // NiTransform stores the world-space basis vectors consecutively. Translation is
 // already in ship space. Do not rotate it again or apply the PackIn parent twice.
+/**
+ * @brief Transform a point using the object's yaw and translation.
+ *
+ * @param m Placement transform.
+ * @param p Local point to rotate and translate.
+ */
 inline P YawPoint(const std::array<float, 16> &m, const P &p)
 {
     return {m[12] + p[0] * m[0] + p[1] * m[4], m[13] + p[0] * m[1] + p[1] * m[5], m[14] + p[2] * m[10]};
 }
+
+/**
+ * @brief Reject transforms unsupported by the yaw decoder.
+ *
+ * @param m Placement transform to validate.
+ */
 inline const char *CheckYaw(const std::array<float, 16> &m)
 {
     if (std::abs(m[2]) + std::abs(m[6]) + std::abs(m[8]) + std::abs(m[9]) > .002f)
@@ -52,6 +75,20 @@ inline const char *CheckYaw(const std::array<float, 16> &m)
     return "ok";
 }
 // hknpCompressedMeshShapeData / hkcdStaticMeshTree. Copy arrays before decoding.
+/**
+ * @brief Decode bounded mesh sections through the supplied memory reader.
+ *
+ * @param[out] out Decoded collision mesh.
+ * @param read Callback for reading native memory.
+ * @param body Native physics body address.
+ * @param node Scene node used for placement.
+ * @param image Image base for resolving engine types.
+ * @param localPanel Decode in the panel's local frame.
+ * @param packYaw Allow rotated PackIn geometry.
+ * @param rawGeometry Request the raw shape geometry.
+ * @param shapeAddress Explicit shape address when available.
+ * @param recovery Enable decoding for landing verification.
+ */
 template <class Reader>
 const char *Decode(Mesh &out, Reader read, std::uintptr_t body, std::uintptr_t node, std::uintptr_t image,
                    bool localPanel = false, bool packYaw = false, bool rawGeometry = false,
@@ -207,6 +244,12 @@ const char *Decode(Mesh &out, Reader read, std::uintptr_t body, std::uintptr_t n
 }
 // Slice each triangle into narrow strips. Merge only occupied adjacent grid cells.
 // Open gaps are never filled by a component bounding rectangle.
+/**
+ * @brief Group above-floor collision geometry into separate obstacle boxes.
+ *
+ * @param m Decoded collision mesh.
+ * @param floor Reference elevation of the walkable floor.
+ */
 inline std::vector<Box> Parts(const Mesh &m, float floor)
 {
     constexpr float step = .10f;
@@ -217,6 +260,8 @@ inline std::vector<Box> Parts(const Mesh &m, float floor)
     if (nx < 1 || ny < 1 || nx > 40 || ny > 40)
         return {};
     bool grid[40][40]{};
+
+    /** @brief Polygon used during part extraction. */
     using Poly = std::vector<P>;
     auto clip = [](const Poly &in, int k, float plane, float sign) {
         Poly r;

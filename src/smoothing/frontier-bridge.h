@@ -2,12 +2,21 @@
 #include "smoothing/direct-route.h"
 namespace DirectRoute
 {
+/** @brief Search statistics for a local bridge between reachable regions. */
 struct Stats
 {
     unsigned anchors{}, visited{}, banned{}, narrow{}, level{}, back{}, tooFar{}, duplicate{}, invalid{},
         eligible{}, limit{};
     unsigned leave = UINT32_MAX, join = UINT32_MAX;
 };
+
+/**
+ * @brief Check whether two faces can be treated as sharing a level.
+ *
+ * @param proof Corridor validation evidence.
+ * @param start Starting elevation.
+ * @param goal Destination elevation.
+ */
 inline bool sameLevel(const ShipCorridor::Proof &proof, float start, float goal)
 {
     return proof && std::abs(start - goal) <= .20f && proof.minZ >= std::min(start, goal) - .45f &&
@@ -15,6 +24,16 @@ inline bool sameLevel(const ShipCorridor::Proof &proof, float start, float goal)
 }
 // Keep the anchor in the search state: paths reaching the same face from
 // different departure points can have different valid rejoins and floor limits.
+/**
+ * @brief Find a short connection around the current smoothing boundary.
+ *
+ * @param[in,out] seq Current sequence of detour attempts.
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param width Minimum traversable edge width in meters.
+ * @param high Furthest reached corridor index.
+ * @param stats Search statistics for the bridge attempt.
+ */
 inline Plan bridge(Sequence &seq, Faces f, Verts v, float width, unsigned high, Stats &stats)
 {
     Plan best;
@@ -24,6 +43,8 @@ inline Plan bridge(Sequence &seq, Faces f, Verts v, float width, unsigned high, 
         f.size() > 65535 || !(width >= .05f && width <= 1.5f) ||
         !ShipCorridor::Validate(chain, f, v, chain.front(), chain.back()))
         return best;
+
+    /** @brief Face and search cost considered during bridge construction. */
     struct Node
     {
         unsigned idx = UINT32_MAX, parent{}, stamp{}, depth{}, ban{}, penalty{}, tentative{}, cost{};
@@ -63,6 +84,8 @@ inline Plan bridge(Sequence &seq, Faces f, Verts v, float width, unsigned high, 
         }
     }
     double rank = 1.e30;
+
+    /** @brief Priority queue entry for bridge exploration. */
     using Item = std::pair<unsigned, unsigned>;
     std::vector<Item> queue;
     auto greater = [](Item a, Item b) { return a > b; };

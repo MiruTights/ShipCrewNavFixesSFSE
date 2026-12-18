@@ -1,18 +1,33 @@
 #include "search/triangle-fan.h"
 namespace EdgeEligibility
 {
+/** @brief Directed edge identity shared with trial exclusions. */
 using Key = TrialInput::Key;
 inline thread_local std::span<const Key> excludedGates{};
+
+/** @brief Temporary edge restrictions for the current search. */
 struct GateScope
 {
     std::span<const Key> saved;
+
+    /**
+     * @brief Bind trial keys while retaining the previous gate.
+     *
+     * @param keys Directed exclusions active during this search.
+     */
     explicit GateScope(std::span<const Key> keys) : saved(std::exchange(excludedGates, keys)) {}
+
+    /** @brief Restore the enclosing edge restrictions. */
     ~GateScope()
     {
         excludedGates = saved;
     }
 };
+
+/** @brief Native graph array descriptor. */
 using GraphArray = TrialInput::Array;
+
+/** @brief Aligned native node representation for edge checks. */
 struct alignas(16) Node
 {
     uintptr_t mesh;
@@ -22,15 +37,37 @@ struct alignas(16) Node
     unsigned tail;
 };
 static_assert(sizeof(Node) == 32 && offsetof(Node, xyz) == 16);
+
+/**
+ * @brief Resolve a directed connection between neighboring faces.
+ *
+ * @param mesh Navigation mesh address.
+ * @param a Source triangle index.
+ * @param j Local side index from zero to two.
+ */
 inline Key link(uintptr_t mesh, unsigned a, unsigned j)
 {
     return {mesh, uint16_t(a), {}, j, 0};
 }
+
+/**
+ * @brief Ask the request filter whether a transition is eligible.
+ *
+ * @param request Native movement request address.
+ * @param k Directed edge submitted to the native filter.
+ */
 inline bool passes(uintptr_t request, const Key &k)
 {
     return reinterpret_cast<RequestFilterFn>(g_base +
                                              kRequestFilterSite.original)(reinterpret_cast<void *>(request), &k);
 }
+
+/**
+ * @brief Check that this request supports the first filter mode.
+ *
+ * @param p Captured request and actor context.
+ * @param context Native navigation search context.
+ */
 inline bool mode1(const Pending &p, void *context)
 {
     auto ctx = reinterpret_cast<uintptr_t>(context);
@@ -41,6 +78,16 @@ inline bool mode1(const Pending &p, void *context)
            g_requestFilterWidthCap == g_edgeWidthCap &&
            (reinterpret_cast<uintptr_t>(TlsGetValue(g_cornerRadiusTls)) >> 32);
 }
+
+/**
+ * @brief Resolve the search endpoint faces on the same mesh.
+ *
+ * @param mesh Navigation mesh address.
+ * @param from Native search start descriptor.
+ * @param to Native search destination descriptor.
+ * @param[out] a Start face index.
+ * @param[out] b Destination face index.
+ */
 inline bool ends(uintptr_t mesh, const void *from, const void *to, unsigned &a, unsigned &b)
 {
     auto x = reinterpret_cast<uintptr_t>(from), y = reinterpret_cast<uintptr_t>(to);
@@ -54,6 +101,18 @@ inline bool ends(uintptr_t mesh, const void *from, const void *to, unsigned &a, 
     return true;
 }
 // Only pass rejected directed keys to a private controls instance. No mesh or request cache.
+/**
+ * @brief Prepare temporary exclusions before native graph traversal.
+ *
+ * @param p Captured request and actor context.
+ * @param ctx Native navigation search context.
+ * @param from Native search start descriptor.
+ * @param to Native search destination descriptor.
+ * @param[in,out] trial Scratch exclusions for the search.
+ * @param mesh Navigation mesh address.
+ * @param[out] first Start face index.
+ * @param[out] last Destination face index.
+ */
 inline unsigned preflight(const Pending &p, void *ctx, const void *from, const void *to, TrialInput::Trial &trial,
                           uintptr_t mesh, unsigned &first, unsigned &last) noexcept
 {
@@ -129,9 +188,25 @@ inline unsigned preflight(const Pending &p, void *ctx, const void *from, const v
     }
     return trial.input.size - before;
 }
+
+/** @brief Callback for handling a larger set of rejected transitions. */
 using Expanded = bool (*)(const Pending &, void *, const void *, const void *, void *, void *, const void *,
                           unsigned, std::vector<Node> &, std::vector<Key> &, const char *&);
 inline Expanded expandedHandler = nullptr;
+
+/**
+ * @brief Try to repair the chain using edges admitted by the request filter.
+ *
+ * @param p Captured request and actor context.
+ * @param ctx Native navigation search context.
+ * @param start Native search start descriptor.
+ * @param goal Native search destination descriptor.
+ * @param[in,out] triangles Native triangle chain.
+ * @param[in,out] exclusions Native transition storage.
+ * @param badNodes Native list of rejected transitions.
+ * @param before Rejection count before this attempt.
+ * @param[out] reason Reason for the decision.
+ */
 inline bool change(const Pending &p, void *ctx, const void *start, const void *goal, void *triangles,
                    void *exclusions, const void *badNodes, unsigned before, const char *&reason)
 {
@@ -254,6 +329,19 @@ inline bool change(const Pending &p, void *ctx, const void *start, const void *g
     reason = "committed";
     return true;
 }
+
+/**
+ * @brief Guard eligibility repair against failures and preserve the caller's error state.
+ *
+ * @param p Captured request and actor context.
+ * @param ctx Native navigation search context.
+ * @param start Native search start descriptor.
+ * @param goal Native search destination descriptor.
+ * @param[in,out] faces Native triangle chain.
+ * @param[in,out] links Native transition storage.
+ * @param bad Native list of rejected transitions.
+ * @param before Rejection count before this attempt.
+ */
 inline void repair(const Pending &p, void *ctx, const void *start, const void *goal, void *faces, void *links,
                    const void *bad, unsigned before) noexcept
 {
@@ -268,5 +356,8 @@ inline void repair(const Pending &p, void *ctx, const void *start, const void *g
     {
         reason = "exception";
     }
+#ifdef CREW_PROBE
+    RouteProbe::log(p, "FAN", "ok=%d reason=%s", int(ok), ok ? "accepted" : (reason ? reason : "unknown"));
+#endif
 }
 } // namespace EdgeEligibility

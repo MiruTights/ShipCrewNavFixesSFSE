@@ -1,3 +1,4 @@
+#include "config/features.h"
 // SFSE entry point. Keep the hook definitions in dependency order within this translation unit.
 #include "search/approach.h"
 #include "runtime/addresses.h"
@@ -19,13 +20,32 @@
 #include "SFSE/SFSE.h"
 #include "RE/Starfield.h"
 #include "runtime/native-adapter.h"
+/** @brief Resolve the player reference used for physics queries. */
 uintptr_t PhysicalSupport::player() noexcept
 {
     return reinterpret_cast<uintptr_t>(RE::PlayerCharacter::GetSingleton());
 }
 namespace ShipMesh
 {
-void Install(std::uintptr_t, REL::Trampoline &);
+/**
+ * @brief Register mesh assembly hooks with the SFSE trampoline.
+ *
+ * @par Parameters in declaration order
+ * 1. Loaded game image base.
+ * 2. SFSE trampoline used to allocate the patch.
+ * 3. Maximum covered seam overlap in meters.
+ */
+void Install(std::uintptr_t, REL::Trampoline &, double);
+
+/**
+ * @brief Check a proposed surface against retained physical support.
+ *
+ * @par Parameters in declaration order
+ * 1. Actor reference address.
+ * 2. Expected interior cell identifier.
+ * 3. Requested position on the repaired floor.
+ * 4. [out] Physical evidence for the selected surface.
+ */
 bool HasSurfaceSupport(uintptr_t, unsigned, Geometry::P, Geometry::SurfaceProof &) noexcept;
 } // namespace ShipMesh
 #include "smoothing/smoothing-graph.h"
@@ -45,6 +65,9 @@ bool HasSurfaceSupport(uintptr_t, unsigned, Geometry::P, Geometry::SurfaceProof 
 #include "requests/request-identity.h"
 #include "smoothing/corridor-memory.h"
 #include <Windows.h>
+#ifdef CREW_PROBE
+#include <diagnostics/release-probe.h>
+#endif
 #ifdef CREW_TRACE
 #include <ShlObj.h>
 #include <diagnostics/mesh-trace.h>
@@ -78,6 +101,15 @@ namespace
 #include "runtime/navigation-access.inl"
 namespace WanderEndpoints
 {
+/**
+ * @brief Process queued Wander endpoint work during idle time.
+ *
+ * @par Parameters in declaration order
+ * 1. Actor reference address.
+ * 2. Native idle procedure state.
+ * 3. Native movement request address.
+ * 4. Native idle timer value.
+ */
 void OnIdle(Autonomy::Addr, Autonomy::Addr, Autonomy::Addr, float) noexcept;
 }
 
@@ -89,16 +121,47 @@ void OnIdle(Autonomy::Addr, Autonomy::Addr, Autonomy::Addr, float) noexcept;
 #endif
 #include "recovery/ship-floor.inl"
 #include "recovery/rescue-world.inl"
+/**
+ * @brief Verify a call site before installing a hook.
+ *
+ * @par Parameters in declaration order
+ * 1. Instruction offset from the game image base.
+ * 2. Expected instruction bytes.
+ */
 template <std::size_t N> bool Matches(std::uintptr_t, const std::array<std::uint8_t, N> &) noexcept;
 namespace LocalRecovery
 {
+/**
+ * @brief Prepare nearby recovery candidates for an off-mesh actor.
+ *
+ * @par Parameters in declaration order
+ * 1. Captured request and actor context.
+ * 2. Movement controller associated with the actor.
+ * 3. Address of the current interior cell.
+ * 4. Actor position at the failure decision.
+ */
 void prepare(const Pending &, uintptr_t, uintptr_t, const std::array<float, 3> &) noexcept;
 }
 #include "recovery/warp-decision.inl"
 #include "recovery/local-recovery.inl"
 namespace WanderEndpoints
 {
+/**
+ * @brief Register a Wander request for endpoint validation.
+ *
+ * @par Parameters in declaration order
+ * 1. Captured request and actor context.
+ */
 void Register(const Pending &) noexcept;
+
+/**
+ * @brief Check the slope at a proposed Wander destination.
+ *
+ * @par Parameters in declaration order
+ * 1. Native navigation search context.
+ * 2. Proposed Wander destination.
+ * 3. Native corridor containing the destination.
+ */
 void Slope(void *, const void *, const void *) noexcept;
 } // namespace WanderEndpoints
 
@@ -106,6 +169,9 @@ void Slope(void *, const void *, const void *) noexcept;
 #include "requests/request-binding.inl"
 #include "routes/route-cache.inl"
 #include "routes/progress-mesh.inl"
+#ifdef CREW_PROBE
+#include <diagnostics/route-search.inl>
+#endif
 #include "search/segment.inl"
 
 // Triangle search and smoothing
@@ -115,6 +181,9 @@ void Slope(void *, const void *, const void *) noexcept;
 #include "search/expanded-search.inl"
 #include "search/graph.inl"
 #include "smoothing/rejected-edges.inl"
+#ifdef CREW_PROBE
+#include <diagnostics/arc-probe.inl>
+#endif
 #include "smoothing/clearance.inl"
 #include "smoothing/direct-route.h"
 #include "smoothing/reachability.inl"
@@ -131,6 +200,9 @@ void Slope(void *, const void *, const void *) noexcept;
 
 // Controller installation and route protection
 #include "routes/controller-snapshot.inl"
+#ifdef CREW_PROBE
+#include <diagnostics/installed-route.inl>
+#endif
 // Input is the final point after native Wander shortening, in ship space.
 #include "sandbox/wander-endpoints.inl"
 #include "routes/task-guard.inl"
@@ -141,10 +213,18 @@ void Slope(void *, const void *, const void *) noexcept;
 
 // Hook installation
 #include "runtime/install-patches.inl"
+#include "config/settings.inl"
 } // namespace
 #ifdef CREW_TRACE
 #include <diagnostics/mesh-trace.inl>
 #endif
+/**
+ * @brief Validate the runtime, load settings and install compatible navigation hooks.
+ *
+ * @param sfse Runtime services supplied by the script extender.
+ *
+ * @return False if the runtime or required hook sites fail validation.
+ */
 SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
 {
     if (sfse->RuntimeVersion() != SFSE::RUNTIME_SF_1_16_244)
@@ -163,7 +243,10 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
         return false;
     constexpr std::array calls{
         CallSite{AL::at<134905, 0x57A>, AL::at<134906>}, CallSite{AL::at<134290, 0x173>, AL::at<134291>},
-        CallSite{AL::at<134309, 0x29>, AL::at<71608>},   CallSite{AL::at<134306, 0xC0>, AL::at<134305>},
+#ifdef CREW_TRACE
+        CallSite{AL::at<134309, 0x29>, AL::at<71608>},
+#endif
+        CallSite{AL::at<134306, 0xC0>, AL::at<134305>},
         CallSite{AL::at<134305, 0x78>, AL::at<134271>},  CallSite{AL::at<133728, 0xFAB>, AL::at<134290>},
         CallSite{AL::at<134321, 0x10>, AL::at<134307>},  CallSite{AL::at<134307, 0x28D>, AL::at<135710>},
         CallSite{AL::at<134307, 0x31F>, AL::at<135702>}, CallSite{AL::at<134307, 0x4CE>, AL::at<135702>},
@@ -182,12 +265,9 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
         Matches(kSmoothFallbackSquare + kSmoothFallbackSquareBytes.size(), kSmoothFallbackContinuation) &&
         Matches(kSmoothFallbackCompareSite, kSmoothFallbackCompare);
 
-    RetryPolicy::independent =
-        GetPrivateProfileIntW(L"Experimental", L"IndependentPortalRetry", 0, PluginIni().c_str()) == 1;
-    RetryPolicy::preserve =
-        GetPrivateProfileIntW(L"Experimental", L"PreserveFullChainForProgressive", 0, PluginIni().c_str()) == 1;
-    ShipWander::Height::Load(PluginIni());
-    const auto cap = ReadWidthCap(PluginIni());
+    const auto ini = PluginSettings::PluginIni();
+    const auto settings = PluginSettings::load(ini);
+    const auto cap = settings.width;
     if (!forwardChecks || trampoline.free_size() < 3500 ||
         (cap > 0 && (!smoothingSites || !Matches(FilterWidth::site, FilterWidth::cmpBytes) ||
                      !Matches(FilterWidth::site + FilterWidth::cmpBytes.size(), FilterWidth::nextBytes) ||
@@ -231,7 +311,9 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
     trampoline.write_call<5>(g_base + AL::at<134305, 0x78>, HookRawTangents);
     trampoline.write_call<5>(g_base + kBadNodeWarningSite.at, HookBadNodeWarning);
     trampoline.write_call<5>(g_base + kRequestFilterSite.at, HookRequestFilter);
+#ifdef CREW_TRACE
     trampoline.write_call<5>(g_base + AL::at<134309, 0x29>, HookSmoothLookup<AL::at<134309, 0x29>>);
+#endif
     trampoline.write_call<5>(g_base + AL::at<133728, 0xFAB>, HookSmoothRun);
     trampoline.write_call<5>(g_base + AL::at<134321, 0x10>, HookSmoothForward);
     trampoline.write_call<5>(g_base + AL::at<134307, 0x28D>, HookForwardFive<AL::at<135710>, 1>);
@@ -259,17 +341,16 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
     trampoline.write_call<5>(g_base + kInstallSites[2].at, HookInstallAt<AL::at<134909, 0x6C>>);
 
 #ifdef CREW_TRACE
-    Flight::start(PluginIni());
+    Flight::start(ini);
 #endif
-    ShipMesh::Install(g_base, trampoline);
+    ShipMesh::Install(g_base, trampoline, settings.seamOverlap);
     constexpr std::array wanderSites{
-        CallSite{AL::at<70793, 0x154E>, AL::at<70776>}, CallSite{AL::at<70793, 0x1414>, AL::at<71041>},
+        CallSite{AL::at<70793, 0x1414>, AL::at<71041>},
         CallSite{AL::at<71041, 0x1A3>, AL::at<100930>}, CallSite{AL::at<71041, 0x1CC>, AL::at<82033>},
         CallSite{AL::at<71041, 0x489>, AL::at<100905>}, CallSite{AL::at<71041, 0x3BD>, AL::at<100905>}};
     const bool wanderReady = std::ranges::all_of(wanderSites, [](auto s) { return Matches(s); });
     if (wanderReady)
     {
-        trampoline.write_call<5>(g_base + AL::at<70793, 0x154E>, ShipWander::ParentPick);
         trampoline.write_call<5>(g_base + AL::at<71041, 0x1A3>, ShipWander::Check);
         trampoline.write_call<5>(g_base + AL::at<71041, 0x1CC>, ShipWander::Lookup);
         trampoline.write_call<5>(g_base + AL::at<71041, 0x489>, ShipWander::Submit<AL::at<71041, 0x489>>);
@@ -327,8 +408,32 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
     if (EdgeEligibility::overflow && directEnabled && EdgeEligibility::local)
         EdgeEligibility::expandedHandler = ExpandedSearch::expanded;
     earlyEnabled = earlyEnabled && earlyReady;
-    if (Warp::install(trampoline, PluginIni()))
-        LocalRecovery::install(trampoline, PluginIni());
+    if (Warp::install(trampoline, settings.limit))
+        LocalRecovery::install(trampoline, settings.local, settings.radius);
+#ifdef CREW_PROBE
+    // Verify both projections and both traversals before installing any observation site.
+    // The targets are 135708 and 135709 on the supported runtime.
+    ArcProbe::ready = trampoline.free_size() >= 96 &&
+        Matches(CallSite{AL::at<135701, 0x158>, AL::at<135708>}) &&
+        Matches(CallSite{AL::at<135701, 0x1B5>, AL::at<135709>}) &&
+        Matches(CallSite{AL::at<135701, 0x2B8>, AL::at<135708>}) &&
+        Matches(CallSite{AL::at<135701, 0x314>, AL::at<135709>});
+    if (ArcProbe::ready)
+    {
+        trampoline.write_call<5>(g_base + AL::at<135701, 0x158>, ArcProbe::project<1>);
+        trampoline.write_call<5>(g_base + AL::at<135701, 0x1B5>, ArcProbe::traverse<2>);
+        trampoline.write_call<5>(g_base + AL::at<135701, 0x2B8>, ArcProbe::project<3>);
+        trampoline.write_call<5>(g_base + AL::at<135701, 0x314>, ArcProbe::traverse<4>);
+    }
+    ReleaseProbe::record("ARC_READY sites=%d radii=35,32,30", int(ArcProbe::ready));
+#endif
+#ifdef CREW_PROBE
+    ReleaseProbe::record("SEARCH_READY graph=%.3f filter=%.3f mode2=%.3f flagged=%d fallback=%d "
+                         "direct=%d arc=%d task=%d partial=%d", g_edgeWidthCap, g_requestFilterWidthCap,
+                         FilterWidth::cap2, int(flaggedWidthReady), int(fallbackWidthReady),
+                         int(directEnabled), int(g_alignArcClearance), int(taskEnabled), int(partialEnabled));
+    ReleaseProbe::flush();
+#endif
 #ifdef CREW_TRACE
     Flight::log(
         0, 0, "FLAGS",

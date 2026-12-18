@@ -1,5 +1,12 @@
 // Observe writes during the current cut. A later repair must recheck the final mesh because triangle
 // indices can change.
+/**
+ * @brief Recover the source face and side of a native neighbor clear.
+ *
+ * @param frame Native stack frame at the intercepted store.
+ * @param[out] index Source triangle index.
+ * @param[out] side Source side index.
+ */
 bool ReadClearSource(std::uintptr_t frame, std::uint16_t &index, std::size_t &side) noexcept
 {
     std::uintptr_t savedRbx = 0;
@@ -13,6 +20,17 @@ bool ReadClearSource(std::uintptr_t frame, std::uint16_t &index, std::size_t &si
     side = (sideOffset - 6) / 2;
     return true;
 }
+
+/**
+ * @brief Record replacement links and detect subsequent clearing writes.
+ *
+ * @param[in,out] cut Current cut's neighbor write history.
+ * @param address Address of the neighbor slot.
+ * @param value New neighbor index.
+ * @param before Index previously in the slot.
+ * @param frame Native stack frame.
+ * @param caller Address identifying the calling branch.
+ */
 void TrackCutWrite(FinalCutState &cut, std::uintptr_t address, std::uint32_t value, std::uint32_t before,
                    std::uintptr_t frame, std::uintptr_t caller)
 {
@@ -67,6 +85,15 @@ void TrackCutWrite(FinalCutState &cut, std::uintptr_t address, std::uint32_t val
         repairs.emplace(key, Repair{cut.serial, edge, replacement, dest.vertices, source.vertices});
     }
 }
+
+/**
+ * @brief Classify a neighbor store and dispatch eligible reciprocal repairs.
+ *
+ * @param address Address of the intercepted neighbor slot.
+ * @param value Incoming neighbor index.
+ * @param before Previous neighbor index.
+ * @param frame Native stack frame for source identification.
+ */
 std::uint32_t ProcessNeighborWrite(std::uintptr_t address, std::uint32_t value, std::uint32_t before,
                                    std::uintptr_t frame) noexcept
 {

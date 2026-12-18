@@ -9,6 +9,8 @@
 namespace ShipCorridor
 {
 static_assert(sizeof(SeamWeld::Vertex) == 16 && sizeof(SeamWeld::Triangle) == 24);
+
+/** @brief Outcome of validating a native ship corridor. */
 enum class Status
 {
     not_checked,
@@ -26,6 +28,12 @@ enum class Status
     missing_reciprocal,
     complex_side
 };
+
+/**
+ * @brief Return a readable name for a validation result.
+ *
+ * @param s Corridor validation status to describe.
+ */
 inline const char *Name(Status s) noexcept
 {
     switch (s)
@@ -51,16 +59,30 @@ inline const char *Name(Status s) noexcept
     }
     return "unknown";
 }
+
+/** @brief Evidence collected while checking a sequence of connected faces. */
 struct Proof
 {
     Status status = Status::not_checked;
     unsigned failedIndex = UINT32_MAX, count = 0, links = 0, duplicates = 0;
     float minZ = std::numeric_limits<float>::infinity(), maxZ = -std::numeric_limits<float>::infinity();
+
+    /** @brief Report whether corridor validation succeeded. */
     explicit operator bool() const noexcept
     {
         return status == Status::verified;
     }
 };
+
+/**
+ * @brief Check endpoints, adjacency and link consistency of the selected chain.
+ *
+ * @param path Ordered triangle indices along the corridor.
+ * @param faces Mesh triangles and their neighbor links.
+ * @param vertices Mesh vertices indexed by the faces.
+ * @param start Expected first face.
+ * @param goal Expected final face.
+ */
 inline Proof Validate(std::span<const unsigned> path, std::span<const SeamWeld::Triangle> faces,
                       std::span<const SeamWeld::Vertex> vertices, unsigned start, unsigned goal) noexcept
 {

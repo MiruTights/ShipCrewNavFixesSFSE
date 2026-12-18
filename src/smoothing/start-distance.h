@@ -4,6 +4,11 @@ namespace StartDistance
 {
 inline unsigned limitCm = 85;
 // A missing or malformed setting must preserve the historical limit.
+/**
+ * @brief Parse the configured start distance limit in centimeters.
+ *
+ * @param text Start distance setting in centimeters.
+ */
 inline unsigned parse(const wchar_t *text) noexcept
 {
     if (!text || !*text)
@@ -19,6 +24,16 @@ inline unsigned parse(const wchar_t *text) noexcept
     }
     return n;
 }
+
+/**
+ * @brief Explain why a displaced start cannot reuse the current route.
+ *
+ * @param readable Whether the current start could be read.
+ * @param distance Measured start displacement in meters.
+ * @param sameTask Whether task identity is unchanged.
+ * @param sameGoal Whether the destination is unchanged.
+ * @param cm Configured maximum displacement in centimeters.
+ */
 inline const char *reject(bool readable, float distance, bool sameTask, bool sameGoal, unsigned cm) noexcept
 {
     if (!readable)

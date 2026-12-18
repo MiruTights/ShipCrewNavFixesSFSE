@@ -5,6 +5,14 @@
 namespace NativeAdapter
 {
 // Adapter exceptions must not skip, repeat or change the native call.
+/**
+ * @brief Run the native call with guarded observers before and after forwarding.
+ *
+ * @param fn Native callable to invoke.
+ * @param before Observer run before the native call.
+ * @param after Observer run after the native call.
+ * @param args Original arguments forwarded to the native callable.
+ */
 template <class Fn, class Before, class After, class... Args>
 decltype(auto) Forward(Fn fn, Before &&before, After &&after, Args... args)
 {

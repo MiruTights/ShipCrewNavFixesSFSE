@@ -6,13 +6,24 @@
 namespace RouteArea
 {
 using RouteGuard::Point;
+
+/** @brief Identifiers used to compare route geometry across mesh updates. */
 using Keys = std::vector<std::uint64_t>;
+
+/** @brief Spatial bounds around the relevant route section. */
 struct Box
 {
     Point lo, hi;
 };
 // Include all intersecting triangle bounds, even faces newly added since capture.
 // Per-leg signatures allow already traversed portions of the path to change.
+/**
+ * @brief Collect mesh evidence along a path.
+ *
+ * @param path Retained route points in traversal order.
+ * @param v Mesh vertices indexed by the faces.
+ * @param f Mesh triangles and their neighbor links.
+ */
 inline Keys Scan(std::span<const Point> path, std::span<const SeamWeld::Vertex> v,
                  std::span<const SeamWeld::Triangle> f)
 {
@@ -68,11 +79,26 @@ inline Keys Scan(std::span<const Point> path, std::span<const SeamWeld::Vertex> 
         return {};
     return keys;
 }
+
+/**
+ * @brief Compare the recorded and current route area keys.
+ *
+ * @param prior Previously recorded route area keys.
+ * @param live Keys read from the current mesh.
+ * @param edge First relevant path edge.
+ */
 inline bool Same(const Keys &prior, const Keys &live, unsigned edge)
 {
     return edge < prior.size() && live.size() == prior.size() &&
            std::equal(prior.begin() + edge, prior.end(), live.begin() + edge);
 }
+
+/**
+ * @brief Check whether a shortened route matches the recorded path.
+ *
+ * @param source Original route points.
+ * @param path Shortened candidate route.
+ */
 inline bool Short(std::span<const Point> source, std::span<const Point> path)
 {
     if (source.size() != 3 || (path.size() != 3 && path.size() != 4))
@@ -89,6 +115,14 @@ namespace RouteArea
 // Native updates can prepend a new start and two almost coincident tangent points.
 // Only a short, local, forward prefix can differ. Match directly to an original
 // smoothed solution, never chain the tolerances across generations.
+/**
+ * @brief Compare the shared prefix of two paths.
+ *
+ * @param source Saved route points.
+ * @param active Currently installed points.
+ * @param[out] tail Number of matching points at the end of both routes.
+ * @param[out] reason Explanation when the prefix cannot be matched.
+ */
 inline unsigned PrefixMatch(std::span<const Point> source, std::span<const Point> active, unsigned &tail,
                             const char *&reason)
 {
@@ -154,6 +188,16 @@ namespace RouteArea
 {
 // Reacquire current arrays from a stable mesh identity. The first portal of
 // the original A* chain can be behind the actor or removed by a later cut.
+/**
+ * @brief Refresh route evidence using the supplied live mesh reader.
+ *
+ * @param prior Recorded mesh stamp.
+ * @param path Retained route points in traversal order.
+ * @param baseline Saved per-edge geometry keys.
+ * @param edge First edge of the remaining route.
+ * @param read Reader for current mesh geometry.
+ * @param[out] why Reason for the revalidation outcome.
+ */
 template <class Stamp, class Reader>
 inline bool Refresh(const Stamp &prior, std::span<const Point> path, const Keys &baseline, unsigned edge,
                     Reader read, const char *&why)

@@ -2,12 +2,23 @@
 // the planner.
 namespace WalkSurface
 {
+/** @brief Mesh vertex used to inspect floor slope. */
 using V = SeamWeld::Vertex;
+
+/** @brief Slope and support information at a proposed endpoint. */
 struct Result
 {
     float angle = -1, dz = 1e9f;
     unsigned face = UINT32_MAX;
 };
+
+/**
+ * @brief Find the walkable face under the endpoint and measure its grade.
+ *
+ * @param vertices Mesh vertices indexed by the faces.
+ * @param faces Mesh triangles and their neighbor links.
+ * @param p Final Wander position after native shortening.
+ */
 inline Result Inspect(std::span<const V> vertices, std::span<const SeamWeld::Triangle> faces, Location p) noexcept
 {
     Result best;
@@ -38,15 +49,31 @@ inline Result Inspect(std::span<const V> vertices, std::span<const SeamWeld::Tri
     }
     return best;
 }
+
+/**
+ * @brief Reject destinations at or above the configured slope threshold.
+ *
+ * @param r Measured support and slope at the endpoint.
+ * @param limit Minimum excluded slope in degrees.
+ */
 inline bool Exclude(Result r, float limit) noexcept
 {
     return limit > 0.f && limit <= 90.f && r.angle >= 0 && r.angle + .0001f >= limit;
 }
+
+/** @brief Per-request allowance for repeated endpoint rejection. */
 struct Budget
 {
     std::uintptr_t actor{};
     std::uint64_t since{};
     unsigned draws{};
+
+    /**
+     * @brief Check whether another rejection is permitted.
+     *
+     * @param who Identity used to account for rejection attempts.
+     * @param now Current monotonic tick count in milliseconds.
+     */
     bool Allow(std::uintptr_t who, std::uint64_t now) noexcept
     {
         if (actor != who || now - since >= 5000)
@@ -66,6 +93,8 @@ using Autonomy::Addr;
 using ShipWander::Restart::D2;
 using ShipWander::Restart::Exclusive;
 using ShipWander::Restart::Package;
+
+/** @brief Request and actor identity associated with endpoint selection. */
 struct Entry
 {
     Addr actor{}, cell{}, pkg{}, state{}, request{}, agent{}, controller{}, solution{};
@@ -81,6 +110,11 @@ struct Entry
 };
 inline Entry entries[256]{};
 // Caller holds the lock. Replace oldest only on registration, never on lookup.
+/**
+ * @brief Locate the endpoint entry for a native request address.
+ *
+ * @param req Native movement request address.
+ */
 Entry &Key(Addr req) noexcept
 {
     auto *oldest = &entries[0];
@@ -93,6 +127,12 @@ Entry &Key(Addr req) noexcept
     }
     return *oldest;
 }
+
+/**
+ * @brief Retain a pending Wander request for slope checks.
+ *
+ * @param p Captured request and actor context.
+ */
 void Register(const Pending &p) noexcept
 {
     Autonomy::ErrorScope save;
@@ -115,12 +155,25 @@ void Register(const Pending &p) noexcept
     if (e.request || slot.request == p.request)
         slot = e;
 }
+
+/**
+ * @brief Compare the endpoint context with a previous entry.
+ *
+ * @param e Saved endpoint registration.
+ * @param actor Actor reference address.
+ */
 bool Same(const Entry &e, Addr actor) noexcept
 {
     return actor && e.actor == actor && e.form == Autonomy::Form(actor) && e.pkg && Package(actor) == e.pkg &&
            e.controller && Ptr(actor + 0x240) == e.controller && MovementActor(actor + 0xF0) == actor &&
            ShipWander::Ship(actor) && Ptr(actor + 0xB0) == e.cell;
 }
+
+/**
+ * @brief Verify that the controller still owns the Wander request.
+ *
+ * @param p Captured request and actor context.
+ */
 bool ownsRequest(const Pending &p) noexcept
 {
     Entry e;
@@ -134,6 +187,7 @@ bool ownsRequest(const Pending &p) noexcept
            MovementActor(p.actor + 0xF0) == p.actor;
 }
 // Hold a private copy, never borrow engine vertex/triangle storage across callbacks.
+/** @brief Captured mesh data used to evaluate a destination. */
 struct Surface
 {
     Addr cell, mesh, vp, tp;
@@ -142,6 +196,17 @@ struct Surface
     std::vector<SeamWeld::Triangle> faces;
 };
 inline std::shared_ptr<const Surface> surface;
+
+/**
+ * @brief Read the mesh needed to inspect the proposed endpoint.
+ *
+ * @param e Endpoint registration associated with the mesh.
+ * @param mesh Navigation mesh address.
+ * @param vp Vertex array address.
+ * @param tp Triangle array address.
+ * @param nv Vertex count.
+ * @param nt Triangle count.
+ */
 void Capture(const Entry &e, Addr mesh, Addr vp, Addr tp, unsigned nv, unsigned nt) noexcept
 {
     if (!ShipWander::Height::avoidSlope || !nv || !nt || !e.cell)
@@ -182,11 +247,20 @@ void Capture(const Entry &e, Addr mesh, Addr vp, Addr tp, unsigned nv, unsigned 
     {
     }
 }
+
+/** @brief Rejected destination retained for a later retry. */
 struct Declined
 {
     Addr agent{}, request{}, solution{};
 };
 inline thread_local Declined decline{};
+
+/**
+ * @brief Record an unsuitable Wander destination.
+ *
+ * @param agent Movement controller associated with the actor.
+ * @param x Request and solution proposed for rejection.
+ */
 bool Reject(Addr agent, const SwapSnapshot &x) noexcept
 {
     Entry e;
@@ -237,6 +311,13 @@ bool Reject(Addr agent, const SwapSnapshot &x) noexcept
 }
 // The native readiness check releases both temporary references. Always run
 // it exactly once. The outer routine still owns and releases the original pair.
+/**
+ * @brief Check whether queued work can run for the current actor.
+ *
+ * @param agent Movement controller associated with the actor.
+ * @param rs Address of the incoming request pointer.
+ * @param ss Address of the incoming solution pointer.
+ */
 std::uint8_t Ready(Addr agent, const void *rs, const void *ss)
 {
     auto err = GetLastError();
@@ -253,6 +334,14 @@ std::uint8_t Ready(Addr agent, const void *rs, const void *ss)
     }
     return result;
 }
+
+/**
+ * @brief Schedule another endpoint selection outside the current callback.
+ *
+ * @param agent Movement controller associated with the actor.
+ * @param rs Address of the incoming request pointer.
+ * @param ss Address of the incoming solution pointer.
+ */
 void Queue(Addr agent, const void *rs, const void *ss)
 {
     auto err = GetLastError();
@@ -267,6 +356,13 @@ void Queue(Addr agent, const void *rs, const void *ss)
     reinterpret_cast<void (*)(Addr, const void *, const void *)>(g_base + AL::at<134936>)(agent, rs, ss);
 }
 
+/**
+ * @brief Evaluate the endpoint grade against the configured angle.
+ *
+ * @param context Native navigation search context.
+ * @param goal Proposed Wander destination.
+ * @param triangles Native corridor containing the destination.
+ */
 void Slope(void *context, const void *goal, const void *triangles) noexcept
 {
     Autonomy::ErrorScope save;
@@ -325,6 +421,13 @@ void Slope(void *context, const void *goal, const void *triangles) noexcept
         ShipFloor::witness(e.cell, mesh, info);
     Capture(e, mesh, vp, tp, nv, nt);
 }
+
+/**
+ * @brief Inspect the destination after the controller accepts a Wander solution.
+ *
+ * @param agent Movement controller associated with the actor.
+ * @param path Installed request and path snapshot.
+ */
 void Installed(Addr agent, const SwapSnapshot &path) noexcept
 {
     Autonomy::ErrorScope save;
@@ -362,6 +465,14 @@ void Installed(Addr agent, const SwapSnapshot &path) noexcept
     e.installed = GetTickCount64();
     e.progress = {0, e.installed};
 }
+
+/**
+ * @brief Determine whether to retain the current walk instead of installing an unsuitable endpoint.
+ *
+ * @param agent Movement controller associated with the actor.
+ * @param rs Address of the incoming request pointer.
+ * @param ss Address of the incoming solution pointer.
+ */
 bool Keep(Addr agent, const void *rs, const void *ss)
 {
     auto next = SlotSnapshot(rs, ss);
@@ -407,6 +518,14 @@ bool Keep(Addr agent, const void *rs, const void *ss)
 }
 // After native arrival, only expire the idle timer. Never modify a path or
 // shorten motion. Suppress repeated immediate rerolls after a second ramp.
+/**
+ * @brief Process queued endpoint retries when the game is idle.
+ *
+ * @param actor Actor reference address.
+ * @param state Native idle procedure state.
+ * @param req Native movement request address.
+ * @param timer Native idle timer value.
+ */
 void OnIdle(Addr actor, Addr state, Addr req, float timer) noexcept
 {
     if (!req || !state || !actor || !(timer > 0 && std::isfinite(timer)))
@@ -436,6 +555,8 @@ void OnIdle(Addr actor, Addr state, Addr req, float timer) noexcept
         D2(goal, e.candidate) > .35f * .35f || D2(pos, goal) > .45f * .45f || Ptr(state + 0x20) != req ||
         Ptr(req) != g_base + AL::at<428716> || !Read(state + 0x30, step) || step != 0)
         return;
+
+    /** @brief Cooldown state for repeated endpoint selection. */
     struct Cool
     {
         Addr actor;

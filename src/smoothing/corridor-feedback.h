@@ -12,22 +12,29 @@
 
 namespace CorridorFeedback
 {
+/** @brief Circular corner constraint associated with a mesh location. */
 struct Circle
 {
     std::uint64_t address = 0, mesh = 0;
     unsigned vertex = UINT32_MAX, type = UINT32_MAX;
     double x = 0, y = 0, z = 0, radius = 0;
 };
+
+/** @brief Accepted connection to a target smoothing shape. */
 struct Accepted
 {
     std::uint64_t target = 0;
     unsigned index = UINT32_MAX, pad = 0;
 };
+
+/** @brief Directed pair of smoothing nodes. */
 struct Pair
 {
     std::uint64_t source = 0, target = 0;
     unsigned sourceIndex = UINT32_MAX, event = UINT32_MAX;
 };
+
+/** @brief Transition between adjacent corridor faces. */
 struct Portal
 {
     std::uintptr_t mesh = 0;
@@ -37,6 +44,12 @@ struct Portal
     std::uintptr_t source = 0, target = 0;
     double gap = 0;
     unsigned reason = 0, evidence = 0;
+
+    /**
+     * @brief Construct the directed exclusion key for either orientation.
+     *
+     * @param reverse Select the reciprocal direction when true.
+     */
     std::array<std::byte, 24> Key(bool reverse = false) const noexcept
     {
         std::array<std::byte, 24> out{};
@@ -48,6 +61,20 @@ struct Portal
         return out;
     }
 };
+
+/**
+ * @brief Identify a candidate portal from the captured failed smoothing run.
+ *
+ * @param failed Whether native smoothing failed.
+ * @param completeCapture Whether all required observations were captured.
+ * @param mesh Navigation mesh address.
+ * @param path Ordered triangle indices along the corridor.
+ * @param faces Mesh triangles and their neighbor links.
+ * @param circles Corner constraints associated with the chain.
+ * @param accepted Accepted graph connections.
+ * @param rejected Rejected node pairs.
+ * @param minimumPathIndex Earliest corridor index eligible for a retry.
+ */
 inline std::optional<Portal> Select(bool failed, bool completeCapture, std::uintptr_t mesh,
                                     std::span<const unsigned> path, std::span<const SeamWeld::Triangle> faces,
                                     std::span<const Circle> circles, std::span<const Accepted> accepted,
@@ -118,22 +145,34 @@ inline std::optional<Portal> Select(bool failed, bool completeCapture, std::uint
     }
     return best;
 }
+
+/** @brief Reachable shape and its position along the corridor. */
 struct Arrival
 {
     std::uint64_t shape = 0;
     unsigned index = UINT32_MAX, triangle = UINT16_MAX;
     double x = 0, y = 0, z = 0;
 };
+
+/** @brief Turn between source and destination shapes. */
 struct Turn
 {
     std::uint64_t source = 0, target = 0;
     unsigned sourceIndex = UINT32_MAX, mask = 0, evaluation = UINT32_MAX, accepted = 0;
 };
+
+/** @brief Failed ray associated with a smoothing evaluation. */
 struct RayFailure
 {
     unsigned evaluation = UINT32_MAX, triangle = UINT16_MAX;
     std::array<double, 3> from{}, to{};
 };
+
+/**
+ * @brief Describe the evidence behind a portal selection.
+ *
+ * @param p Portal and recorded cause of rejection.
+ */
 inline const char *Reason(const Portal &p)
 {
     return p.reason == 3   ? "wider_local_branch"
@@ -141,6 +180,13 @@ inline const char *Reason(const Portal &p)
            : p.reason == 1 ? "blocked_entry_arc"
                            : "overlapping_circles";
 }
+
+/**
+ * @brief Find the furthest corridor position reached by accepted arrivals.
+ *
+ * @param path Ordered triangle indices along the corridor.
+ * @param arrivals Reachable smoothing states mapped to corridor faces.
+ */
 inline unsigned Furthest(std::span<const unsigned> path, std::span<const Arrival> arrivals)
 {
     unsigned furthestIndex = UINT32_MAX;
@@ -151,6 +197,19 @@ inline unsigned Furthest(std::span<const unsigned> path, std::span<const Arrival
     return furthestIndex;
 }
 // Request-local search feedback, never a permanent claim that an edge is physically impassable.
+/**
+ * @brief Select a retry transition near the limit of reachable arcs.
+ *
+ * @param failed Whether native smoothing failed.
+ * @param complete Whether the recorded evidence is complete.
+ * @param mesh Navigation mesh address.
+ * @param path Ordered triangle indices along the corridor.
+ * @param faces Mesh triangles and their neighbor links.
+ * @param circles Captured corner constraints.
+ * @param arrivals Reachable graph states.
+ * @param turns Observed changes of direction.
+ * @param rays Failed navigation ray checks.
+ */
 inline std::optional<Portal> SelectArcFrontier(bool failed, bool complete, std::uintptr_t mesh,
                                                std::span<const unsigned> path,
                                                std::span<const SeamWeld::Triangle> faces,

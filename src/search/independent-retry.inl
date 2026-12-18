@@ -1,3 +1,7 @@
+/**
+ * @file independent-retry.inl
+ * @brief Retry a failed graph search with one new exclusion removed from scratch storage.
+ */
 // A different triangle chain still has to pass the ordinary smoother. Never publish the trial directly to
 // the follower.
 // After failed constrained searches, vary only the exclusions from pass one.
@@ -52,12 +56,18 @@ if (RetryPolicy::independent && attempt == 2 && layout && !found && segment.firs
                                uintptr_t(alternate.keys.data())};
             alignas(16) std::array<std::byte, 0x340> tmp{};
             auto addr = uintptr_t(tmp.data());
+
+            /** @brief Native initializer for an independent trial. */
             using Init = void *(*)(void *, uintptr_t, uintptr_t, const void *);
             reinterpret_cast<Init>(g_base + AL::at<135671>)(tmp.data(), pending.request, controlSource,
                                                             &alternate.input);
+
+            /** @brief Owner of the independent search controls. */
             struct Release
             {
                 void *ctl;
+
+                /** @brief Release scratch controls even when the alternate search fails. */
                 ~Release()
                 {
                     reinterpret_cast<void (*)(void *)>(g_base + AL::at<72276>)(ctl);

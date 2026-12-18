@@ -1,4 +1,10 @@
 // Build a seam edit on a copy and verify capacity and identity before changing native arrays.
+/**
+ * @brief Check whether a complete destination range can be written.
+ *
+ * @param address First destination byte.
+ * @param size Number of bytes requiring write access.
+ */
 bool WritableSpan(std::uintptr_t address, std::size_t size) noexcept
 {
     MEMORY_BASIC_INFORMATION page{};
@@ -10,6 +16,15 @@ bool WritableSpan(std::uintptr_t address, std::size_t size) noexcept
     const auto offset = address - reinterpret_cast<std::uintptr_t>(page.BaseAddress);
     return offset < page.RegionSize && size <= page.RegionSize - offset;
 }
+
+/**
+ * @brief Publish rebuilt faces through the native triangle storage after validation.
+ *
+ * @param mesh Navigation mesh address.
+ * @param context Native mesh assembly context.
+ * @param finalPass When true, process supported openings without repeating seam subdivision.
+ * @param proofs Optional collision evidence for floor openings.
+ */
 void WeldCombinedMesh(std::uintptr_t mesh, void *context, bool finalPass,
                       const std::vector<Geometry::SurfaceProof> *proofs)
 {
@@ -27,6 +42,9 @@ void WeldCombinedMesh(std::uintptr_t mesh, void *context, bool finalPass,
         return;
     }
     auto result = finalPass ? SeamWeld::Result{} : SeamWeld::Build(vertices, triangles, g_maxSeamOverlapMeters);
+#if defined(CREW_PROBE) || defined(CREW_TRACE)
+    WeldReport report{mesh, vertices, triangles, result, !finalPass};
+#endif
     unsigned repairedOpenings = 0;
     std::vector<Geometry::SurfaceProof> pendingSupports;
     if (proofs && finalPass && Geometry::repairSurfaces)
@@ -107,4 +125,7 @@ void WeldCombinedMesh(std::uintptr_t mesh, void *context, bool finalPass,
         }
     std::memcpy(reinterpret_cast<void *>(header.entries), result.triangles.data(), needed * sizeof(Triangle));
     *reinterpret_cast<std::uint32_t *>(storage) = needed;
+#if defined(CREW_PROBE) || defined(CREW_TRACE)
+    report.published = true;
+#endif
 }

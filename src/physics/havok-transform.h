@@ -5,12 +5,30 @@
 namespace HavokTransform
 {
 
+/** @brief Point in shape or ship coordinates. */
 using P = FloorOverlap::P;
+
+/** @brief Transform between the local shape and the ship. */
 using Matrix = std::array<float, 16>;
+
+/**
+ * @brief Extract a basis direction from a transform.
+ *
+ * @param m Shape transform.
+ * @param i Basis axis index.
+ */
 inline P axis(const Matrix &m, unsigned i)
 {
     return {m[4 * i], m[4 * i + 1], m[4 * i + 2]};
 }
+
+/**
+ * @brief Compare transformed points within the geometric tolerance.
+ *
+ * @param a First transformed position.
+ * @param b Second transformed position.
+ * @param tolerance Allowed positional error.
+ */
 inline bool nearPoint(P a, P b, float tolerance = .002f)
 {
     for (int j = 0; j < 3; ++j)
@@ -18,6 +36,12 @@ inline bool nearPoint(P a, P b, float tolerance = .002f)
             return false;
     return true;
 }
+
+/**
+ * @brief Check that the transform is usable for collision projection.
+ *
+ * @param m Transform to validate.
+ */
 inline bool valid(const Matrix &m)
 {
     for (auto a : m)
@@ -30,6 +54,14 @@ inline bool valid(const Matrix &m)
 }
 // Derive a second scale from the reference bounds and the unpadded native box.
 // This only validates the NiTransform. It does not query the local47 catalog.
+/**
+ * @brief Estimate a uniform scale by fitting local bounds to adjusted collision bounds.
+ *
+ * @param lo Lower local bounds.
+ * @param hi Upper local bounds.
+ * @param min Lower collision bounds.
+ * @param max Upper collision bounds.
+ */
 inline double fit(P lo, P hi, P min, P max)
 {
     double raw[] = {min[0] + .071, min[1] + .071, min[2] + .071, max[0] - .071, max[1] - .071, max[2] + .1575};
@@ -49,6 +81,12 @@ inline double fit(P lo, P hi, P min, P max)
             return 0;
     return s;
 }
+
+/**
+ * @brief Check closure of the transformed geometry.
+ *
+ * @param faces Collision triangles whose edges should form a closed surface.
+ */
 inline bool closed(const std::vector<FloorOverlap::Tri> &faces)
 {
     if (faces.size() < 4 || faces.size() > 384)

@@ -3,18 +3,33 @@
 #include <utility>
 namespace DirectRoute
 {
+/** @brief Read-only view of the corridor faces. */
 using Faces = std::span<const SeamWeld::Triangle>;
+
+/** @brief Read-only view of the mesh vertices. */
 using Verts = std::span<const SeamWeld::Vertex>;
+
+/** @brief Directed side of a triangle used for exclusions. */
 struct Edge
 {
     unsigned face, side;
 };
+
+/** @brief Proposed replacement chain and its transition evidence. */
 struct Plan
 {
     std::vector<unsigned> path;
     unsigned targets{}, removed{}, changed{}, visited{};
     const char *reason = "invalid";
 };
+
+/**
+ * @brief Find the side leading from one triangle to its neighbor.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param a Source face index.
+ * @param b Neighbor face index.
+ */
 inline int side(Faces f, unsigned a, unsigned b)
 {
     if (a >= f.size() || b >= f.size() || a == b || b == 65535)
@@ -30,6 +45,17 @@ inline int side(Faces f, unsigned a, unsigned b)
 }
 // Original links cost almost nothing. Detours must pay for every extra link.
 // A large finite penalty keeps mandatory portals reachable when other groups can be repaired.
+/**
+ * @brief Build a replacement chain subject to exclusions and clearance.
+ *
+ * @param chain Ordered triangle indices along the corridor.
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param prior Exclusions inherited from earlier attempts.
+ * @param rejected Transitions rejected during this attempt.
+ * @param threshold Minimum acceptable width in meters.
+ * @param soft Additional transitions to discourage.
+ */
 inline Plan build(std::span<const unsigned> chain, Faces f, Verts v, std::span<const Edge> prior,
                   std::span<const Edge> rejected, float threshold, std::span<const Edge> soft = {})
 {
@@ -37,6 +63,8 @@ inline Plan build(std::span<const unsigned> chain, Faces f, Verts v, std::span<c
     if (chain.size() < 3 || chain.size() > 768 || f.size() > 65535 || !(threshold >= .05f && threshold <= 1.5f) ||
         !ShipCorridor::Validate(chain, f, v, chain.front(), chain.back()))
         return r;
+
+    /** @brief Intermediate search state for a detour. */
     struct State
     {
         unsigned idx = UINT32_MAX, parent = UINT32_MAX, dist = UINT32_MAX, anchor = 0, depth = 0;
@@ -91,6 +119,8 @@ inline Plan build(std::span<const unsigned> chain, Faces f, Verts v, std::span<c
         r.reason = "no_rejection_on_chain";
         return r;
     }
+
+    /** @brief Work item used to prioritize candidate states. */
     using Item = std::pair<unsigned, unsigned>;
     std::vector<Item> q;
     auto cmp = [](Item a, Item b) { return a > b; };
@@ -205,11 +235,18 @@ inline Plan build(std::span<const unsigned> chain, Faces f, Verts v, std::span<c
 
 // Shape address and tangent side identify a state within one native graph.
 // Do not carry engine addresses across calls.
+/** @brief Progress observed during a smoothing attempt. */
 struct Reach
 {
     std::vector<unsigned> faces;
     unsigned states{}, accepted{};
     bool complete{};
+
+    /**
+     * @brief Find the last reachable portion of the candidate chain.
+     *
+     * @param path Ordered triangle indices along the corridor.
+     */
     unsigned last(std::span<const unsigned> path) const
     {
         if (!complete)
@@ -219,6 +256,12 @@ struct Reach
                 return unsigned(i - 1);
         return UINT32_MAX;
     }
+
+    /**
+     * @brief Capture useful progress and the evidence for its boundary.
+     *
+     * @param s Active smoothing session with recorded arc outcomes.
+     */
     template <class Session> void capture(const Session &s) noexcept
     {
         try
@@ -228,7 +271,11 @@ struct Reach
             states = accepted = 0;
             if (s.truncated || s.states.empty() || !s.states.front().source)
                 return;
+
+            /** @brief Identifier for a transition considered during a retry. */
             using Key = std::pair<uintptr_t, unsigned>;
+
+            /** @brief Connection observed during smoothing. */
             using Arc = std::pair<Key, Key>;
             std::vector<Arc> arcs;
             for (auto &x : s.states)
@@ -267,10 +314,20 @@ struct Reach
     }
 };
 inline thread_local Reach *active = nullptr;
+
+/** @brief Scoped collection of reachability evidence. */
 struct Observe
 {
     Reach *old;
+
+    /**
+     * @brief Activate observation for the current smoothing pass.
+     *
+     * @param p Destination for reachability observations in this scope.
+     */
     explicit Observe(Reach *p) : old(std::exchange(active, p)) {}
+
+    /** @brief Restore the previous observer. */
     ~Observe()
     {
         active = old;
@@ -279,6 +336,16 @@ struct Observe
 
 // Exclude the portal in both directions and measure the shortest remaining
 // route on ordinary reciprocal triangles. Relaxed scans are diagnostic only.
+/**
+ * @brief Look for a local route around a blocked transition.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param from Source face index.
+ * @param to Destination face index.
+ * @param width Minimum traversable edge width in meters.
+ * @param level Require the bypass to remain on the same level.
+ */
 inline int around(Faces f, Verts v, unsigned from, unsigned to, float width, bool level)
 {
     if (side(f, from, to) < 0)
@@ -316,11 +383,20 @@ inline int around(Faces f, Verts v, unsigned from, unsigned to, float width, boo
     }
     return -1;
 }
+
+/** @brief History of chains evaluated during sequential correction. */
 struct Sequence
 {
     std::vector<unsigned> original, current;
     std::vector<Edge> blocked, soft;
     bool adaptive{};
+
+    /**
+     * @brief Check whether a proposed chain has already been attempted.
+     *
+     * @param p Proposed correction to compare with earlier attempts.
+     * @param f Mesh triangles and their neighbor links.
+     */
     unsigned reused(const Plan &p, Faces f) const
     {
         unsigned hits = 0;
@@ -340,15 +416,35 @@ struct Sequence
     std::vector<std::vector<unsigned>> seen;
     unsigned samples{};
     const char *mode = "initial";
+
+    /**
+     * @brief Initialize the correction sequence with the starting corridor.
+     *
+     * @param source Starting corridor for sequential corrections.
+     * @param prior Previously excluded transitions.
+     */
     Sequence(const std::vector<unsigned> &source, const std::vector<Edge> &prior)
         : original(source), current(source), blocked(prior)
     {
     }
+
+    /**
+     * @brief Test whether the proposed alternative adds a distinct route.
+     *
+     * @param p Candidate plan to compare with attempted chains.
+     */
     bool unique(const Plan &p) const
     {
         return !p.path.empty() && p.path != original && std::find(seen.begin(), seen.end(), p.path) == seen.end();
     }
     // Approximate bend cost using portal midpoints, not actual movement points.
+    /**
+     * @brief Rank a proposed correction by its progress.
+     *
+     * @param p Proposed detour to rank.
+     * @param f Mesh triangles and their neighbor links.
+     * @param v Mesh vertices indexed by the faces.
+     */
     static double score(const Plan &p, Faces f, Verts v)
     {
         double sum = 0, x = 0, y = 0, ux = 0, uy = 0;
@@ -382,6 +478,15 @@ struct Sequence
         return sum;
     }
 
+    /**
+     * @brief Locate the reachable boundary for the next correction.
+     *
+     * @param f Mesh triangles and their neighbor links.
+     * @param v Mesh vertices indexed by the faces.
+     * @param width Minimum traversable edge width in meters.
+     * @param high Furthest reached corridor index.
+     * @param upstream Allow a correction before the current boundary.
+     */
     Plan frontier(Faces f, Verts v, float width, unsigned high, bool upstream = false)
     {
         Plan best;
@@ -437,6 +542,16 @@ struct Sequence
         return best;
     }
 
+    /**
+     * @brief Produce another detour using the latest failure evidence.
+     *
+     * @param f Mesh triangles and their neighbor links.
+     * @param v Mesh vertices indexed by the faces.
+     * @param fresh Newly rejected edges from this attempt.
+     * @param width Minimum traversable edge width in meters.
+     * @param sequential Allow successive corrections to one chain.
+     * @param alternatives Allow alternate bypass candidates.
+     */
     Plan next(Faces f, Verts v, const std::vector<Edge> &fresh, float width, bool sequential, bool alternatives)
     {
         samples = 0;

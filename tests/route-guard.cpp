@@ -2,6 +2,8 @@
 #include <cassert>
 #include <iostream>
 using namespace RouteGuard;
+
+/** @brief Verify decisions to retain or replace complete and partial routes. */
 int main()
 {
     // Cabot ascent, request 44, 01:57:02.179

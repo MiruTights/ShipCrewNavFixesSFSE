@@ -2,11 +2,22 @@
 #include "mesh/seam-weld.h"
 namespace BoundaryCheck
 {
+/** @brief Counts of transition conditions along a corridor boundary. */
 struct Counts
 {
     unsigned open{}, occupied{}, inactive{}, height{}, complex{};
     bool valid{};
 };
+
+/**
+ * @brief Classify boundary edges that can limit movement between faces.
+ *
+ * @param faces Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param face Incident triangle index.
+ * @param side Local side index from zero to two.
+ * @param report Callback receiving boundary observations.
+ */
 template <class Report>
 Counts inspect(std::span<const SeamWeld::Triangle> faces, std::span<const SeamWeld::Vertex> v, unsigned face,
                unsigned side, Report report)

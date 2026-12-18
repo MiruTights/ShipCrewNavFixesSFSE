@@ -4,6 +4,14 @@ namespace TriangleFan
 {
 using DirectRoute::Faces;
 using DirectRoute::Verts;
+
+/**
+ * @brief Measure squared horizontal edge length or report an invalid vertex.
+ *
+ * @param v Mesh vertices indexed by the faces.
+ * @param a First vertex index.
+ * @param b Second vertex index.
+ */
 inline float length2(Verts v, unsigned a, unsigned b)
 {
     if (a >= v.size() || b >= v.size())
@@ -11,6 +19,16 @@ inline float length2(Verts v, unsigned a, unsigned b)
     auto dx = v[a].x - v[b].x, dy = v[a].y - v[b].y;
     return dx * dx + dy * dy;
 }
+
+/**
+ * @brief Detect a fan with different clearance conditions around the shared vertex.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param a Incident triangle index.
+ * @param j Local side index from zero to two.
+ * @param cap Width cap in meters.
+ */
 inline bool mixed(Faces f, Verts v, unsigned a, unsigned j, float cap)
 {
     if (a >= f.size() || j >= 3 || !(cap > 0))
@@ -20,6 +38,15 @@ inline bool mixed(Faces f, Verts v, unsigned a, unsigned j, float cap)
     return sq > 0 && sq < cap * cap && ((v[x].flags ^ v[y].flags) & 1);
 }
 // The three reciprocal faces must tile a level parent without a fold or an open side.
+/**
+ * @brief Check a connection through an intermediate face in the fan.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param a Incident triangle index.
+ * @param j Local side index from zero to two.
+ * @param cap Width cap in meters.
+ */
 inline unsigned via(Faces f, Verts v, unsigned a, unsigned j, float cap)
 {
     if (!mixed(f, v, a, j, cap) || f[a].flags != 0x2000)

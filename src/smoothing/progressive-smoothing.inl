@@ -4,16 +4,30 @@
 namespace ProgressiveSmoothing
 {
 using namespace NativeSections;
+
+/** @brief Prepared prefix and its ownership and geometry evidence. */
 struct Plan
 {
+#ifdef CREW_DEV
     bool early{};
+#else
+    static constexpr bool early = false;
+#endif
     Scratch scratch;
     uintptr_t output;
     unsigned index{}, face{};
     Point start{}, end{};
     CorridorMemory::Verified witness;
+
+    /**
+     * @brief Initialize a pending prefix without publishing it.
+     *
+     * @param original Address of the native solution used to initialize the prefix.
+     */
     explicit Plan(uintptr_t original) : scratch(original), output(original) {}
 };
+
+/** @brief Recently proposed start and endpoint for cycle detection. */
 struct Recent
 {
     TaskRoute::Key key{};
@@ -22,6 +36,15 @@ struct Recent
 inline std::mutex historyMutex;
 inline std::array<Recent, 128> recent{};
 inline unsigned cursor{};
+
+/**
+ * @brief Check or record a repeated prefix for this actor.
+ *
+ * @param p Captured request and actor context.
+ * @param a Proposed start position.
+ * @param b Proposed prefix endpoint.
+ * @param publish Record the pair when publishing instead of only querying history.
+ */
 inline bool repeated(const Pending &p, Point a, Point b, bool publish = false)
 {
     std::lock_guard lock(historyMutex);
@@ -33,6 +56,26 @@ inline bool repeated(const Pending &p, Point a, Point b, bool publish = false)
         recent[cursor++ % recent.size()] = {p.task, {a, b, now}};
     return false;
 }
+
+/**
+ * @brief Smooth a shorter section of the original corridor into private storage.
+ *
+ * @param p Captured request and actor context.
+ * @param initial Original solution address.
+ * @param from Start of the proposed prefix.
+ * @param m Validated corridor geometry.
+ * @param chain Ordered triangle indices along the corridor.
+ * @param nodes Native entries for the candidate chain.
+ * @param links Links between consecutive entries.
+ * @param keys Copied exclusion keys.
+ * @param before Rejection count before this attempt.
+ * @param list Native face array descriptor.
+ * @param extra Native transition array descriptor.
+ * @param bad Native rejection array descriptor.
+ * @param radius Actor radius in meters.
+ * @param high Reachable boundary supplied by the caller.
+ * @param stable Predicate that rechecks the mesh before accepting a trial.
+ */
 template <class Mesh, class Stable>
 void prepare(const Pending &p, uintptr_t initial, Location from, const Mesh &m, const std::vector<unsigned> &chain,
              const std::vector<Entry> &nodes, const std::vector<SectionInput::Link> &links,
@@ -68,6 +111,8 @@ void prepare(const Pending &p, uintptr_t initial, Location from, const Mesh &m, 
         Array strip{n, n, list.arena, uintptr_t(prefix.data())};
         Array gates{n - 1, cap, extra.arena, uintptr_t(edges.data())};
         Array rejected{before, cap, bad.arena, uintptr_t(failures.data())};
+
+        /** @brief Temporary context for the native prefix attempt. */
         struct Local
         {
             std::byte pad[0x38];
@@ -97,7 +142,9 @@ void prepare(const Pending &p, uintptr_t initial, Location from, const Mesh &m, 
 #endif
         if (!valid)
             continue;
+#ifdef CREW_DEV
         plan->early = seg.attempt == 1;
+#endif
 #ifdef CREW_TRACE
         Flight::log(p.actorID, p.serial, "PROGRESSIVE_READY", "attempt=%u index=%u face=%u count=%zu",
                     unsigned(seg.attempt), unsigned(q.index), unsigned(q.face), points.size());
@@ -113,6 +160,16 @@ void prepare(const Pending &p, uintptr_t initial, Location from, const Mesh &m, 
 }
 // Only exchange owned detailed arrays after the engine has finalized an actual
 // partial solution. Preserve its status, request, goal and normal retry lifecycle.
+/**
+ * @brief Publish an improved prefix only after rechecking task, position and solution ownership.
+ *
+ * @param p Captured request and actor context.
+ * @param context Native navigation search context.
+ * @param found Whether the native search succeeded.
+ *
+ * @note Leave the native result intact when the task changed, the actor moved away from the start or the
+ *     prefix repeats a previous attempt.
+ */
 inline void finish(const Pending &p, void *context, bool found) noexcept
 {
     Autonomy::ErrorScope preserve;

@@ -2,9 +2,12 @@
 // verified.
 namespace BuildContext
 {
+/** @brief Preserve the caller's Windows error state during candidate filtering. */
 struct ErrorScope
 {
     DWORD value = GetLastError();
+
+    /** @brief Restore the saved error code. */
     ~ErrorScope()
     {
         SetLastError(value);
@@ -16,6 +19,15 @@ inline std::atomic<uint64_t> generations{};
 std::mutex surfaceMutex;
 uintptr_t surfaceCabin{};
 std::vector<Geometry::SurfaceProof> surfaceProofs;
+
+/**
+ * @brief Remove cut candidates that have verified vertical clearance.
+ *
+ * @param cut Current cut context.
+ * @param cutEntry Native obstacle entry.
+ * @param padding Clearance added to the footprint.
+ * @param[in,out] list Candidate list filtered before the native cut.
+ */
 void FilterCutCandidates(FinalCutState &cut, const void *cutEntry, const Position *padding,
                          NativeArrayHeader *list)
 {

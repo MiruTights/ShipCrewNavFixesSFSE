@@ -5,6 +5,7 @@
 #include <Windows.h>
 namespace AL
 {
+/** @brief Resolve Address Library IDs and reject offsets outside the loaded game image. */
 bool initialize() noexcept
 {
     auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));

@@ -1,5 +1,6 @@
 // Native assembly sites, memory layouts and per-build state. Mesh pointers are valid only while their
 // backing arrays still match.
+/** @brief Native call site and expected target relative to the game image. */
 struct Site
 {
     AL::Location call;
@@ -60,8 +61,12 @@ constexpr std::uint32_t kDeletedTriangle = 0x8;
 constexpr std::uint32_t kMaxMeshCount = 512;
 using SeamWeld::Triangle;
 using SeamWeld::Vertex;
+
+/** @brief Three coordinates in the assembly coordinate system. */
 using Position = std::array<float, 3>;
 bool g_enableObstacleBuilder = false, g_includeStaticPanels = false;
+
+/** @brief Reference and transform information for the current obstacle. */
 struct ObstacleContext
 {
     ObstacleAdapter::Reference reference{};
@@ -74,10 +79,20 @@ struct ObstacleContext
     unsigned bodiesAccepted = 0, bodiesRejected = 0, panelsAdded = 0;
 };
 thread_local ObstacleContext *g_obstacle = nullptr;
+
+/** @brief Scoped binding for the obstacle adapter. */
 struct AdapterScope
 {
     ObstacleContext *previous;
+
+    /**
+     * @brief Expose the current obstacle to nested callbacks.
+     *
+     * @param now Obstacle context to expose during the nested native call.
+     */
     explicit AdapterScope(ObstacleContext *now) : previous(std::exchange(g_obstacle, now)) {}
+
+    /** @brief Restore the enclosing obstacle context. */
     ~AdapterScope()
     {
         g_obstacle = previous;
@@ -85,12 +100,16 @@ struct AdapterScope
 };
 constexpr float kWallHeightTolerance = 0.22F;
 constexpr std::uint32_t kInactiveFace = 0x28;
+
+/** @brief Bounds and transform of a native navigation cut. */
 struct CutVolume
 {
     Position origin{};
     Position localMin{}, localMax{};
     Position meshMin{}, meshMax{};
 };
+
+/** @brief Memory layout of a native array descriptor. */
 struct NativeArrayHeader
 {
     std::uint32_t count;
@@ -98,6 +117,8 @@ struct NativeArrayHeader
     std::uintptr_t entries;
 };
 static_assert(offsetof(NativeArrayHeader, entries) == 8 && sizeof(NativeArrayHeader) == 16);
+
+/** @brief Projected outline used to test overlap with a walkable face. */
 struct CutFootprint
 {
     Position origin{};
@@ -107,12 +128,23 @@ struct CutFootprint
 };
 static_assert(sizeof(Vertex) == 16);
 static_assert(sizeof(Triangle) == 24 && offsetof(Triangle, neighbors) == 6);
+
+/** @brief Addresses and counts identifying one live navigation mesh. */
 struct MeshArrays
 {
     std::uintptr_t vertices = 0, triangles = 0;
     std::uint32_t vertexCount = 0, triangleCount = 0;
+
+    /**
+     * @brief Compare backing storage and dimensions of two views.
+     *
+     * @par Parameters in declaration order
+     * 1. Other mesh array descriptor.
+     */
     bool operator==(const MeshArrays &) const = default;
 };
+
+/** @brief Identity of an edge retained across a cut. */
 struct EdgePin
 {
     std::uintptr_t view;
@@ -120,13 +152,24 @@ struct EdgePin
     std::size_t side;
     std::uint16_t firstVertex;
     std::uint16_t lastVertex;
+
+    /**
+     * @brief Check whether two pins refer to the same edge.
+     *
+     * @par Parameters in declaration order
+     * 1. Other pinned edge.
+     */
     bool operator==(const EdgePin &) const = default;
 };
+
+/** @brief Neighbor change recorded during triangle replacement. */
 struct Transfer
 {
     EdgePin edge;
     std::uint16_t replacement;
 };
+
+/** @brief Candidate reciprocal link to restore after a cut. */
 struct Repair
 {
     std::uint64_t cut;
@@ -135,11 +178,15 @@ struct Repair
     std::array<std::uint16_t, 3> edgeVertices;
     std::array<std::uint16_t, 3> replacementVertices;
 };
+
+/** @brief Meshes participating in the current welding pass. */
 struct WeldedBatch
 {
     const void *context = nullptr;
     std::vector<std::uintptr_t> views;
 };
+
+/** @brief Per-pass state carried through native finalization. */
 struct FinalizeState
 {
     WeldedBatch batch;
@@ -148,6 +195,8 @@ struct FinalizeState
     bool repairEnabled = false;
     bool heightEnabled = false;
 };
+
+/** @brief Neighbor writes tracked during the final cut. */
 struct FinalCutState
 {
     std::uint64_t serial;
@@ -157,13 +206,25 @@ struct FinalCutState
     FinalizeState *heightPass = nullptr;
     bool lowObstacle = false;
 };
+
+/** @brief Signature of the native connected component builder. */
 using ComponentFn = void (*)(void *, void *, void *);
+
+/** @brief Signature of the native mesh builder. */
 using BuildFn = void (*)(void *);
+
+/** @brief Signature of the final cut routine. */
 using FinalCutFn = std::uint8_t (*)(void *, void *, std::uint32_t, const void *, const void *, bool, void *,
                                     void *);
+
+/** @brief Signature of the native cut candidate selector. */
 using CutCandidatesFn = void (*)(void *, const void *, const Position *, NativeArrayHeader *);
+
+/** @brief Engine allocator for growing the triangle array. */
 using GrowTriangleArrayFn = bool (*)(void *, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t,
                                      std::uint32_t);
+
+/** @brief Signature of the obstacle source callback. */
 using ObstacleSourceFn = bool (*)(void *, const void *, std::uint8_t, std::uint8_t, std::uint8_t, void *, void *);
 std::uintptr_t g_image = 0;
 std::atomic_uint64_t g_cutSerial{0};
@@ -178,6 +239,14 @@ double g_cutTopAllowance = 0;
 thread_local WeldedBatch g_weldedBatch;
 thread_local FinalizeState *g_finalize = nullptr;
 thread_local FinalCutState *g_finalCut = nullptr;
+
+/**
+ * @brief Copy the requested bytes only if the entire range is readable.
+ *
+ * @param address Source address in game memory.
+ * @param[out] out Destination buffer with room for the entire copy.
+ * @param size Number of bytes to copy.
+ */
 bool ReadBytes(std::uintptr_t address, void *out, std::size_t size) noexcept
 {
     SIZE_T read = 0;
@@ -185,6 +254,13 @@ bool ReadBytes(std::uintptr_t address, void *out, std::size_t size) noexcept
            ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), out, size, &read) &&
            read == size;
 }
+
+/**
+ * @brief Read a complete typed value from game memory.
+ *
+ * @param address Source address in game memory.
+ * @param[out] out Storage for the value read.
+ */
 template <class T> bool Read(std::uintptr_t address, T &out) noexcept
 {
     return ReadBytes(address, &out, sizeof(T));

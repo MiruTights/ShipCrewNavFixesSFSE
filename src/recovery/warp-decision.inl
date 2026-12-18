@@ -4,10 +4,13 @@
 // unsigned comparison + bypass test. The engine owns its counter and cleanup.
 namespace Warp
 {
+/** @brief Native address used to correlate requests and controllers. */
 using Addr = std::uintptr_t;
 inline int limit = -1;
 inline Addr homeLookup{}, releaseRef{}, threshold{}, table{};
 inline bool ready = false;
+
+/** @brief Request evidence used to scope a warp decision. */
 struct Entry
 {
     Pending request{};
@@ -16,6 +19,8 @@ struct Entry
     bool wander{};
 };
 inline SRWLOCK guard = SRWLOCK_INIT;
+
+/** @brief Recent request history for a controller lookup. */
 struct Bucket
 {
     Entry last{};
@@ -27,13 +32,24 @@ inline unsigned cursor = 0;
 
 // Use the same owning reference lookup and release as Game.GetPlayerHomeSpaceShip.
 // Resolve outside the movement planner lock, during verified ship request setup.
+/**
+ * @brief Retain the actor and request association for later failure handling.
+ *
+ * @param p Captured request and actor context.
+ * @param cell Address of the current interior cell.
+ * @param player Player reference used to verify home ship ownership.
+ */
 void remember(const Pending &p, Addr cell, Addr player) noexcept
 {
     if (!ready || !player || !p.actorID)
         return;
     Autonomy::ErrorScope save;
     Addr home = 0;
+
+    /** @brief Native home ship lookup signature. */
     using GetHome = Addr *(*)(Addr, Addr *);
+
+    /** @brief Native reference release signature. */
     using Release = void (*)(Addr);
     reinterpret_cast<GetHome>(homeLookup)(player, &home);
     const auto id = Autonomy::Form(home);
@@ -68,6 +84,16 @@ void remember(const Pending &p, Addr cell, Addr player) noexcept
     }
     ReleaseSRWLockExclusive(&guard);
 }
+
+/**
+ * @brief Return a rejection reason when the warp is outside the home ship policy.
+ *
+ * @param agent Movement controller associated with the actor.
+ * @param actor Actor reference address.
+ * @param form Actor form identifier.
+ * @param request Native movement request address.
+ * @param[out] e Matching request history when available.
+ */
 const char *scope(Addr agent, Addr actor, unsigned form, Addr request, Entry &e) noexcept
 {
     if (!actor || !form || form == 0x14 || Ptr(agent) != table)
@@ -148,6 +174,13 @@ const char *scope(Addr agent, Addr actor, unsigned form, Addr request, Entry &e)
 #endif
     return result;
 }
+
+/**
+ * @brief Apply the failure threshold while preserving forced moves and off-mesh recovery.
+ *
+ * @param agent Movement controller associated with the actor.
+ * @param input Address of the native request slot.
+ */
 bool decide(Addr agent, Addr input) noexcept
 {
     Autonomy::ErrorScope save;
@@ -165,13 +198,17 @@ bool decide(Addr agent, Addr input) noexcept
     bool pass = WarpPolicy::allow(limit, !reason, n, stock, forced);
     const auto &p = e.request;
     std::array<float, 3> xyz{};
-    bool valid = actor && Read(actor + 0x8c, xyz);
-    const char *floorStatus = "not_checked";
-    ULONGLONG meshAge = 0;
-    if (!reason && !forced && (native != pass || (native && Rescue::localEnabled)))
+    const bool checkFloor = !reason && !forced && (native != pass || (native && Rescue::localEnabled));
+#ifdef CREW_TRACE
+    // The recorder also samples requests that keep the native warp decision.
+    const bool valid = actor && Read(actor + 0x8c, xyz);
+#else
+    const bool valid = checkFloor && actor && Read(actor + 0x8c, xyz);
+#endif
+    ShipFloor::SupportCheck floorCheck;
+    if (checkFloor)
     {
-        bool supported =
-            valid && ShipFloor::supported(e.cell, {xyz[0], xyz[1], xyz[2], UINT32_MAX}, floorStatus, meshAge);
+        bool supported = valid && ShipFloor::supported(e.cell, {xyz[0], xyz[1], xyz[2], UINT32_MAX}, floorCheck);
         if (!supported)
         {
             pass = native;
@@ -184,23 +221,24 @@ bool decide(Addr agent, Addr input) noexcept
                 "agent=%llX req=%llX scope=%s failures=%u stock=%u forced=%d native=%d allow=%d floor=%s "
                 "meshAge=%llu valid=%d pos=%.3f,%.3f,%.3f",
                 Flight::U(agent), Flight::U(request), reason ? reason : "ok", n, stock, int(forced), int(native),
-                int(forced ? native : pass), floorStatus, meshAge, int(valid), xyz[0], xyz[1], xyz[2]);
+                int(forced ? native : pass), floorCheck.reason, floorCheck.age, int(valid), xyz[0], xyz[1],
+                xyz[2]);
 #endif
     if (forced)
         return native;
     return pass;
 }
-bool install(REL::Trampoline &tramp, std::filesystem::path ini)
-{
-    if (ini.empty())
-        return false;
 
-    wchar_t raw[32]{};
-    auto len = GetPrivateProfileStringW(L"Navigation", L"WarpFailureLimit", L"-1", raw, 32, ini.c_str());
-    char value[32]{};
-    for (unsigned i = 0; i < len; ++i)
-        value[i] = raw[i] < 128 ? char(raw[i]) : '?';
-    limit = len < 31 ? WarpPolicy::parse({value, len}) : -1;
+/**
+ * @brief Validate the native branch and install the warp decision callback.
+ *
+ * @param tramp SFSE trampoline used to allocate the patch.
+ * @param failureLimit Configured failure count, zero to block ordinary warps or negative for native
+ *     behavior.
+ */
+bool install(REL::Trampoline &tramp, int failureLimit)
+{
+    limit = failureLimit;
     if (limit < 0)
         return false;
     auto fn = (g_base + AL::at<103712>);

@@ -1,5 +1,18 @@
 // Try the engine first. A complete A* chain is required before a failed smooth can enter the detour solver.
 // Preserve the distinction between complete input and a partial result from the native graph.
+/**
+ * @brief Run native smoothing and evaluate eligible corrections before returning the solution.
+ *
+ * @param context Native navigation search context.
+ * @param start Native search start descriptor.
+ * @param goal Native search destination descriptor.
+ * @param badNodes Native rejection list updated by smoothing.
+ * @param triangles Selected triangle chain.
+ * @param exclusions Native transition array for the current corridor.
+ * @param partialInput Whether the engine supplied an incomplete corridor.
+ *
+ * @note Preserve native ownership of solution arrays when exchanging trial results.
+ */
 bool HookSmooth(void *context, const void *start, const void *goal, void *badNodes, const void *triangles,
                 void *exclusions, bool partialInput)
 {
@@ -42,6 +55,15 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
         DirectRoute::sameLevel(g_segmentState.sameDeckProof, pending.start.z, pending.goal.z);
     const bool directVerified = crossVerified || sameDeckVerified;
     DirectRoute::Reach frontier;
+#ifdef CREW_PROBE
+    ArcProbe::Batch arcBatch{&pending};
+    auto *previousBatch = std::exchange(ArcProbe::active, pending.serial && pending.retry.ship ? &arcBatch : nullptr);
+#endif
+#ifdef CREW_PROBE
+    RouteProbe::Clearance checks{};
+    auto *priorProbe = std::exchange(RouteProbe::active, pending.retry.ship ? &checks : nullptr);
+    const bool preparedInput = bool(g_segmentState.preparedSearch);
+#endif
     bool found = false;
     {
         DirectRoute::Observe watch(
@@ -57,15 +79,39 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
         else
             found = g_smooth(context, start, goal, badNodes, triangles, exclusions, partialInput);
     }
+#ifdef CREW_PROBE
+    RouteProbe::active = priorProbe;
+    RouteProbe::log(pending, "SMOOTH", "attempt=%u partial=%d full=%d prepared=%d aligned=%d stockRadius=%.3f "
+                    "builds=%u radius=%.3f arcEligible=%d calls=%u stockFailures=%u retry=%u rescued=%u "
+                    "volumeRadius=%.3f failedChecks=%X reachKnown=%d states=%u accepted=%u ok=%d",
+                    unsigned(g_segmentState.attempt), int(partialInput), int(g_segmentState.fullChain),
+                    int(preparedInput), int(align), cornerRadius, checks.builds, checks.radius,
+                    int(g_arcClearanceEligible), checks.calls, checks.failed, checks.retries, checks.rescued,
+                    checks.volume, checks.mask, int(frontier.complete), frontier.states, frontier.accepted, int(found));
+    RouteProbe::edges(pending, badNodes, known ? originalBad : UINT32_MAX, "smooth");
+    bool directTried = false;
+#endif
 #ifdef CREW_TRACE
     bool smoothedBeforeDetour = found;
 #endif
     if (!found && directEnabled && initial && align && directVerified && !partialInput && known &&
         g_segmentState.fullChain && g_segmentState.serial == pending.serial && pending.retry.cabin)
     {
+#ifdef CREW_PROBE
+        directTried = true;
+#endif
         found = NativeSections::direct(pending, context, start, goal, badNodes, triangles, exclusions, originalBad,
                                        initial, cornerRadius, frontier);
     }
+#ifdef CREW_PROBE
+    ArcProbe::active = previousBatch;
+    RouteProbe::log(pending, "ARC_SUMMARY", "attempt=%u seen=%u sampled=%u",
+                    unsigned(g_segmentState.attempt), arcBatch.seen, arcBatch.sampled);
+#endif
+#ifdef CREW_PROBE
+    RouteProbe::log(pending, "SMOOTH_END", "attempt=%u direct=%d verified=%d ok=%d",
+                    unsigned(g_segmentState.attempt), int(directTried), int(directVerified), int(found));
+#endif
     g_collectCorridorRetry = priorCollect;
     g_arcClearanceEligible = priorArc;
     g_cornerRadiusStock = previousRadius;

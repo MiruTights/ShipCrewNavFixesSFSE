@@ -1,4 +1,10 @@
 // Transform supported collision shapes into individual boxes so doorways between parts stay open.
+/**
+ * @brief Check obstacle bounds against its placement.
+ *
+ * @param t Reference and placement of the observed object.
+ * @param v Candidate cut volume.
+ */
 bool PanelBounds(const ObstacleContext &t, const CutVolume &v) noexcept
 {
     const auto &r = t.reference;
@@ -15,6 +21,12 @@ bool PanelBounds(const ObstacleContext &t, const CutVolume &v) noexcept
            std::abs(length - baseLength) < .12f && z >= 1.9f && z <= 3.2f &&
            std::abs(v.meshMin[2] - r.position[2]) < .1f;
 }
+
+/**
+ * @brief Release a native panel object.
+ *
+ * @param object Native panel object to release.
+ */
 void ReleasePanel(std::uintptr_t object) noexcept
 {
     std::uintptr_t vt = 0, destroy = 0;
@@ -24,6 +36,16 @@ void ReleasePanel(std::uintptr_t object) noexcept
 }
 // Only exchange a newly created, exclusively owned native array element.
 // Never overwrite a shared obstacle or the authored geometry in list 1.
+/**
+ * @brief Convert a verified obstacle into a panel cut.
+ *
+ * @param obstacle Source reference and decoded panel geometry.
+ * @param list Native obstacle list.
+ * @param[out] old Original obstacle address.
+ * @param[out] box Replacement box address.
+ * @param[out] v First solid cut volume.
+ * @param[out] second Second solid cut volume.
+ */
 const char *ConvertPanel(const ObstacleContext &obstacle, std::uintptr_t list, std::uintptr_t &old,
                          std::uintptr_t &box, CutVolume &v, CutVolume &second)
 {
@@ -52,6 +74,8 @@ const char *ConvertPanel(const ObstacleContext &obstacle, std::uintptr_t list, s
         hi[i] = v.meshMax[i] - transform[12 + i];
     }
     std::uintptr_t source = 0;
+
+    /** @brief Native box construction routine. */
     using MakeBox = void *(*)(std::uintptr_t *, const float *, const Position *, const Position *, std::uint16_t,
                               const std::uintptr_t *);
     reinterpret_cast<MakeBox>(g_image + kPanelBoxMaker.original)(&box, transform.data(), &lo, &hi, 0, &source);
@@ -73,6 +97,18 @@ const char *ConvertPanel(const ObstacleContext &obstacle, std::uintptr_t list, s
     ReleasePanel(old);
     return "converted";
 }
+
+/**
+ * @brief Adapt eligible obstacle sources before passing them to the builder.
+ *
+ * @param reference Object reference supplying the obstacle.
+ * @param transform Native placement transform.
+ * @param type Native obstacle type.
+ * @param mode Source processing mode.
+ * @param flags Engine selection flags.
+ * @param options Additional source options.
+ * @param volumes Native destination for the resulting cut volumes.
+ */
 bool HookObstacleSource(void *reference, const void *transform, std::uint8_t type, std::uint8_t mode,
                         std::uint8_t flags, void *options, void *volumes)
 {
@@ -133,7 +169,17 @@ bool HookObstacleSource(void *reference, const void *transform, std::uint8_t typ
             std::uintptr_t old = 0, box = 0;
             CutVolume v{};
             CutVolume second{};
+#ifdef CREW_PROBE
+            const char *reason =
+#endif
             ConvertPanel(*g_obstacle, output + lists[0], old, box, v, second);
+#ifdef CREW_PROBE
+            ReleaseProbe::note("PANEL ref=%08X box=%llX result=%s first=%.3f,%.3f,%.3f:%.3f,%.3f,%.3f "
+                               "second=%.3f,%.3f,%.3f:%.3f,%.3f,%.3f",
+                               g_obstacle->reference.id, box, reason, v.meshMin[0], v.meshMin[1], v.meshMin[2],
+                               v.meshMax[0], v.meshMax[1], v.meshMax[2], second.meshMin[0], second.meshMin[1],
+                               second.meshMin[2], second.meshMax[0], second.meshMax[1], second.meshMax[2]);
+#endif
             if (box && g_finalizePanels)
                 try
                 {

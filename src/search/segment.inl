@@ -1,5 +1,12 @@
 // One segment may invoke the graph and smoother several times. Publish a fallback only after the engine
 // finishes its own attempts.
+/**
+ * @brief Bind the current segment to nested graph and smoothing callbacks.
+ *
+ * @param context Native navigation search context.
+ * @param first Starting index of the native segment.
+ * @param last Ending index of the native segment.
+ */
 bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
 {
     const auto pending = FindSearch(context);
@@ -12,6 +19,11 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
     {
         g_segmentState.retryRequest = pending.request;
     }
+#ifdef CREW_PROBE
+    RouteProbe::log(pending, "BEGIN", "range=%u..%u cabin=%d start=%.3f,%.3f,%.3f goal=%.3f,%.3f,%.3f",
+                    first, last, int(bool(pending.retry.cabin)), pending.start.x, pending.start.y, pending.start.z,
+                    pending.goal.x, pending.goal.y, pending.goal.z);
+#endif
 #ifdef CREW_TRACE
     auto segmentStarted = GetTickCount64();
 #endif
@@ -65,6 +77,24 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
                     first, last, int(found), unsigned(g_segmentState.attempt), int(g_segmentState.routeSmoothed),
                     GetTickCount64() - segmentStarted);
         Flight::path(pending, Ptr(reinterpret_cast<uintptr_t>(context) + 0x40), "OUTPUT", pending.request);
+    }
+#endif
+#ifdef CREW_PROBE
+    if (pending.serial && pending.retry.ship)
+    {
+        Autonomy::ErrorScope preserve;
+        const auto output = Ptr(reinterpret_cast<uintptr_t>(context) + 0x40);
+        unsigned count = 0;
+        unsigned char flag = 255;
+        if (output)
+        {
+            Read(output + 0x90, count);
+            Read(output + 0xA4, flag);
+        }
+        RouteProbe::log(pending, "SEGMENT", "range=%u..%u ok=%d attempts=%u smooth=%d output=%llX count=%u flag=%u",
+                        first, last, int(found), unsigned(g_segmentState.attempt), int(g_segmentState.routeSmoothed),
+                        output, count, unsigned(flag));
+        ReleaseProbe::flush();
     }
 #endif
     g_segmentState = previous;

@@ -3,6 +3,8 @@ namespace ShipWander
 {
 using namespace Autonomy;
 std::atomic<Addr> cabin{0};
+
+/** @brief Context shared by nested callbacks during a Wander update. */
 struct Iteration
 {
     Addr state{}, actor{};
@@ -11,6 +13,12 @@ struct Iteration
     unsigned checks{}, misses{}, submits{}, rejects{}, comparisons{}, replacements{};
 };
 thread_local Iteration *current = nullptr;
+
+/**
+ * @brief Associate a submitted request with the active Wander iteration.
+ *
+ * @param p Captured request and actor context.
+ */
 void Registered(const Pending &p) noexcept
 {
     ErrorScope save;
@@ -20,11 +28,19 @@ void Registered(const Pending &p) noexcept
     if (current && current->actor == p.actor)
         current->serial = p.serial;
 }
+
+/**
+ * @brief Check whether the actor is in a supported ship interior.
+ *
+ * @param actor Actor reference address.
+ */
 bool Ship(Addr actor) noexcept
 {
     const auto cell = cabin.load(std::memory_order_relaxed);
     return cell && actor && Ptr(actor + 0xB0) == cell;
 }
+
+/** @brief Wander request and bounds sampled from native state. */
 struct Snapshot
 {
     Addr request{}, kind{};
@@ -32,6 +48,12 @@ struct Snapshot
     bool ok{};
     unsigned step = ~0u;
     float timer{}, radius{}, z1{}, z2{};
+
+    /**
+     * @brief Read the request and height limits for one iteration.
+     *
+     * @param state Native Wander state address.
+     */
     explicit Snapshot(Addr state) noexcept
     {
         if (!state)
@@ -53,6 +75,8 @@ struct Snapshot
 namespace Restart
 {
 inline bool extendProgress = false;
+
+/** @brief Installed movement solution tracked for progress. */
 struct Walk
 {
     Addr solution{};
@@ -60,6 +84,8 @@ struct Walk
     RouteGuard::Progress progress{};
     bool advanced{}, extended{};
 };
+
+/** @brief Recent Wander state used to detect premature restarts. */
 struct Record
 {
     Addr actor{}, cell{}, package{}, request{}, agent{};
@@ -70,23 +96,36 @@ struct Record
     Walk walk{};
 };
 inline Record slots[128]{};
+
+/** @brief Actor and controller identity associated with a walk. */
 struct Owner
 {
     Addr actor{}, agent{}, controller{}, cell{}, type{};
 };
 inline Owner owners[128]{};
 inline SRWLOCK lock = SRWLOCK_INIT;
+
+/** @brief Exclusive access to shared Wander history. */
 struct Exclusive
 {
+    /** @brief Acquire the history lock. */
     Exclusive()
     {
         AcquireSRWLockExclusive(&lock);
     }
+
+    /** @brief Release the history lock. */
     ~Exclusive()
     {
         ReleaseSRWLockExclusive(&lock);
     }
 };
+
+/**
+ * @brief Resolve the actor's current AI package.
+ *
+ * @param actor Actor reference address.
+ */
 Addr Package(Addr actor) noexcept
 {
     auto proc = Ptr(actor + 0x228);
@@ -97,15 +136,34 @@ Addr Package(Addr actor) noexcept
         return 0;
     return Ptr(proc + 0x20);
 }
+
+/**
+ * @brief Measure squared distance between two locations.
+ *
+ * @param a First location.
+ * @param b Second location.
+ */
 float D2(Location a, Location b) noexcept
 {
     float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
     return x * x + y * y + z * z;
 }
+
+/**
+ * @brief Locate the restart history slot for an actor.
+ *
+ * @param id Actor form identifier.
+ */
 Record &Slot(unsigned id) noexcept
 {
     return slots[(id ^ (id >> 8)) % 128];
 }
+
+/**
+ * @brief Discard history that no longer matches the pending request.
+ *
+ * @param p Captured request and actor context.
+ */
 void Invalidate(const Pending &p) noexcept
 {
     if (current && current->actor == p.actor && p.vtable == g_base + AL::at<428716>)
@@ -115,6 +173,14 @@ void Invalidate(const Pending &p) noexcept
     if (r.actor == p.actor)
         r = {};
 }
+
+/**
+ * @brief Retain the result of a Wander iteration.
+ *
+ * @param it Observations made during the Wander update.
+ * @param before Request snapshot before the update.
+ * @param after Request snapshot after the update.
+ */
 void Remember(const Iteration &it, const Snapshot &before, const Snapshot &after) noexcept
 {
     if (!it.serial || !Ship(it.actor))
@@ -142,6 +208,14 @@ void Remember(const Iteration &it, const Snapshot &before, const Snapshot &after
     r = {it.actor, cabin.load(), pkg,       after.request, 0,   form,        burst,    0,
          now,      now,          it.serial, after.goal,    pos, after.timer, after.z1, after.z2};
 }
+
+/**
+ * @brief Associate an installed solution with its recorded Wander task.
+ *
+ * @param agent Movement controller associated with the actor.
+ * @param request Native movement request address.
+ * @param solution Native path solution address.
+ */
 void Installed(Addr agent, Addr request, Addr solution) noexcept
 {
     ErrorScope save;
@@ -176,6 +250,16 @@ void Installed(Addr agent, Addr request, Addr solution) noexcept
 }
 // The existing guard projects the actor onto the 3D polyline. Use the
 // actor as the near-goal test point since no replacement path exists yet.
+/**
+ * @brief Measure remaining progress along the installed solution.
+ *
+ * @param solution Native path solution address.
+ * @param count Number of path points.
+ * @param pos Current actor position.
+ * @param goal Requested destination.
+ * @param[in,out] walk Walk measurements and progress timestamps.
+ * @param now Current monotonic tick count in milliseconds.
+ */
 RouteGuard::Decision Measure(Addr solution, unsigned count, Location pos, Location goal, Walk &walk,
                              std::uint64_t now) noexcept
 {
@@ -214,6 +298,13 @@ RouteGuard::Decision Measure(Addr solution, unsigned count, Location pos, Locati
         walk.advanced = true;
     return d;
 }
+
+/**
+ * @brief Delay a restart while the existing walk is still advancing.
+ *
+ * @param actor Actor reference address.
+ * @param s Current native Wander snapshot.
+ */
 bool Defer(Addr actor, const Snapshot &s) noexcept
 {
     if (!actor || s.step != 0 || s.request || !Ship(actor))
@@ -317,20 +408,6 @@ bool Defer(Addr actor, const Snapshot &s) noexcept
     return true;
 }
 } // namespace Restart
-std::uint8_t ParentPick(Addr parent, Addr args, Addr actor)
-{
-    auto result =
-        reinterpret_cast<std::uint8_t (*)(Addr, Addr, Addr)>(g_base + AL::at<70776>)(parent, args, actor);
-    ErrorScope save;
-    if (Ship(actor))
-    {
-        unsigned mode = ~0u, step = ~0u;
-        Read(parent + 0x60, mode);
-        Read(parent + 0x10, step);
-    }
-    return result;
-}
-
 // Included inside ShipWander. Wrap Wander selection and Sandbox boundary checks.
 // Neither the package record nor the request or the idle timer is edited.
 namespace Height
@@ -339,61 +416,34 @@ namespace Height
 inline bool avoidSlope = false;
 inline float slopeDegrees = 30.f;
 inline float meters = 0.f;
-float Parse(const char *first, const char *last) noexcept
-{
-    float value{};
-    auto r = std::from_chars(first, last, value);
-    return r.ec == std::errc{} && r.ptr == last && std::isfinite(value) && value > 0.f && value <= 100.f ? value
-                                                                                                         : 0.f;
-}
-void Load(std::filesystem::path path)
-{
-    if (path.empty())
-        return;
-    auto on = [&](const wchar_t *key) { return GetPrivateProfileIntW(L"Navigation", key, 1, path.c_str()) == 1; };
-    approachEnabled = true;
-    FloorOverlap::rotate = true;
-    FloorOverlap::stepCm = 12;
-    Geometry::filterByShape = on(L"FilterLowObstacles");
-    Geometry::repairSurfaces = on(L"RepairWalkableSurfaces");
-    Geometry::repairBeforeComponents = Geometry::repairSurfaces;
-    PhysicalSupport::enabled = Geometry::enabled = Geometry::filterByShape || Geometry::repairSurfaces;
-    taskEnabled = partialEnabled = on(L"ProtectRoutes");
-    RouteOptions::renew = RouteOptions::rejoin = RouteOptions::revalidate = true;
-    RouteOptions::activeOnly = false;
-    StartDistance::limitCm = 0;
-    branchProgress = adaptiveEdges = RetryHistory::sequential = globalPortalRetry = true;
-    sameDeckEnabled = bridgeEnabled = projectedEnabled = wideApproach = true;
-    SurfaceGoal::enabled = SurfaceGoal::allowFull = Geometry::repairSurfaces;
-    frontierTrials = 8;
-    frontierEnabled = sequentialEnabled = directEnabled = true;
-    earlyEnabled = retryEarly = ProgressiveSmoothing::enabled = true;
-    avoidSlope = Restart::extendProgress = true;
-    auto angle = GetPrivateProfileIntW(L"Sandbox", L"WanderSlopeDegrees", 30, path.c_str());
-    slopeDegrees = angle >= 1 && angle <= 90 ? float(angle) : 30.f;
-    meters = 10.f;
-    std::array<wchar_t, 64> raw{};
-    auto n = GetPrivateProfileStringW(L"Sandbox", L"WanderHeightMeters", L"10", raw.data(),
-                                      static_cast<DWORD>(raw.size()), path.c_str());
-    std::array<char, 64> text{};
-    if (n && n < raw.size() - 1)
-    {
-        for (unsigned i = 0; i < n; ++i)
-            text[i] = raw[i] <= 127 ? static_cast<char>(raw[i]) : '?';
-        meters = Parse(text.data(), text.data() + n);
-    }
-}
+
+/** @brief Vertical offsets allowed around the Sandbox center. */
 struct Band
 {
     float low{}, high{};
 };
 static_assert(sizeof(Band) == sizeof(LONG64));
+
+/**
+ * @brief Pack both height limits into one atomic value.
+ *
+ * @param band Lower and upper height limits.
+ */
 inline LONG64 Bits(Band band) noexcept
 {
     LONG64 value;
     std::memcpy(&value, &band, sizeof(value));
     return value;
 }
+
+/**
+ * @brief Select the configured range for supported packages.
+ *
+ * @param package AI package identifier.
+ * @param native Original height bounds.
+ * @param range Configured vertical range in meters.
+ * @param[out] result Selected height limits.
+ */
 inline bool Select(unsigned package, Band native, float range, Band &result) noexcept
 {
     if ((package != 0x00279291 && package != 0x00225B31) || !(range > 0.f && range <= 100.f) ||
@@ -404,12 +454,23 @@ inline bool Select(unsigned package, Band native, float range, Band &result) noe
     result = {center - range, center + range};
     return result.low < result.high && Bits(result) != Bits(native);
 }
+
+/** @brief Temporary replacement of the native vertical limits. */
 struct Scope
 {
     unsigned package{};
     Band original{}, applied{};
     volatile LONG64 *field{};
     bool restored{};
+
+    /**
+     * @brief Install the selected height band for the current iteration.
+     *
+     * @param it Current Wander iteration.
+     * @param before Original native request and height bounds.
+     * @param eligible Whether this update qualifies for the override.
+     * @param parent Whether the bounds belong to the parent Sandbox procedure.
+     */
     Scope(const Iteration &it, const Snapshot &before, bool eligible, bool parent = false) noexcept
     {
         if (!eligible || !meters || !it.actor || !it.state || (it.state & 7))
@@ -449,6 +510,8 @@ struct Scope
         if (InterlockedCompareExchange64(pair, Bits(applied), Bits(original)) == Bits(original))
             field = pair;
     }
+
+    /** @brief Restore the original bounds after the native check. */
     void Restore() noexcept
     {
         if (!field || restored)
@@ -459,15 +522,38 @@ struct Scope
             field = nullptr;
         }
     }
+
+    /** @brief Restore any height band still owned by this scope. */
     ~Scope()
     {
         Restore();
     }
+
+    /**
+     * @brief Prevent two scopes from owning the same temporary override.
+     *
+     * @par Parameters in declaration order
+     * 1. Height override whose ownership cannot be copied.
+     */
     Scope(const Scope &) = delete;
+
+    /**
+     * @brief Disallow assignment of a live height override.
+     *
+     * @par Parameters in declaration order
+     * 1. Height override whose ownership cannot be assigned.
+     */
     Scope &operator=(const Scope &) = delete;
 };
 } // namespace Height
 
+/**
+ * @brief Run the native Wander update with scoped height and restart handling.
+ *
+ * @param state Native Wander state.
+ * @param args Engine update arguments.
+ * @param flag Native processing flag.
+ */
 void Process(Addr state, Addr args, std::uint8_t flag)
 {
     const auto err = GetLastError();
@@ -494,7 +580,16 @@ void Process(Addr state, Addr args, std::uint8_t flag)
     if (before.step == 4 && after.step == 0 && it.misses && !it.submits && before.request == after.request)
         WanderEndpoints::OnIdle(it.actor, state, after.request, after.timer);
 }
+
+/** @brief Signature of a two-argument Wander callback. */
 using Binary = std::uint8_t (*)(Addr, Addr);
+
+/**
+ * @brief Forward a movement submission and update the active iteration.
+ *
+ * @param actor Actor reference address.
+ * @param slot Address of the submitted request slot.
+ */
 template <AL::Location site> std::uint8_t Submit(Addr actor, Addr slot)
 {
     auto result = reinterpret_cast<Binary>(g_base + AL::at<100905>)(actor, slot);
@@ -508,6 +603,12 @@ template <AL::Location site> std::uint8_t Submit(Addr actor, Addr slot)
     }
     return result;
 }
+
+/**
+ * @brief Observe the native actor check during Wander processing.
+ *
+ * @param actor Actor reference address.
+ */
 std::uint8_t Check(Addr actor)
 {
     auto result = reinterpret_cast<std::uint8_t (*)(Addr)>(g_base + AL::at<100930>)(actor);
@@ -520,6 +621,13 @@ std::uint8_t Check(Addr actor)
     }
     return result;
 }
+
+/**
+ * @brief Compare the controller request with the request expected by Wander.
+ *
+ * @param controller Movement controller being queried.
+ * @param slot Request slot returned by the native lookup.
+ */
 std::uint8_t Lookup(Addr controller, Addr slot)
 {
     auto result = reinterpret_cast<Binary>(g_base + AL::at<82033>)(controller, slot);
@@ -544,6 +652,12 @@ namespace Height
 {
 // Sandbox checks the actor's Z relative to the center even after Wander
 // picked a valid destination. Its two offsets are stored upper first.
+/**
+ * @brief Use the same height band for Sandbox boundary checks and restore it afterward.
+ *
+ * @param parent Parent Sandbox procedure state.
+ * @param actor Actor reference address.
+ */
 template <AL::Location site> std::uint8_t CheckBoundary(Addr parent, Addr actor)
 {
     auto err = GetLastError();

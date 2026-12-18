@@ -5,6 +5,7 @@ namespace SurfaceGoal
 {
 using namespace NativeSections;
 
+/** @brief Alternative solution targeting a supported repaired surface. */
 struct Candidate
 {
     Scratch scratch;
@@ -12,11 +13,27 @@ struct Candidate
     CorridorMemory::Verified witness;
     unsigned body;
     SurfacePolicy::P selected{};
+
+    /**
+     * @brief Initialize storage for the corrected solution.
+     *
+     * @param out Address of the native solution used for scratch storage.
+     * @param w Verified corridor evidence.
+     * @param id Havok body ID supporting the repaired goal.
+     */
     Candidate(uintptr_t out, const CorridorMemory::Verified &w, unsigned id)
         : scratch(out), output(out), witness(w), body(id)
     {
     }
 };
+
+/**
+ * @brief Verify that the candidate still belongs to the active request.
+ *
+ * @param p Captured request and actor context.
+ * @param ctx Native search context address.
+ * @param t Prepared surface correction to revalidate.
+ */
 bool current(const Pending &p, uintptr_t ctx, const Candidate &t)
 {
     Location live{};
@@ -30,15 +47,24 @@ bool current(const Pending &p, uintptr_t ctx, const Candidate &t)
 }
 // Reuse only native-owned growable arrays. Restore contents through the current
 // header, since a longer trial may have relocated the backing store.
+/** @brief Saved native search state for a temporary goal substitution. */
 template <class T> struct Saved
 {
     TrialInput::Array &a;
     std::vector<T> copy;
+
+    /**
+     * @brief Snapshot the original state before changing the projected endpoint.
+     *
+     * @param[in,out] src Native array whose contents must be restored after the trial.
+     */
     Saved(TrialInput::Array &src) : a(src), copy(src.size)
     {
         if (a.size)
             std::memcpy(copy.data(), (void *)a.data, copy.size() * sizeof(T));
     }
+
+    /** @brief Restore the native state after the corrected search. */
     ~Saved()
     {
         if (!copy.empty())
@@ -46,6 +72,21 @@ template <class T> struct Saved
         a.size = unsigned(copy.size());
     }
 };
+
+/**
+ * @brief Try a corrected endpoint without overwriting the original route.
+ *
+ * @param p Captured request and actor context.
+ * @param context Native navigation search context.
+ * @param start Native search start descriptor.
+ * @param goal Native search destination descriptor.
+ * @param badNodes Native list of rejected transitions.
+ * @param triangles Native graph face storage.
+ * @param exclusions Native transition array.
+ * @param controls Original graph search controls.
+ *
+ * @note Keep the original arrays available for rollback even when the alternate native search fails.
+ */
 void trial(const Pending &p, void *context, const void *start, const void *goal, const void *badNodes,
            void *triangles, void *exclusions, const void *controls) noexcept
 {
@@ -102,11 +143,17 @@ void trial(const Pending &p, void *context, const void *start, const void *goal,
         Saved<NativeSections::Entry> restoreNodes(nodes);
         Saved<TrialInput::Key> restoreLinks(links), restoreBad(bad);
         alignas(16) std::array<std::byte, 0x340> tmp{};
+
+        /** @brief Initializer for temporary search controls. */
         using Init = void *(*)(void *, uintptr_t, uintptr_t, const void *);
         reinterpret_cast<Init>(g_base + AL::at<135671>)(tmp.data(), p.request, source, &bad);
+
+        /** @brief Scope guard for temporary search resources. */
         struct End
         {
             void *v;
+
+            /** @brief Release the resources on all exit paths. */
             ~End()
             {
                 reinterpret_cast<void (*)(void *)>(g_base + AL::at<72276>)(v);
@@ -138,6 +185,8 @@ void trial(const Pending &p, void *context, const void *start, const void *goal,
         }
         if (!ShipCorridor::Validate(path, m->faces, m->vertices, first, dest) || !current(p, ctx, *trial))
             return;
+
+        /** @brief Context owned by the corrected goal attempt. */
         struct Local
         {
             std::byte pad[0x38];
@@ -159,6 +208,14 @@ void trial(const Pending &p, void *context, const void *start, const void *goal,
         ;
     }
 }
+
+/**
+ * @brief Commit a validated corrected solution and update the reported search result.
+ *
+ * @param p Captured request and actor context.
+ * @param context Native navigation search context.
+ * @param[in,out] found Search success flag updated if the correction is published.
+ */
 void finish(const Pending &p, void *context, bool &found) noexcept
 {
     auto t = std::move(g_segmentState.surfaceCandidate);

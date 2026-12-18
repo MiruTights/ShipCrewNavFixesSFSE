@@ -17,8 +17,10 @@ constexpr auto kCutOrDeleted = 0x2028U;
 constexpr double kLineTolerance = 0.001;
 constexpr double kMinLength = 0.014;
 
+/** @brief Coordinates used by the seam geometry tests. */
 using Point = std::array<double, 3>;
 
+/** @brief Oriented boundary edge considered for welding. */
 struct Edge
 {
     std::uint16_t triangle;
@@ -26,6 +28,7 @@ struct Edge
     std::uint16_t from, to, third;
 };
 
+/** @brief Proposed subdivision of one edge against matching shorter edges. */
 struct Plan
 {
     Edge longEdge;
@@ -33,29 +36,61 @@ struct Plan
     std::vector<std::uint16_t> touched;
     std::optional<std::uint8_t> outerReverseSide;
     double overlapMeters = 0;
+    bool keepLast = false;
 };
 
+/**
+ * @brief Subtract point coordinates to form a displacement.
+ *
+ * @param a Vertex at the head of the displacement.
+ * @param b Vertex at its origin.
+ */
 Point Delta(const Vertex &a, const Vertex &b)
 {
     return {double(a.x) - b.x, double(a.y) - b.y, double(a.z) - b.z};
 }
 
+/**
+ * @brief Project one vector onto another without normalization.
+ *
+ * @param a Left vector.
+ * @param b Right vector.
+ */
 double Dot(const Point &a, const Point &b)
 {
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
+/**
+ * @brief Compute the oriented cross product of two displacements.
+ *
+ * @param a First oriented vector.
+ * @param b Second oriented vector.
+ */
 Point Cross(const Point &a, const Point &b)
 {
     return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 }
 
+/**
+ * @brief Extract the directed edge and opposite vertex for a triangle side.
+ *
+ * @param triangles Mesh triangles and their neighbor links.
+ * @param triangle Index of the incident triangle.
+ * @param side Local side index from zero to two.
+ */
 Edge Side(std::span<const Triangle> triangles, std::uint16_t triangle, std::uint8_t side)
 {
     const auto &v = triangles[triangle].vertices;
     return {triangle, side, v[side], v[(side + 1) % 3], v[(side + 2) % 3]};
 }
 
+/**
+ * @brief Check face indices before reading vertex coordinates.
+ *
+ * @param triangle Face whose vertex indices need validation.
+ * @param vertices Mesh vertices indexed by the faces.
+ */
 bool ValidVertices(const Triangle &triangle, std::span<const Vertex> vertices)
 {
     return std::ranges::all_of(triangle.vertices, [&](auto index) {
@@ -68,10 +103,18 @@ bool ValidVertices(const Triangle &triangle, std::span<const Vertex> vertices)
     });
 }
 
-std::optional<std::uint8_t> ReverseSide(std::span<const Triangle> mesh, const Edge &edge)
+/**
+ * @brief Find the opposite orientation of a shared edge.
+ *
+ * @param mesh Mesh triangles and their neighbor links.
+ * @param edge Oriented side whose reciprocal link is required.
+ * @param preserved Allow a live generated neighbor only if it retains its existing triangle ID.
+ */
+std::optional<std::uint8_t> ReverseSide(std::span<const Triangle> mesh, const Edge &edge, bool preserved = false)
 {
     const auto neighbor = mesh[edge.triangle].neighbors[edge.side];
-    if (neighbor >= mesh.size() || neighbor == edge.triangle || mesh[neighbor].flags & kCutOrDeleted)
+    if (neighbor >= mesh.size() || neighbor == edge.triangle ||
+        (mesh[neighbor].flags & kCutOrDeleted && !(preserved && mesh[neighbor].flags == 0x2000U)))
     {
         return std::nullopt;
     }
@@ -87,10 +130,24 @@ std::optional<std::uint8_t> ReverseSide(std::span<const Triangle> mesh, const Ed
     return std::nullopt;
 }
 
+/**
+ * @brief Extract coordinates from a mesh vertex.
+ *
+ * @param p Vertex to convert.
+ */
 Point XYZ(const Vertex &p)
 {
     return {p.x, p.y, p.z};
 }
+
+/**
+ * @brief Check point containment in the horizontal projection.
+ *
+ * @param p Point to test in the horizontal plane.
+ * @param a First triangle vertex.
+ * @param b Second triangle vertex.
+ * @param c Third triangle vertex.
+ */
 bool InsideXY(const Point &p, const Vertex &a, const Vertex &b, const Vertex &c)
 {
     const auto left = [&](const Vertex &x, const Vertex &y) {
@@ -98,7 +155,63 @@ bool InsideXY(const Point &p, const Vertex &a, const Vertex &b, const Vertex &c)
     };
     return left(a, b) >= -1.e-8 && left(b, c) >= -1.e-8 && left(c, a) >= -1.e-8;
 }
-bool CoveredOverlap(std::span<const Vertex> vertices, std::span<const Triangle> faces, const Plan &plan)
+
+/**
+ * @brief Prove that the two boundary pieces belong to one live fan around their shared vertex.
+ *
+ * @param vertices Unmodified vertex positions.
+ * @param faces Current topology before subdivision.
+ * @param left First short edge in long-edge order.
+ * @param right Next short edge in long-edge order.
+ * @param a Start of the long edge, also the reference floor elevation.
+ * @param axis Direction from the start to the end of the long edge.
+ * @param[in,out] plan Reserve interior faces so a concurrent plan cannot invalidate this proof.
+ * @param[in,out] cover Faces allowed to cover the strip removed by subdivision.
+ */
+bool FollowFan(std::span<const Vertex> vertices, std::span<const Triangle> faces, const Edge &left,
+               const Edge &right, const Vertex &a, const Point &axis, Plan &plan,
+               std::vector<std::uint16_t> &cover)
+{
+    const auto joint = left.from;
+    auto spoke = Side(faces, left.triangle, (left.side + 2) % 3);
+    // Cross only reciprocal edges incident to this joint. Do not jump between disconnected islands.
+    for (unsigned step = 0; step < 16; ++step)
+    {
+        const auto reverse = ReverseSide(faces, spoke);
+        if (!reverse || spoke.to != joint)
+            return false;
+        const auto id = faces[spoke.triangle].neighbors[spoke.side];
+        if (id == right.triangle)
+            return *reverse == (right.side + 1) % 3;
+        const auto &face = faces[id];
+        if (face.flags || !ValidVertices(face, vertices) ||
+            std::ranges::find(plan.touched, id) != plan.touched.end())
+            return false;
+        const auto radial = Side(faces, id, *reverse);
+        const auto &pivot = vertices[joint];
+        const auto &u = vertices[radial.to];
+        const auto &v = vertices[radial.third];
+        // Interior spokes point away from the long face. Bound slope and reject folded fans.
+        const auto n = Cross(Delta(u, pivot), Delta(v, pivot));
+        if (std::abs(u.z - a.z) > .003 || std::abs(v.z - a.z) > .003 || n[2] <= 1.e-5 ||
+            n[2] < .995 * std::sqrt(Dot(n, n)) || Cross(axis, Delta(u, a))[2] >= -1.e-8 ||
+            Cross(axis, Delta(v, a))[2] >= -1.e-8)
+            return false;
+        cover.push_back(id);
+        plan.touched.push_back(id);
+        spoke = Side(faces, id, (*reverse + 2) % 3);
+    }
+    return false;
+}
+
+/**
+ * @brief Measure coverage where the two sides of a seam overlap.
+ *
+ * @param vertices Mesh vertices indexed by the faces.
+ * @param faces Mesh triangles and their neighbor links.
+ * @param[in,out] plan Subdivision and all faces that must remain stable during the edit.
+ */
+bool CoveredOverlap(std::span<const Vertex> vertices, std::span<const Triangle> faces, Plan &plan)
 {
     const auto &edge = plan.longEdge;
     const auto &a = vertices[edge.from];
@@ -110,6 +223,8 @@ bool CoveredOverlap(std::span<const Vertex> vertices, std::span<const Triangle> 
     if (normal[2] < .98 * std::sqrt(Dot(normal, normal)))
         return false;
     const auto axis = Delta(b, a);
+    std::vector<std::uint16_t> cover;
+    const Edge *previous = nullptr;
     for (const auto &part : plan.shortEdges)
     {
         const auto &face = faces[part.triangle];
@@ -124,17 +239,18 @@ bool CoveredOverlap(std::span<const Vertex> vertices, std::span<const Triangle> 
         if (!InsideXY(XYZ(u), a, b, c) || !InsideXY(XYZ(v), a, b, c) ||
             Cross(Delta(v, u), Delta(c, u))[2] <= 1.e-8)
             return false;
-        if (part.third != plan.shortEdges.front().third)
+        if (Cross(axis, Delta(vertices[part.third], a))[2] >= -1.e-8)
             return false;
+        if (previous && !FollowFan(vertices, faces, *previous, part, a, axis, plan, cover))
+            return false;
+        previous = &part;
+        cover.push_back(part.triangle);
     }
-    // The opposing pieces must be one fan on the other side of the original edge.
-    const auto third = plan.shortEdges.front().third;
-    if (Cross(axis, Delta(vertices[third], a))[2] >= -1.e-8)
-        return false;
+    // Clip the entire original edge against this connected patch, including intermediate faces.
     std::vector<std::pair<double, double>> intervals;
-    for (const auto &part : plan.shortEdges)
+    for (auto id : cover)
     {
-        const auto &face = faces[part.triangle];
+        const auto &face = faces[id];
         double lo = 0, hi = 1;
         for (unsigned side = 0; side < 3 && lo <= hi; ++side)
         {
@@ -167,6 +283,15 @@ bool CoveredOverlap(std::span<const Vertex> vertices, std::span<const Triangle> 
     return through >= 1. - 1.e-8;
 }
 
+/**
+ * @brief Test whether a short boundary segment fits a longer edge.
+ *
+ * @param vertices Mesh vertices indexed by the faces.
+ * @param triangles Mesh triangles and their neighbor links.
+ * @param endingAt Boundary edges grouped by their terminal vertex.
+ * @param longEdge Unsplit edge to match.
+ * @param maxOverlapMeters Additional overlap allowed when matching seams, in meters.
+ */
 std::optional<Plan> Match(std::span<const Vertex> vertices, std::span<const Triangle> triangles,
                           const std::vector<std::vector<Edge>> &endingAt, const Edge &longEdge,
                           double maxOverlapMeters)
@@ -244,6 +369,11 @@ std::optional<Plan> Match(std::span<const Vertex> vertices, std::span<const Tria
     if (plan.overlapMeters > kLineTolerance && !CoveredOverlap(vertices, triangles, plan))
         return std::nullopt;
     const auto &face = triangles[longEdge.triangle];
+    // Keep a generated outer neighbor byte-for-byte intact. Only an ordinary neighbor can
+    // have its backlink transferred to a newly appended triangle.
+    const auto last = face.neighbors[(longEdge.side + 1) % 3];
+    plan.keepLast =
+        plan.overlapMeters > kLineTolerance && last < triangles.size() && triangles[last].flags == 0x2000U;
     for (std::uint8_t offset = 1; offset <= 2; ++offset)
     {
         const auto side = static_cast<std::uint8_t>((longEdge.side + offset) % 3);
@@ -252,13 +382,15 @@ std::optional<Plan> Match(std::span<const Vertex> vertices, std::span<const Tria
         {
             continue;
         }
-        const auto reverse = ReverseSide(triangles, Side(triangles, longEdge.triangle, side));
+        const bool preserved = (offset == 1) == plan.keepLast;
+        const auto reverse = ReverseSide(triangles, Side(triangles, longEdge.triangle, side),
+                                         preserved && plan.overlapMeters > kLineTolerance);
         if (!reverse || std::ranges::find(plan.touched, other) != plan.touched.end())
         {
             return std::nullopt;
         }
         plan.touched.push_back(other);
-        if (offset == 1)
+        if (!preserved)
         {
             plan.outerReverseSide = reverse;
         }
@@ -266,6 +398,13 @@ std::optional<Plan> Match(std::span<const Vertex> vertices, std::span<const Tria
     return plan;
 }
 
+/**
+ * @brief Find compatible subdivisions in the current mesh topology.
+ *
+ * @param vertices Mesh vertices indexed by the faces.
+ * @param triangles Mesh triangles and their neighbor links.
+ * @param maxOverlapMeters Additional overlap allowed when matching seams, in meters.
+ */
 std::vector<Plan> FindPlans(std::span<const Vertex> vertices, std::span<const Triangle> triangles,
                             double maxOverlapMeters)
 {
@@ -311,6 +450,12 @@ std::vector<Plan> FindPlans(std::span<const Vertex> vertices, std::span<const Tr
     return plans;
 }
 
+/**
+ * @brief Split a face and reconnect the matching edges on both sides.
+ *
+ * @param[in,out] triangles Topology receiving the subdivision and revised neighbors.
+ * @param plan Validated subdivision for the current pass.
+ */
 void ApplyPlan(std::vector<Triangle> &triangles, const Plan &plan)
 {
     const auto &edge = plan.longEdge;
@@ -318,7 +463,10 @@ void ApplyPlan(std::vector<Triangle> &triangles, const Plan &plan)
     const auto parts = plan.shortEdges.size();
     const auto nextId = static_cast<std::uint16_t>(triangles.size());
     const auto finalNeighbor = original.neighbors[(edge.side + 1) % 3];
+    const auto firstNeighbor = original.neighbors[(edge.side + 2) % 3];
     const auto idAt = [&](std::size_t i) {
+        if (plan.keepLast)
+            return i + 1 == parts ? edge.triangle : static_cast<std::uint16_t>(nextId + i);
         return i == 0 ? edge.triangle : static_cast<std::uint16_t>(nextId + i - 1);
     };
     for (std::size_t i = 0; i < parts; ++i)
@@ -328,7 +476,7 @@ void ApplyPlan(std::vector<Triangle> &triangles, const Plan &plan)
         face.vertices = {shortEdge.to, shortEdge.from, edge.third};
         face.neighbors = {shortEdge.triangle, i + 1 == parts ? finalNeighbor : idAt(i + 1),
                           i == 0 ? original.neighbors[(edge.side + 2) % 3] : idAt(i - 1)};
-        if (i == 0)
+        if (idAt(i) == edge.triangle)
         {
             triangles[edge.triangle] = face;
         }
@@ -340,11 +488,22 @@ void ApplyPlan(std::vector<Triangle> &triangles, const Plan &plan)
     }
     if (plan.outerReverseSide)
     {
-        triangles[finalNeighbor].neighbors[*plan.outerReverseSide] = idAt(parts - 1);
+        const auto movedNeighbor = plan.keepLast ? firstNeighbor : finalNeighbor;
+        triangles[movedNeighbor].neighbors[*plan.outerReverseSide] = idAt(plan.keepLast ? 0 : parts - 1);
     }
 }
 } // namespace
 
+/**
+ * @brief Apply seam plans in passes and reconsider conflicts against the updated topology.
+ *
+ * @param vertices Mesh vertices indexed by the faces.
+ * @param triangles Mesh triangles and their neighbor links.
+ * @param maxOverlapMeters Additional overlap allowed when matching seams, in meters.
+ *
+ * @note Two plans touching the same face cannot run in the same pass. Recompute candidates after each pass
+ *     so later plans see the updated neighbors.
+ */
 Result Build(std::span<const Vertex> vertices, std::span<const Triangle> triangles, double maxOverlapMeters)
 {
     Result result;

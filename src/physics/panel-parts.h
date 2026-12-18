@@ -8,10 +8,21 @@
 #include "mesh/seam-weld.h"
 namespace PanelParts
 {
+/** @brief Measured dimensions of a panel with an opening. */
 struct Profile
 {
     float x0, x1, y0, left, right, y1, leftX0, leftX1, rightX0, rightX1;
 };
+
+/**
+ * @brief Transform the two solid portions of the profile into separate volumes.
+ *
+ * @param p Measured profile of the panel.
+ * @param yaw Rotation about the vertical axis.
+ * @param origin Panel origin in mesh space.
+ * @param[out] first First solid portion.
+ * @param[out] second Second solid portion.
+ */
 template <class Volume>
 bool Split(const Profile &p, float yaw, const std::array<float, 3> &origin, Volume &first, Volume &second)
 {
@@ -48,11 +59,15 @@ bool Split(const Profile &p, float yaw, const std::array<float, 3> &origin, Volu
     second.meshMin[axis] = std::max(y(p.left), y(p.right));
     return true;
 }
+
+/** @brief Face adjacency used to check connectivity across cuts. */
 struct Graph
 {
     std::vector<SeamWeld::Triangle> faces;
     std::vector<unsigned> label;
     unsigned groups = 0;
+
+    /** @brief Build a connectivity graph from the supplied mesh. */
     void build()
     {
         groups = 0;
@@ -81,10 +96,18 @@ struct Graph
             }
         }
     }
+
+    /** @brief Connectivity differences between two assembly stages. */
     struct Delta
     {
         unsigned common = 0, splits = 0, witnessA = 0, witnessB = 0;
     };
+
+    /**
+     * @brief Compare reachability before and after panel cuts.
+     *
+     * @param after Connectivity graph after applying the cuts.
+     */
     Delta compare(const Graph &after) const
     {
         Delta d;

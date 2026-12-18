@@ -5,6 +5,17 @@
 namespace StaticPanel
 {
 // Conservative trial for upright perimeter panels. Bounds classify, never define a cut.
+/**
+ * @brief Check whether a static panel qualifies for obstacle processing.
+ *
+ * @param r Candidate reference.
+ * @param kind Object category.
+ * @param filter Collision filter value.
+ * @param flags Native object flags.
+ * @param embedded Whether the object is embedded.
+ * @param origin Placement origin.
+ * @param scale Uniform object scale.
+ */
 inline bool Eligible(const ObstacleAdapter::Reference &r, unsigned kind, unsigned filter, unsigned flags,
                      bool embedded, const std::array<float, 3> &origin, float scale) noexcept
 {

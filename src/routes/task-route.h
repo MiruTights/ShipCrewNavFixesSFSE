@@ -4,6 +4,8 @@
 namespace TaskRoute
 {
 using RouteGuard::Point;
+
+/** @brief Identity of the movement task that owns a route. */
 struct Key
 {
     std::uintptr_t actor{}, package{}, type{};
@@ -11,6 +13,12 @@ struct Key
     int procedure{-1};
     bool once{};
     Point goal{};
+
+    /**
+     * @brief Compare task fields relevant to route inheritance.
+     *
+     * @param b Task identity to compare with this key.
+     */
     bool matches(const Key &b) const
     {
         return actor && actor == b.actor && form && form == b.form && cell && cell == b.cell && ship &&
@@ -21,6 +29,12 @@ struct Key
 };
 // A new native solution can prepend local knots. Do not trust the goal alone.
 // Require the entire tail in order and keep the local connector close to its source.
+/**
+ * @brief Count matching tail points while checking the local connector to the saved path.
+ *
+ * @param source Saved route points.
+ * @param live Live path including any new local connector.
+ */
 inline unsigned Match(std::span<const Point> source, std::span<const Point> live)
 {
     if (source.size() < 2 || live.size() < 2)
@@ -46,6 +60,19 @@ inline unsigned Match(std::span<const Point> source, std::span<const Point> live
     }
     return tail;
 }
+
+/**
+ * @brief Evaluate whether the task permits reusing route state.
+ *
+ * @param source Saved route points.
+ * @param active Currently installed route points.
+ * @param here Current actor position.
+ * @param goal Requested destination.
+ * @param incoming Endpoint of the proposed replacement route.
+ * @param[in,out] progress Progress history retained between replans.
+ * @param now Current monotonic tick count in milliseconds.
+ * @param limit Maximum permitted offset from the retained path in meters.
+ */
 inline RouteGuard::Decision evaluate(std::span<const Point> source, std::span<const Point> active, Point here,
                                      Point goal, Point incoming, RouteGuard::Progress &progress, std::uint64_t now,
                                      float limit = .48f)

@@ -3,20 +3,45 @@
 namespace PortalSelection
 {
 using namespace DirectRoute;
+
+/** @brief Observed transitions used to rank retry candidates. */
 struct Hits
 {
     std::vector<std::pair<unsigned, unsigned>> pairs;
+
+    /**
+     * @brief Record a transition observed along the current chain.
+     *
+     * @param path Ordered triangle indices along the corridor.
+     * @param i Position of the observed transition.
+     */
     void add(std::span<const unsigned> path, unsigned i)
     {
         if (i < path.size() && i + 1 < path.size())
             pairs.emplace_back(path[i], path[i + 1]);
     }
     std::vector<std::pair<unsigned, unsigned>> stalled;
+
+    /**
+     * @brief Evaluate progress associated with the directed pair.
+     *
+     * @param a Source face index.
+     * @param b Destination face index.
+     * @param before Reachable index before the attempt.
+     * @param after Reachable index after the attempt.
+     */
     void progress(unsigned a, unsigned b, unsigned before, unsigned after)
     {
         if (after <= before && a != UINT32_MAX && b != UINT32_MAX)
             stalled.emplace_back(a, b);
     }
+
+    /**
+     * @brief Count occurrences of a candidate transition.
+     *
+     * @param a Source face index.
+     * @param b Destination face index.
+     */
     unsigned count(unsigned a, unsigned b) const
     {
         unsigned n = 0;
@@ -26,6 +51,8 @@ struct Hits
         return n;
     }
 };
+
+/** @brief Candidate portal with evidence and bypass cost. */
 struct Pick
 {
     unsigned i{}, hits{}, bypass{}, length{};
@@ -33,6 +60,18 @@ struct Pick
     unsigned stalled{};
 };
 // Necessary preflight only. Native search and smoothing still decide traversability.
+/**
+ * @brief Look for an alternate connection around a portal.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param start Start face of the bypass.
+ * @param goal Target face of the bypass.
+ * @param a Source of the transition to avoid.
+ * @param b Destination of the transition to avoid.
+ * @param width Minimum traversable edge width in meters.
+ * @param blocked Mask of unavailable faces.
+ */
 inline unsigned alternative(Faces f, Verts v, unsigned start, unsigned goal, unsigned a, unsigned b, float width,
                             std::span<const unsigned char> blocked)
 {
@@ -61,6 +100,12 @@ inline unsigned alternative(Faces f, Verts v, unsigned start, unsigned goal, uns
     return 0;
 }
 // Repeated stops matter, but a wide upstream edge can hide a narrow gate.
+/**
+ * @brief Score a candidate using the actor radius and available evidence.
+ *
+ * @param p Proposed retry portal and its evidence.
+ * @param radius Actor radius in meters.
+ */
 inline float score54(const Pick &p, float radius)
 {
     float clearance = std::clamp((2 * radius - p.width) / radius, 0.f, 1.f);
@@ -68,6 +113,19 @@ inline float score54(const Pick &p, float radius)
 }
 // Retry only an observed, directed transition of the original strip.
 // The entry gate is eligible too. No lower bound on the number of faces in a bypass.
+/**
+ * @brief Gather evidence for excluding a transition from the next trial.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param chain Ordered triangle indices along the corridor.
+ * @param hits Accumulated transition observations.
+ * @param width Minimum traversable edge width in meters.
+ * @param prior Exclusions inherited from earlier attempts.
+ * @param rejected Transitions rejected during this attempt.
+ * @param radius Actor radius in meters.
+ * @param options Optional output list of other qualified candidates.
+ */
 inline Pick evidence(Faces f, Verts v, std::span<const unsigned> chain, const Hits &hits, float width,
                      std::span<const Edge> prior, std::span<const Edge> rejected, float radius = 0,
                      std::vector<Pick> *options = nullptr)
@@ -124,6 +182,19 @@ inline Pick evidence(Faces f, Verts v, std::span<const unsigned> chain, const Hi
     }
     return {};
 }
+
+/**
+ * @brief Choose a portal for a retry based on the failed corridor.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param chain Ordered triangle indices along the corridor.
+ * @param hits Accumulated transition observations.
+ * @param width Minimum traversable edge width in meters.
+ * @param radius Actor radius in meters.
+ * @param prior Exclusions inherited from earlier attempts.
+ * @param rejected Transitions rejected during this attempt.
+ */
 inline Pick choose(Faces f, Verts v, std::span<const unsigned> chain, const Hits &hits, float width, float radius,
                    std::span<const Edge> prior, std::span<const Edge> rejected)
 {

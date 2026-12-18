@@ -2,6 +2,12 @@
 // repaired surfaces.
 // Try the same proven support before native component processing. If the build
 // job is incomplete, leave the original late pass in place. No manual goal snap.
+/**
+ * @brief Verify physical support and fill eligible openings before component labeling.
+ *
+ * @param context Native mesh assembly context.
+ * @param mesh Navigation mesh address.
+ */
 void RepairBeforeComponents(void *context, uintptr_t mesh) noexcept
 {
     BuildContext::ErrorScope guard;
@@ -33,6 +39,12 @@ void RepairBeforeComponents(void *context, uintptr_t mesh) noexcept
     }
     ShipPhysics::active = prev;
 }
+
+/**
+ * @brief Run native finalization and reconcile surviving seams and support data.
+ *
+ * @param context Native mesh assembly context.
+ */
 void HookFinalize(void *context)
 {
     FinalizeState pass;
@@ -40,6 +52,10 @@ void HookFinalize(void *context)
         pass.buildGeneration = ++BuildContext::generations;
     pass.batch = std::exchange(g_weldedBatch, WeldedBatch{});
     const bool embedded = pass.batch.context == context && !pass.batch.views.empty();
+#ifdef CREW_PROBE
+    ReleaseProbe::note("FINALIZE pass=%llu ctx=%p captured=%p embedded=%d views=%zu", pass.buildGeneration,
+                       context, pass.batch.context, int(embedded), pass.batch.views.size());
+#endif
     ShipPhysics::Batch physicsBatch;
     bool collectPhysics = PhysicalSupport::enabled && embedded && pass.batch.views.size() == 1;
     auto previousPhysicsBatch = std::exchange(ShipPhysics::active, collectPhysics ? &physicsBatch : nullptr);
@@ -159,7 +175,39 @@ void HookFinalize(void *context)
 #ifdef CREW_TRACE
     traceSnapshot("final");
 #endif
+#ifdef CREW_PROBE
+    // Snapshot only after native processing, link repair and verification of floor support.
+    {
+        BuildContext::ErrorScope preserve;
+        static_assert(sizeof(Vertex) == 16 && sizeof(Triangle) == 24);
+        ReleaseProbe::note("FINAL pass=%llu ctx=%p repairs=%zu", pass.buildGeneration, context, pass.repairs.size());
+        if (embedded)
+            for (auto view : pass.batch.views)
+            {
+                MeshArrays a{};
+                if (ReadArrays(view - 0x40, false, a))
+                    ReleaseProbe::snapshot(pass.buildGeneration, view - 0x40, a.vertices, a.triangles,
+                                           a.vertexCount, a.triangleCount);
+                else
+                    ReleaseProbe::note("ARRAYS_FAILED view=%llX", view);
+            }
+        ReleaseProbe::flush(true);
+    }
+#endif
 }
+
+/**
+ * @brief Track neighbor changes while the engine applies a cut.
+ *
+ * @param result Native result buffer passed through to the cut routine.
+ * @param view Mesh view affected by the cut.
+ * @param mode Native cut mode.
+ * @param cutEntry Obstacle entry describing the cut.
+ * @param options Native cutting options.
+ * @param update Engine update flag.
+ * @param firstCallback First callback forwarded to the engine.
+ * @param secondCallback Second callback forwarded to the engine.
+ */
 std::uint8_t HookFinalCut(void *result, void *view, std::uint32_t mode, const void *cutEntry, const void *options,
                           bool update, void *firstCallback, void *secondCallback)
 {

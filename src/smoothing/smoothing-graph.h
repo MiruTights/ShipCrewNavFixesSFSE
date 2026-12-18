@@ -6,10 +6,18 @@
 #include <unordered_set>
 namespace Smoothing
 {
+/** @brief Position of a node in the smoothing graph. */
 struct Point
 {
     float x = 0, y = 0, z = 0;
 };
+
+/**
+ * @brief Read a complete typed value from a native address.
+ *
+ * @param address Source address in game memory.
+ * @param[out] value Storage for the complete value.
+ */
 template <class T> bool Read(std::uintptr_t address, T &value)
 {
     SIZE_T n = 0;
@@ -18,6 +26,14 @@ template <class T> bool Read(std::uintptr_t address, T &value)
                              &n) &&
            n == sizeof(value);
 }
+
+/**
+ * @brief Copy a bounded native range into owned storage.
+ *
+ * @param address First address in the native array.
+ * @param[out] values Owned copy of the requested entries.
+ * @param count Number of elements to copy.
+ */
 template <class T> bool Copy(std::uintptr_t address, std::vector<T> &values, unsigned count)
 {
     values.resize(count);
@@ -27,6 +43,8 @@ template <class T> bool Copy(std::uintptr_t address, std::vector<T> &values, uns
                              &n) &&
            n == size;
 }
+
+/** @brief Copied geometry used to interpret graph node references. */
 struct Mesh
 {
     bool valid = false;
@@ -36,6 +54,8 @@ struct Mesh
     std::vector<SeamWeld::Vertex> vertices;
     std::vector<SeamWeld::Triangle> faces;
 };
+
+/** @brief Snapshot of one smoothing node and its predecessor. */
 struct State
 {
     std::uintptr_t node = 0, parent = 0, source = 0, target = 0;
@@ -49,6 +69,8 @@ struct State
     unsigned rayFails53{}, volumeFails53{}, rayFace53 = 65535;
     float volumeR53{};
 };
+
+/** @brief Corner geometry associated with a smoothing constraint. */
 struct Shape
 {
     std::uintptr_t address = 0, mesh = 0, next = 0, owner = 0;
@@ -56,6 +78,12 @@ struct Shape
     Point position{};
     float radius = 0;
 };
+
+/**
+ * @brief Read native node fields needed for reachability analysis.
+ *
+ * @param node Address of the native smoothing node.
+ */
 State ReadState(std::uintptr_t node)
 {
     State s;
@@ -72,6 +100,7 @@ State ReadState(std::uintptr_t node)
     return s;
 }
 
+/** @brief Per-run graph evidence and cached mesh views. */
 struct Session
 {
     FrontierStream::Collector stream;
@@ -84,6 +113,12 @@ struct Session
     std::vector<CorridorFeedback::Pair> rejected;
     std::vector<CorridorFeedback::RayFailure> rays;
     std::unordered_map<std::uintptr_t, Mesh> meshes;
+
+    /**
+     * @brief Find or capture the mesh used by a smoothing node.
+     *
+     * @param address Address identifying the navigation mesh to capture.
+     */
     Mesh *GetMesh(std::uintptr_t address)
     {
         if (!address)
@@ -113,16 +148,26 @@ struct Session
 };
 thread_local Session *g_session = nullptr;
 thread_local std::optional<CorridorFeedback::Portal> g_retryPortal;
+
+/** @brief Clear a retry portal left by an earlier attempt. */
 void ResetRetryPortal()
 {
     g_retryPortal.reset();
 }
+
+/** @brief Consume the portal selected for the next search. */
 std::optional<CorridorFeedback::Portal> TakeRetryPortal()
 {
     auto p = g_retryPortal;
     g_retryPortal.reset();
     return p;
 }
+
+/**
+ * @brief Identify an eligible retry portal from the current session.
+ *
+ * @param s Smoothing session containing graph and corridor evidence.
+ */
 std::optional<CorridorFeedback::Portal> FindRetryPortal(Session &s)
 {
 
@@ -186,6 +231,12 @@ std::optional<CorridorFeedback::Portal> FindRetryPortal(Session &s)
                                                    furthestIndex == UINT32_MAX ? 1u : furthestIndex);
     return proposal;
 }
+
+/**
+ * @brief Read the corner shapes owned by the native builder.
+ *
+ * @param builder Native smoothing graph builder.
+ */
 void Shapes(void *builder)
 {
     if (!g_session)
@@ -254,18 +305,34 @@ void Shapes(void *builder)
     }
 }
 
+/** @brief Scoped lifetime of the active smoothing session. */
 struct Run
 {
     Session session{};
     Session *previous;
+
+    /**
+     * @brief Bind a session to the current builder when observation is enabled.
+     *
+     * @param builder Native smoothing graph builder.
+     * @param enabled Enable graph observation during this run.
+     */
     Run(void *builder, bool enabled) : previous(std::exchange(g_session, enabled ? &session : nullptr))
     {
         session.builder = reinterpret_cast<std::uintptr_t>(builder);
     }
+
+    /** @brief Restore the enclosing smoothing session. */
     ~Run()
     {
         g_session = previous;
     }
+
+    /**
+     * @brief Finalize reachability evidence after the native run.
+     *
+     * @param result Success flag returned by native smoothing.
+     */
     void Finish(bool result) noexcept
     {
         if (result || !g_session)
@@ -281,12 +348,20 @@ struct Run
         }
     }
 };
+
+/** @brief Scoped observation of a single graph state. */
 struct Evaluation
 {
     Session *s = g_session;
     unsigned prev = UINT32_MAX;
     std::uintptr_t address{};
     bool first = false;
+
+    /**
+     * @brief Bind the current node to nested geometry tests.
+     *
+     * @param state Native graph state entering evaluation.
+     */
     explicit Evaluation(const void *state)
     {
         if (!s)
@@ -314,11 +389,20 @@ struct Evaluation
             s->truncated = true;
         }
     }
+
+    /** @brief Restore the previous node evaluation. */
     ~Evaluation()
     {
         if (s)
             s->current = prev;
     }
+
+    /**
+     * @brief Record the evaluation score and result mask.
+     *
+     * @param result Native evaluation score.
+     * @param mask Flags recording the applicable checks.
+     */
     void Finish(float result, unsigned mask)
     {
         if (s && s->stream.enabled)
@@ -344,6 +428,15 @@ struct Evaluation
         }
     }
 };
+
+/**
+ * @brief Associate a ray test with the active node evaluation.
+ *
+ * @param from Ray origin descriptor.
+ * @param to Ray destination descriptor.
+ * @param output Result produced by the native query.
+ * @param accepted Whether the ray test passed.
+ */
 void RayProbe(const void *from, const void *to, const void *output, bool accepted)
 {
     auto *s = g_session;
@@ -370,6 +463,7 @@ void RayProbe(const void *from, const void *to, const void *output, bool accepte
     }
 }
 // Only a native single tangent discarded by the filter proves a blocked pair.
+/** @brief Scoped observation of native tangent generation. */
 struct Tangent
 {
     static inline thread_local Tangent *current = nullptr;
@@ -377,6 +471,13 @@ struct Tangent
     Session *session = g_session;
     CorridorFeedback::Pair pair{};
     bool single = false;
+
+    /**
+     * @brief Bind the current pair of shapes to the tangent test.
+     *
+     * @param descriptor Source corner descriptor.
+     * @param target Target shape descriptor.
+     */
     Tangent(const void *descriptor, const void *target) : previous(std::exchange(current, this))
     {
         if (!session)
@@ -392,10 +493,18 @@ struct Tangent
         pair = {source, reinterpret_cast<std::uintptr_t>(target), index,
                 static_cast<unsigned>(session->rejected.size())};
     }
+
+    /** @brief Restore the enclosing tangent context. */
     ~Tangent()
     {
         current = previous;
     }
+
+    /**
+     * @brief Record how many tangent candidates survived.
+     *
+     * @param count Number of tangent candidates returned by the engine.
+     */
     void Finish(unsigned count)
     {
         if (!session || !single || count)

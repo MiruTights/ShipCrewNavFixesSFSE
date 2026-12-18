@@ -3,18 +3,32 @@
 #include <cstdint>
 namespace EarlyRetry
 {
+/** @brief Eligibility outcome for a proposed early retry. */
 enum class Reason
 {
     none,
     missing,
     repeated
 };
+
+/** @brief Movement and timing data evaluated before replanning. */
 struct State
 {
     std::uint64_t start{}, last{};
     unsigned count{};
     float issuedAt{};
     bool repeated{};
+
+    /**
+     * @brief Evaluate retry eligibility for the current movement state.
+     *
+     * @param now Current monotonic tick count in milliseconds.
+     * @param installed Installation timestamp in milliseconds.
+     * @param fired Most recent retry timestamp in milliseconds.
+     * @param submitted Whether a new request has been submitted.
+     * @param recovery Whether recovery is active.
+     * @param remaining Remaining path distance in meters.
+     */
     Reason check(std::uint64_t now, std::uint64_t installed, std::uint64_t fired, bool submitted, bool recovery,
                  float remaining) const noexcept
     {
@@ -33,6 +47,14 @@ struct State
             return Reason::none;
         return fired ? Reason::missing : Reason::repeated;
     }
+
+    /**
+     * @brief Record the issued retry and remaining distance for subsequent rate limiting.
+     *
+     * @param now Current monotonic tick count in milliseconds.
+     * @param remaining Remaining distance when the retry was issued.
+     * @param retry Whether the issue counts against the retry budget.
+     */
     void issue(std::uint64_t now, float remaining, bool retry) noexcept
     {
         if (retry)

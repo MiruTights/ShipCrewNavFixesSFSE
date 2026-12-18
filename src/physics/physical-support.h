@@ -3,15 +3,34 @@
 namespace PhysicalSupport
 {
 inline bool enabled = false;
+
+/** @brief Resolve the player reference used to locate the physics world. */
 uintptr_t player() noexcept;
+
+/**
+ * @brief Capture a reference for later physics queries.
+ *
+ * @param actor Actor used to locate the active physics world.
+ */
 void sample(uintptr_t actor) noexcept;
+
+/** @brief Sample position in ship coordinates. */
 using P = FloorOverlap::P;
+
+/** @brief Coverage and clearance samples over a possible floor opening. */
 struct Grid
 {
     unsigned hits = 0;
     double zMin = 1e6, zMax = -1e6;
 };
 // Vertical segment intersections on COPIED triangles. No native world calls.
+/**
+ * @brief Measure support coverage and the height range of samples across a floor opening.
+ *
+ * @param faces Collision triangles in ship space.
+ * @param center Center of the support grid.
+ * @param half Half extent of the sampled region.
+ */
 inline Grid grid(const std::vector<FloorOverlap::Tri> &faces, P center, float half)
 {
     Grid out;
@@ -45,6 +64,15 @@ inline Grid grid(const std::vector<FloorOverlap::Tri> &faces, P center, float ha
 
 // Convex upper-face hypothesis. Only use bounded point sequences. No navigation
 // decisions depend on the candidate layout or the result of this test.
+/**
+ * @brief Sample a transformed convex shape across the proposed floor.
+ *
+ * @param points Convex hull vertices.
+ * @param radius Convex shape radius.
+ * @param m Shape transform.
+ * @param center Center of the support grid.
+ * @param half Half extent of the sampled region.
+ */
 inline Grid convex(std::span<const P> points, float radius, const HavokTransform::Matrix &m, P center, float half)
 {
     if (points.size() < 6 || points.size() > 256 || !(radius >= 0 && radius <= .04f) ||

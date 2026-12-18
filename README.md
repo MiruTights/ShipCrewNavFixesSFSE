@@ -6,7 +6,7 @@ Mosher_ShipCrewNavFixes 0.5.0 is an SFSE plugin for Starfield on Windows x64. It
 
 Use the Steam runtime **1.16.244.0**, its matching SFSE and Address Library for SFSE Plugins. Install the ZIP with MO2 or copy the SFSE directory into the game's Data directory. Keep the DLL and INI together under SFSE/Plugins. Disable other builds of this plugin and any tracing plugins that patch the same code. Restart through SFSE and enter the ship from outside so its navigation mesh can be built again.
 
-The plugin has no quest, controls, external geometry catalog or route recorder. Other mods that patch these navigation functions can conflict.
+Release has no quest, controls, external geometry catalog or route recorder. Other mods that patch these navigation functions can conflict.
 
 ## What changes
 
@@ -23,6 +23,7 @@ Restart the game after changing the INI. Switches use 1 for enabled and 0 for di
 
 | Section | Setting | Default | Purpose |
 | --- | --- | --- | --- |
+| Navigation | MaxSeamOverlapMeters | 0.05 | Maximum covered overlap in meters (0 to 0.05). Zero retains straight seam welding. No gap filling. |
 | Navigation | MaxMinimumEdgeWidthMeters | 0.20 | Cap on minimum edge width in meters. Zero skips the width patches. This does not resize actor collision. |
 | Navigation | FilterLowObstacles | 1 | Use live physics to identify low objects before cutting the mesh. |
 | Navigation | RepairWalkableSurfaces | 1 | Repair supported floor openings and enable goal correction on repaired surfaces. |
@@ -63,12 +64,37 @@ Start with [plugin.cpp](src/plugin.cpp) for runtime checks and hook registration
 
 The .inl files share the enclosing translation unit. [Global retry](src/search/global-retry.inl), [independent retry](src/search/independent-retry.inl) and [tail revalidation](src/routes/revalidate-tail.inl) are included inside functions and use their local variables. Keep those include sites in place when reorganizing hooks. Build paths are relative to the src include directory.
 
-The standard build omits CREW_TRACE. Tracing uses the same hook implementations and adds a separate include directory at compile time. The optional Experimental keys IndependentPortalRetry and PreserveFullChainForProgressive default to off when absent. The first varies temporary exclusions. The second prepares a prefix while the first full chain is still available.
+### Profiles and configuration
+
+[Settings](src/config/settings.inl) reads the INI next to the DLL at startup. [Feature mapping](src/config/features.h) expands the public switches for both builds. The release compiler excludes the recorder, snapshot writer, width preview, Dev overrides and experimental search code.
+
+- [Release](config/release.ini) exposes the ten settings above. Low obstacle filtering and floor opening repair remain independent.
+- [Dev](config/dev.ini) adds Features, Experimental and Diagnostics. Features can narrow a group. Turning off RepairWalkableSurfaces disables early repair and both goal corrections. Turning off ProtectRoutes disables partial protection, renewal, rejoining and mesh revalidation. Local recovery requires an active warp policy. Hook validation still applies.
+- The supplied Dev INI preserves both v79 experiments. To compare against Release, use identical Navigation and Sandbox values, leave Features at 1 and set both Experimental keys to 0. Logging can still affect timing. See the [diagnostics guide](diagnostics/README.md).
 
 ## Build and test
 
 Use XMake, Visual Studio 2026 with the MSVC 14.44 toolset, Windows SDK and CommonLibSF with its dependencies. Set COMMONLIBSF_ROOT to a CommonLibSF checkout or use lib/commonlibsf. XMAKE_EXE can point to a local xmake.exe. An optional build.local.ps1 can set both variables. Keep local tools outside version control.
 
-Run **./build.ps1** in PowerShell to create dist/Mosher_ShipCrewNavFixes.zip. Run **./test.ps1** in a Visual Studio x64 developer shell for the native regression tests. These tests cover isolated logic and recorded routes. Runtime hooks and movement still need an in-game smoke test.
+Run one command at a time from the project root. Release is the default.
+
+```powershell
+./build.ps1 -Mode Release
+./build.ps1 -Mode Dev
+./build.ps1 -Mode All
+./build.ps1 -Mode ReleaseProbe
+```
+
+All builds Release and Dev sequentially. [ReleaseProbe](diagnostics/README.md#releaseprobe) is opt-in and uses the Release INI with a small recorder for final meshes and installed routes. XMake uses release for the game and releasedbg for Dev. Only Dev defines CREW_DEV and CREW_TRACE. The build checks SFSE exports and verifies the profile keys in the DLL and INI before packaging.
+
+| Mode | Staging directory | MO2 archive |
+| --- | --- | --- |
+| Release | dist/Release/SFSE/Plugins | dist/Mosher_ShipCrewNavFixes-Release.zip |
+| ReleaseProbe | dist/ReleaseProbe/SFSE/Plugins | dist/Mosher_ShipCrewNavFixes-ReleaseProbe.zip |
+| Dev | dist/Dev/SFSE/Plugins | dist/Mosher_ShipCrewNavFixes-Dev.zip |
+
+All three packages use identical filenames and SFSE identity. Install them as separate MO2 mods and enable only one at a time. The build never installs files into the game.
+
+Run **./test.ps1** in a Visual Studio x64 developer shell for the native regression tests. These tests cover isolated logic and recorded routes. Runtime hooks and movement still need an in-game smoke test.
 
 Address Library supplies the base locations. Several patches target instructions within functions and rely on engine data layouts. The loader checks the runtime and verifies hook sites. Validate both the layouts and instruction sequences before enabling another game build.

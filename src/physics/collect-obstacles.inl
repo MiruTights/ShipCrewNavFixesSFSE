@@ -1,7 +1,19 @@
 // Preserve native collision decisions while collecting geometry for separate panel and PackIn cuts.
+/**
+ * @brief Capture the obstacle reference for the duration of the native request.
+ *
+ * @param manager Native obstacle manager.
+ * @param reference Object reference being evaluated.
+ * @param navSlot Navigation slot supplied by the engine.
+ * @param type Native obstacle type.
+ * @param mode Collection mode.
+ * @param flags Native selection flags.
+ * @param options Additional engine options.
+ */
 bool HookObstacleRequest(void *manager, void *reference, void *navSlot, std::uint8_t type, std::uint8_t mode,
                          std::uint8_t flags, void *options)
 {
+    /** @brief Native callback signature at this obstacle hook. */
     using Fn = bool (*)(void *, void *, void *, std::uint8_t, std::uint8_t, std::uint8_t, void *);
     const auto original = reinterpret_cast<Fn>(g_image + AL::at<49578>);
     ObstacleContext obstacle;
@@ -18,6 +30,12 @@ bool HookObstacleRequest(void *manager, void *reference, void *navSlot, std::uin
 
     return original(manager, reference, navSlot, type, mode, flags, options);
 }
+
+/**
+ * @brief Evaluate native eligibility in the current obstacle context.
+ *
+ * @param reference Candidate obstacle reference.
+ */
 bool HookObstacleEligibility(void *reference)
 {
     const auto original = reinterpret_cast<bool (*)(void *)>(g_image + kObstacleEligibility.original);
@@ -31,6 +49,12 @@ bool HookObstacleEligibility(void *reference)
         },
         reference);
 }
+
+/**
+ * @brief Apply the cell gate to obstacle collection.
+ *
+ * @param cell Cell being checked for ship obstacle collection.
+ */
 bool HookObstacleCellGate(void *cell)
 {
     const auto original = reinterpret_cast<bool (*)(void *)>(g_image + kObstacleCellGate.original);
@@ -44,6 +68,13 @@ bool HookObstacleCellGate(void *cell)
         },
         cell);
 }
+
+/**
+ * @brief Evaluate the object gate during ship assembly.
+ *
+ * @param unused Unused first argument retained for the native calling convention.
+ * @param reference Object reference being tested.
+ */
 bool HookObstacleObjectGate(void *unused, void *reference)
 {
     const auto original = reinterpret_cast<bool (*)(void *, void *)>(g_image + kObstacleObjectGate.original);
@@ -59,25 +90,44 @@ bool HookObstacleObjectGate(void *unused, void *reference)
 }
 // Keep the native decision and optionally admit an independently verified panel.
 // Recursive collector calls carry the exact scene node; no search by model or coordinate.
+/** @brief Signature of the collision inclusion predicate. */
 using CollisionPredicate = bool (*)(void *);
+
+/** @brief State shared by callbacks collecting collision geometry. */
 struct CollisionCollection
 {
     std::uintptr_t node = 0;
     CollisionPredicate predicate = nullptr;
 };
 thread_local CollisionCollection *g_collisionCollection = nullptr;
+
+/** @brief Scoped collision collection context. */
 struct CollisionCollectionScope
 {
     CollisionCollection *previous;
+
+    /**
+     * @brief Bind the active collection to this thread.
+     *
+     * @param value Collection to bind for nested shape callbacks.
+     */
     explicit CollisionCollectionScope(CollisionCollection *value)
         : previous(std::exchange(g_collisionCollection, value))
     {
     }
+
+    /** @brief Restore the previous collision collection. */
     ~CollisionCollectionScope()
     {
         g_collisionCollection = previous;
     }
 };
+
+/**
+ * @brief Evaluate a shape while collecting obstacle geometry.
+ *
+ * @param body Physics body under consideration.
+ */
 bool HookCollisionPredicate(void *body)
 {
     // The collector only installs this wrapper inside a validated reference scope.
@@ -148,6 +198,10 @@ bool HookCollisionPredicate(void *body)
                                                    context.node, g_image, true);
                 if (std::string_view(reason) == "ok")
                     reason = PanelParts::Analyze(mesh, obstacle.runtimeProfile, obstacle.panelYaw);
+#ifdef CREW_PROBE
+                if (std::string_view(reason) != "ok")
+                    ReleaseProbe::note("DECODE ref=%08X reason=%s", r.id, reason);
+#endif
                 if (std::string_view(reason) == "ok")
                 {
                     obstacle.hasProfile = true;
@@ -163,8 +217,17 @@ bool HookCollisionPredicate(void *body)
         body);
     return native || extra;
 }
+
+/**
+ * @brief Run native collision collection with the current reference bound.
+ *
+ * @param nodeSlot Slot containing the scene node.
+ * @param predicate Native predicate for including a body.
+ * @param output Native collection destination.
+ */
 void HookCollisionCollection(void *nodeSlot, CollisionPredicate predicate, void *output)
 {
+    /** @brief Native callback signature at this obstacle hook. */
     using Fn = void (*)(void *, CollisionPredicate, void *);
     const auto original = reinterpret_cast<Fn>(g_image + kCollisionCollector.original);
     const bool inherited = predicate == HookCollisionPredicate && g_collisionCollection;

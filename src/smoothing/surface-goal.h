@@ -4,12 +4,31 @@
 #include <algorithm>
 namespace SurfacePolicy
 {
+/** @brief Position used to validate the requested surface. */
 using P = std::array<float, 3>;
+
+/**
+ * @brief Test whether a face covers the requested horizontal position.
+ *
+ * @param center Center of the repaired surface.
+ * @param half Half extent of the surface.
+ * @param goal Requested destination.
+ */
 inline bool covers(P center, float half, P goal)
 {
     return half > 0 && std::abs(center[2] - goal[2]) <= .04f &&
            std::max(std::abs(center[0] - goal[0]), std::abs(center[1] - goal[1])) <= half - .005f;
 }
+
+/**
+ * @brief Check agreement between the intended and selected surface.
+ *
+ * @param f Mesh triangles and their neighbor links.
+ * @param v Mesh vertices indexed by the faces.
+ * @param i Candidate face index.
+ * @param c Center of the repaired surface.
+ * @param half Half extent of the surface.
+ */
 inline bool matches(const std::vector<SeamWeld::Triangle> &f, const std::vector<SeamWeld::Vertex> &v, unsigned i,
                     P c, float half)
 {
@@ -37,6 +56,13 @@ inline bool matches(const std::vector<SeamWeld::Triangle> &f, const std::vector<
     }
     return true;
 }
+
+/**
+ * @brief Decide whether the request qualifies for goal correction.
+ *
+ * @param gap Distance between requested and selected positions.
+ * @param dz Vertical difference between the positions.
+ */
 inline bool eligible(float gap, float dz)
 {
     return gap > .25f && gap <= 3.f && std::abs(dz) <= .12f;
@@ -47,6 +73,16 @@ namespace SurfacePolicy
 {
 // A partial segment retains v65 rules. For a nominal success, require
 // positive evidence that it ended at the engine's shifted descriptor.
+/**
+ * @brief Explain why a nominally complete route still misses the requested surface.
+ *
+ * @param partial Native partial result flag.
+ * @param found Whether the search reported success.
+ * @param allowFull Permit correction of a nominally complete result.
+ * @param gap Gap to the requested destination.
+ * @param toSelected Distance from the returned endpoint to the selected projection.
+ * @param dz Vertical discrepancy in meters.
+ */
 inline const char *reject66(unsigned partial, bool found, bool allowFull, float gap, float toSelected,
                             float dz) noexcept
 {

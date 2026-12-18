@@ -2,12 +2,17 @@
 // the trace.
 namespace ShipFloor
 {
+/** @brief Native address identifying mesh storage. */
 using Addr = uintptr_t;
+
+/** @brief Live mesh descriptor and capture time for floor checks. */
 struct Mesh
 {
     Addr cell{}, mesh{}, info{}, vp{}, tp{};
     unsigned nv{}, nt{};
     uint64_t tick{};
+
+    /** @brief Verify that the backing arrays still match the captured mesh. */
     bool live() const noexcept
     {
         unsigned a{}, b{};
@@ -18,6 +23,14 @@ struct Mesh
 };
 inline Mesh latest{};
 inline std::mutex guard;
+
+/**
+ * @brief Retain the current mesh for subsequent off-mesh checks.
+ *
+ * @param cell Address of the current interior cell.
+ * @param mesh Navigation mesh address.
+ * @param info Native mesh metadata used to capture the array layout.
+ */
 void witness(Addr cell, Addr mesh, Addr info) noexcept
 {
     if (!cell || !mesh || !info)
@@ -30,22 +43,55 @@ void witness(Addr cell, Addr mesh, Addr info) noexcept
     std::lock_guard lock(guard);
     latest = m;
 }
-bool supported(Addr cell, const Location &pos, const char *&reason, ULONGLONG &age) noexcept
+
+/** @brief Optional Dev evidence explaining the floor check. */
+struct SupportCheck
+{
+#ifdef CREW_TRACE
+    const char *reason = "not_checked";
+    ULONGLONG age = 0;
+#endif
+};
+
+/**
+ * @brief Check for supporting geometry using a fresh copy of the actor's cell mesh.
+ *
+ * @param cell Address of the current interior cell.
+ * @param pos Position at which to test support.
+ * @param[out] check Optional diagnostic outcome and mesh age.
+ *
+ * @return False when support cannot be verified, including stale or unreadable geometry.
+ */
+bool supported(Addr cell, const Location &pos, [[maybe_unused]] SupportCheck &check) noexcept
 {
     Mesh m;
     {
         std::lock_guard lock(guard);
         m = latest;
     }
-    age = GetTickCount64() - m.tick;
-    reason = !Valid(pos)               ? "invalid"
-             : !cell || m.cell != cell ? "no_cell_mesh"
-             : age > 30000             ? "stale"
-             : !m.live()               ? "changed"
-                                       : nullptr;
-    if (reason)
+    const auto age = GetTickCount64() - m.tick;
+#ifdef CREW_TRACE
+    check.age = age;
+#endif
+    auto reject = [&](const char *message) {
+#ifdef CREW_TRACE
+        check.reason = message;
+#else
+        (void)message;
+#endif
         return false;
-    reason = "copy_failed";
+    };
+    if (!Valid(pos))
+        return reject("invalid");
+    if (!cell || m.cell != cell)
+        return reject("no_cell_mesh");
+    if (age > 30000)
+        return reject("stale");
+    if (!m.live())
+        return reject("changed");
+#ifdef CREW_TRACE
+    check.reason = "copy_failed";
+#endif
     try
     {
         std::vector<SeamWeld::Vertex> v(m.nv);
@@ -58,7 +104,9 @@ bool supported(Addr cell, const Location &pos, const char *&reason, ULONGLONG &a
         };
         if (!copy(m.vp, v) || !copy(m.tp, t) || !m.live())
             return false;
-        reason = "off_mesh";
+#ifdef CREW_TRACE
+        check.reason = "off_mesh";
+#endif
         for (auto &f : t)
         {
             auto [a, b, c] = f.vertices;
@@ -66,7 +114,9 @@ bool supported(Addr cell, const Location &pos, const char *&reason, ULONGLONG &a
                 continue;
             if (RecoveryPolicy::floor(pos, v[a], v[b], v[c]))
             {
-                reason = "supported";
+#ifdef CREW_TRACE
+                check.reason = "supported";
+#endif
                 return true;
             }
         }

@@ -7,6 +7,15 @@
 namespace RadiusSourceStub
 {
 // Windows x64 TEB.TlsSlots[64]. The installer refuses expansion slots.
+/**
+ * @brief Emit the machine instructions for applying the smoothing radius at its source.
+ *
+ * @param original Original instruction bytes to preserve.
+ * @param tlsSlot Thread-local slot containing radius state.
+ * @param destination Destination register index.
+ * @param compare Whether to emit the comparison variant.
+ * @param continuation Address at which native execution resumes.
+ */
 inline std::vector<std::uint8_t> Build(const std::array<std::uint8_t, 8> &original, unsigned tlsSlot,
                                        unsigned destination, bool compare, std::uintptr_t continuation)
 {

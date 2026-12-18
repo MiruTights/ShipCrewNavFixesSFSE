@@ -1,4 +1,11 @@
 // Install the neighbor write observer only when the original instructions match the expected runtime.
+/**
+ * @brief Write a relative displacement into the neighbor interception stub.
+ *
+ * @param[out] field Four-byte displacement field.
+ * @param next Address just past the instruction.
+ * @param destination Destination of the relative branch.
+ */
 bool WriteDisplacement(std::uint8_t *field, std::uintptr_t next, std::uintptr_t destination) noexcept
 {
     const auto displacement = static_cast<std::int64_t>(destination) - static_cast<std::int64_t>(next);
@@ -11,6 +18,12 @@ bool WriteDisplacement(std::uint8_t *field, std::uintptr_t next, std::uintptr_t 
     std::memcpy(field, &relative, sizeof(relative));
     return true;
 }
+
+/**
+ * @brief Install the observer for native triangle neighbor stores.
+ *
+ * @param trampoline SFSE trampoline used to allocate the patch.
+ */
 bool InstallNeighborWriteHook(REL::Trampoline &trampoline)
 {
     const auto resume = kNeighborWrite + kOriginalNeighborWrites.size();

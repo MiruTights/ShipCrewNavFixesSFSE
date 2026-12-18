@@ -3,27 +3,53 @@ namespace ShipPhysics
 {
 using BuildContext::ErrorScope;
 using PhysicalSupport::enabled;
+
+/** @brief Coordinates used by the ship physics queries. */
 using P = FloorOverlap::P;
+
+/**
+ * @brief Read a typed field at a byte offset.
+ *
+ * @param p Base address of the object.
+ * @param offset Field offset in bytes.
+ */
 template <class T> T field(uintptr_t p, size_t offset = 0)
 {
     T v{};
     return p > 65535 && p < 0x7ffffffff000ULL && Read(p + offset, v) ? v : T{};
 }
+
+/**
+ * @brief Read an address from a native object.
+ *
+ * @param p Base address of the object.
+ * @param off Pointer offset in bytes.
+ */
 uintptr_t ptr(uintptr_t p, size_t off = 0)
 {
     return field<uintptr_t>(p, off);
 }
+
+/**
+ * @brief Extract the identity tag used by the world query.
+ *
+ * @param p Native object whose type is queried.
+ */
 uintptr_t tag(uintptr_t p)
 {
     auto v = ptr(p);
     return v > g_image && v - g_image < 0x6000000 ? v - g_image : 0;
 }
+
+/** @brief Opening that needs physical support evidence. */
 struct Target
 {
     P origin{};
     float half{};
     uint64_t serial{};
 };
+
+/** @brief Geometry and candidate openings scoped to one assembly pass. */
 struct Batch
 {
     uintptr_t physicsActor{}, physicsCell{}, physicsWorld{}, bodyInterface{}, bodyTable{};
@@ -36,6 +62,14 @@ struct Batch
     std::vector<Target> points;
 };
 thread_local Batch *active = nullptr;
+
+/**
+ * @brief Collect possible floor openings from the mesh under construction.
+ *
+ * @param[in,out] batch Batch receiving candidate openings.
+ * @param ctx Native mesh assembly context.
+ * @param mesh Navigation mesh address.
+ */
 void holes(Batch &batch, void *ctx, uintptr_t mesh)
 {
     MeshArrays a{}, b{};
@@ -78,12 +112,19 @@ void holes(Batch &batch, void *ctx, uintptr_t mesh)
     }
 }
 
+/** @brief View of a physics body used by the query. */
 struct Body
 {
     HavokTransform::Matrix matrix{};
     unsigned id{}, flags{};
     uintptr_t shape{}, object{};
 };
+
+/**
+ * @brief Copy a typed value from packed bytes without alignment assumptions.
+ *
+ * @param p First byte of the packed value.
+ */
 template <class T> T copy(const unsigned char *p)
 {
     T value{};
@@ -91,6 +132,13 @@ template <class T> T copy(const unsigned char *p)
     return value;
 }
 #include "physics/geometry-query.inl"
+/**
+ * @brief Gather live collision data for the requested assembly stage.
+ *
+ * @param[in,out] batch Batch receiving live collision data.
+ * @param actor Actor reference used to resolve the world.
+ * @param stage Assembly stage requesting geometry.
+ */
 void world(Batch &batch, uintptr_t actor, const char *stage)
 {
     auto cell = ptr(actor, 0xb0);
@@ -139,6 +187,15 @@ void world(Batch &batch, uintptr_t actor, const char *stage)
         query61(batch, iface, table, count, bytes, permit);
     }
 }
+
+/**
+ * @brief Start a physics batch for a mesh build.
+ *
+ * @param[in,out] batch Batch to initialize.
+ * @param ctx Native mesh assembly context.
+ * @param mesh Navigation mesh address.
+ * @param pass Assembly pass identifier.
+ */
 void begin(Batch &batch, void *ctx, uintptr_t mesh, uint64_t pass) noexcept
 {
     ErrorScope save;
@@ -152,6 +209,12 @@ void begin(Batch &batch, void *ctx, uintptr_t mesh, uint64_t pass) noexcept
     {
     }
 }
+
+/**
+ * @brief End the batch and release its active binding.
+ *
+ * @param[in,out] batch Batch whose active binding ends here.
+ */
 void end(Batch &batch) noexcept
 {
     ErrorScope save;

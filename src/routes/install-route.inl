@@ -1,5 +1,15 @@
 // Observe the actual controller slots after forwarding the call. A submitted solution can differ from the
 // installed one.
+/**
+ * @brief Preserve eligible progress or forward the native install and verify the resulting slots.
+ *
+ * @param follower Movement controller associated with the actor.
+ * @param requestSlot Address of the incoming request pointer.
+ * @param solutionSlot Address of the incoming solution pointer.
+ * @param caller Relative call site used to distinguish a replan from an unconditional install.
+ *
+ * @note Read the follower slots again after forwarding. The controller can install a different solution.
+ */
 void HookInstall(void *follower, const void *requestSlot, const void *solutionSlot, std::uintptr_t caller)
 {
     Pending pending{};
@@ -29,6 +39,16 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
             Flight::path(match, in.solution, "REJECT", in.request);
             Flight::path(FindPending(old.request), old.solution, "KEEP", old.request);
 #endif
+#ifdef CREW_PROBE
+            // PreserveTask may have kept a request different from the incoming one.
+            try
+            {
+                Autonomy::ErrorScope preserve;
+                const auto retained = FollowerSnapshot(agent);
+                ProbeInstalledRoute(FindPending(retained.request), retained, true);
+            }
+            catch (...) {}
+#endif
             return;
         }
     }
@@ -43,8 +63,16 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
         },
         [&] {
             auto installed = FollowerSnapshot(agent);
+#ifdef CREW_PROBE
+            RouteProbe::log(pending, "FORWARD", "caller=%llX incoming=%llX installed=%llX installedReq=%llX",
+                            uintptr_t(caller), incoming, installed.solution, installed.request);
+#endif
 #ifdef CREW_TRACE
             Flight::path(pending, installed.solution, "INSTALL", installed.request);
+#endif
+#ifdef CREW_PROBE
+            if (pending.request == installed.request)
+                ProbeInstalledRoute(pending, installed, false);
 #endif
             ShipWander::Restart::Installed(agent, installed.request, installed.solution);
             if (caller == AL::at<134905, 0x70A>)
@@ -67,6 +95,14 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
         },
         follower, requestSlot, solutionSlot);
 }
+
+/**
+ * @brief Supply the calling site to the shared controller installation hook.
+ *
+ * @param follower Movement controller associated with the actor.
+ * @param requestSlot Address of the incoming request pointer.
+ * @param solutionSlot Address of the incoming solution pointer.
+ */
 template <AL::Location Site> void HookInstallAt(void *follower, const void *requestSlot, const void *solutionSlot)
 {
     HookInstall(follower, requestSlot, solutionSlot, Site);

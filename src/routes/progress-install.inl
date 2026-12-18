@@ -1,4 +1,10 @@
 #include "runtime/addresses.h"
+/**
+ * @brief Remember progress from the route actually accepted by the controller.
+ *
+ * @param p Captured request and actor context.
+ * @param x Request and solution read back from the follower.
+ */
 void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
 {
     if (!p.serial || !x.pathKnown || !x.requestKnown || !x.solution || x.request != p.request || x.count < 2 ||
@@ -44,6 +50,14 @@ void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
     }
 }
 
+/**
+ * @brief Sample movement against the saved route before deciding whether to retain it.
+ *
+ * @param form Actor form identifier.
+ * @param actor Actor reference address.
+ * @param agent Movement controller associated with the actor.
+ * @param now Current monotonic tick count in milliseconds.
+ */
 void SampleProgress(unsigned form, std::uintptr_t actor, std::uintptr_t agent, std::uint64_t now)
 {
     if (!partialEnabled || !agent)

@@ -2,7 +2,14 @@
 // width adjustment.
 namespace Furniture
 {
+/** @brief Native address used to inspect a furniture request. */
 using Addr = uintptr_t;
+
+/**
+ * @brief Check whether a furniture approach qualifies for the ship width adjustment.
+ *
+ * @param req Furniture movement request address.
+ */
 bool preflight(Addr req) noexcept
 {
     if (!req)

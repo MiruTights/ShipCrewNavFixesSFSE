@@ -5,6 +5,8 @@ namespace CorridorWalk
 {
 using namespace DirectRoute;
 using RouteGuard::Point;
+
+/** @brief Result of walking through the corridor geometry. */
 struct Walk
 {
     unsigned face = UINT32_MAX, samples = 0;
@@ -12,6 +14,17 @@ struct Walk
     const char *reason = "invalid";
     float clearanceMiss = -1;
     unsigned wall = UINT32_MAX, sideMiss = UINT32_MAX;
+
+    /**
+     * @brief Follow successive face boundaries along a proposed segment.
+     *
+     * @param f Mesh triangles and their neighbor links.
+     * @param v Mesh vertices indexed by the faces.
+     * @param path Ordered triangle indices along the corridor.
+     * @param start Segment origin.
+     * @param end Segment destination.
+     * @param clearance Required clearance in meters.
+     */
     bool trace(Faces f, Verts v, std::span<const Point> path, unsigned start = UINT32_MAX,
                unsigned end = UINT32_MAX, float clearance = 0)
     {

@@ -5,20 +5,44 @@
 #include <map>
 namespace MeshFingerprint
 {
+/** @brief Vertex representation used for mesh fingerprints. */
 using Point = std::array<int, 3>;
+
+/** @brief Triangle representation used for mesh fingerprints. */
 using Face = std::array<Point, 3>;
+
+/** @brief Compact identity of sampled mesh contents. */
 struct Digest
 {
     uint64_t geom{}, links{};
     unsigned count{}, invalid{}, open{};
+
+    /**
+     * @brief Compare the recorded mesh fingerprints.
+     *
+     * @par Parameters in declaration order
+     * 1. Other sampled mesh signature.
+     */
     bool operator==(const Digest &) const = default;
 };
+
+/**
+ * @brief Disperse input bits before combining mesh values.
+ *
+ * @param x Bits to mix into the fingerprint.
+ */
 inline uint64_t mix(uint64_t x)
 {
     x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
     x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
     return x ^ (x >> 31);
 }
+
+/**
+ * @brief Accumulate a sampled value into the digest.
+ *
+ * @param f Face whose indices and metadata enter the hash.
+ */
 inline uint64_t hash(const Face &f)
 {
     uint64_t h = 11;
@@ -27,6 +51,13 @@ inline uint64_t hash(const Face &f)
             h = mix(h ^ uint32_t(x));
     return h;
 }
+
+/**
+ * @brief Compute a repeatable signature for mesh freshness checks.
+ *
+ * @param v Mesh vertices indexed by the faces.
+ * @param f Mesh triangles and their neighbor links.
+ */
 inline auto fingerprint(std::span<const SeamWeld::Vertex> v, std::span<const SeamWeld::Triangle> f)
 {
     std::map<Point, Digest> bins;

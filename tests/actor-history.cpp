@@ -1,12 +1,15 @@
 #include "requests/actor-history.h"
 #include <cassert>
 #include <iostream>
+/** @brief Test record identifying an actor history entry. */
 struct Entry
 {
     unsigned actorID{};
     std::uintptr_t request{};
     std::uint64_t serial{};
 };
+
+/** @brief Verify actor history lookup, replacement and isolation. */
 int main()
 {
     static ActorHistory<Entry, 128> requests;

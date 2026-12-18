@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cstdio>
 
+/** @brief Check warp thresholds, configuration parsing and encoded branch targets. */
 int main()
 {
     using namespace WarpPolicy;

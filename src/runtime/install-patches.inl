@@ -1,5 +1,12 @@
-// Check instruction layouts, load the INI and build the trampolines for width and radius changes.
+// Check instruction layouts and build the trampolines for width and radius changes.
+/** @brief Signature of a native replacement callback. */
 using LocalReplaceFn = bool (*)(void *, const void *, const void *, float, void *, void *);
+
+/**
+ * @brief Check the destination of a relative call instruction.
+ *
+ * @param site Call site and expected native target.
+ */
 bool Matches(CallSite site) noexcept
 {
     std::array<std::uint8_t, 5> bytes{};
@@ -12,58 +19,26 @@ bool Matches(CallSite site) noexcept
     return static_cast<std::int64_t>(site.at + bytes.size()) + relative ==
            static_cast<std::int64_t>(site.original);
 }
+
+/**
+ * @brief Verify the expected bytes at a patch site.
+ *
+ * @param rva Instruction offset from the game image base.
+ * @param expected Expected instruction bytes.
+ */
 template <std::size_t N> bool Matches(std::uintptr_t rva, const std::array<std::uint8_t, N> &expected) noexcept
 {
     std::array<std::uint8_t, N> bytes{};
     return Read(g_base + rva, bytes) && bytes == expected;
 }
-std::filesystem::path PluginIni()
-{
-    HMODULE module = nullptr;
-    constexpr auto flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
-    std::wstring name(32768, L'\0');
-    const auto length = GetModuleHandleExW(flags, reinterpret_cast<LPCWSTR>(&kEdgeWidthCompare), &module)
-                            ? GetModuleFileNameW(module, name.data(), static_cast<DWORD>(name.size()))
-                            : 0;
-    if (!length || length >= name.size())
-    {
-        return {};
-    }
-    name.resize(length);
-    return std::filesystem::path(name).replace_filename(L"Mosher_ShipCrewNavFixes.ini");
-}
-float ReadWidthCap(const std::filesystem::path &ini)
-{
-    if (ini.empty())
-    {
-        return .20F;
-    }
-    std::array<wchar_t, 64> setting{};
-    const auto count = GetPrivateProfileStringW(L"Navigation", L"MaxMinimumEdgeWidthMeters", L"", setting.data(),
-                                                static_cast<DWORD>(setting.size()), ini.c_str());
-    if (!count)
-    {
-        return .20F;
-    }
-    if (count >= setting.size() - 1 ||
-        std::any_of(setting.begin(), setting.begin() + count, [](wchar_t c) { return c > 127; }))
-    {
-        return .20F;
-    }
-    std::array<char, 64> input{};
-    std::transform(setting.begin(), setting.begin() + count, input.begin(),
-                   [](wchar_t c) { return static_cast<char>(c); });
-    float cap = 0.0F;
-    const auto end = input.data() + count;
-    const auto result = std::from_chars(input.data(), end, cap);
-    const float squared = cap * cap;
-    if (result.ec != std::errc{} || result.ptr != end || !std::isfinite(cap) || cap < 0.0F ||
-        !std::isfinite(squared) || (cap > 0.0F && squared == 0.0F))
-    {
-        return .20F;
-    }
-    return cap;
-}
+
+/**
+ * @brief Encode a relative branch only if its displacement fits.
+ *
+ * @param[out] field Four-byte displacement field.
+ * @param nextInstruction Address immediately following the instruction.
+ * @param target Branch destination address.
+ */
 bool WriteRelativeDisplacement(std::uint8_t *field, std::uintptr_t nextInstruction, std::uintptr_t target) noexcept
 {
     const auto distance = static_cast<std::int64_t>(target) - static_cast<std::int64_t>(nextInstruction);
@@ -76,6 +51,15 @@ bool WriteRelativeDisplacement(std::uint8_t *field, std::uintptr_t nextInstructi
     std::memcpy(field, &relative, sizeof(relative));
     return true;
 }
+
+/**
+ * @brief Install the callback that forwards native traversal checks.
+ *
+ * @param trampoline SFSE trampoline used to allocate the patch.
+ * @param rva Instruction offset from the game image base.
+ * @param callback Address of the replacement callback.
+ * @param slot Byte offset of the virtual method slot.
+ */
 bool InstallForwardCallback(REL::Trampoline &trampoline, std::uintptr_t rva,
                             std::uintptr_t callback = reinterpret_cast<std::uintptr_t>(&HookForwardCallback),
                             std::uint8_t slot = 0x10)
@@ -98,8 +82,15 @@ bool InstallForwardCallback(REL::Trampoline &trampoline, std::uintptr_t rva,
     FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void *>(g_base + rva), entry.size());
     return Matches(rva, entry);
 }
+
+/**
+ * @brief Install the stub that aligns the radius used to create smoothing nodes.
+ *
+ * @param trampoline SFSE trampoline used to allocate the patch.
+ */
 bool InstallRadiusSource(REL::Trampoline &trampoline)
 {
+    /** @brief Native instruction location used by the width patch. */
     struct Site
     {
         std::uintptr_t rva;
@@ -144,6 +135,18 @@ bool InstallRadiusSource(REL::Trampoline &trampoline)
     }
     return true;
 }
+
+/**
+ * @brief Install the width comparison stubs after validating their continuations.
+ *
+ * @param cap Width cap in meters.
+ * @param trampoline SFSE trampoline used to allocate the patch.
+ * @param rva Instruction offset from the game image base.
+ * @param compare Expected comparison instructions.
+ * @param afterCompare Expected bytes immediately following the comparison.
+ * @param squareInstructionSize Size of the instruction that squares the width.
+ * @param clamp Clamp instruction sequence for this patch site.
+ */
 template <std::size_t N, std::size_t M, std::size_t C>
 bool InstallWidthCap(float cap, REL::Trampoline &trampoline, std::uintptr_t rva,
                      const std::array<std::uint8_t, N> &compare, const std::array<std::uint8_t, M> &afterCompare,
