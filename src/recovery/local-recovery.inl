@@ -202,6 +202,8 @@ void apply(Addr out, const Record &s, unsigned state, uint16_t face, Location na
     }
 }
 
+#include "recovery/embedded-recovery.inl"
+
 /**
  * @brief Inspect a native landing against the pending recovery record.
  *
@@ -227,6 +229,8 @@ void observe(Addr out) noexcept
     Flight::log(form, 0, "WARP_TARGET", "agent=%llX native=%.3f,%.3f,%.3f origin=%08X state=%u face=%u",
                 Flight::U(agent), dest.x, dest.y, dest.z, dest.origin, state, unsigned(face));
 #endif
+    if (Escape::enabled && Escape::redirect(out, agent, actor, form, dest, state, face))
+        return;
     auto cell = Ptr(actor + 0xb0);
     auto now = GetTickCount64();
     Record snap;

@@ -1,6 +1,6 @@
 # Ship Crew Nav Fixes
 
-Mosher_ShipCrewNavFixes 0.5.0 is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+Mosher_ShipCrewNavFixes 0.5.1 is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
 
 ## Requirements and installation
 
@@ -30,6 +30,7 @@ Restart the game after changing the INI. Switches use 1 for enabled and 0 for di
 | Navigation | ProtectRoutes | 1 | Enable task, partial route and cross-deck progress protection, including dependent route retries. |
 | Navigation | WarpFailureLimit | 0 | Use -1 for native recovery, 0 to block ordinary failure warps, or a positive number for the failure count before a warp. |
 | Navigation | LocalWarpRecovery | 1 | For off-mesh recovery with WarpFailureLimit active, prefer a verified nearby landing over a farther native one. |
+| Navigation | RecoverEmbeddedActors | 1 | Allow a verified nearby escape after repeated failed movement inside static geometry or on an isolated floor. Requires LocalWarpRecovery and an active WarpFailureLimit. Missing key defaults to off. |
 | Navigation | LocalWarpRecoveryRadius | 2.0 | Local search radius in meters (0.5 to 3.0). |
 | Sandbox | WanderHeightMeters | 10.0 | Vertical range in meters for supported ship wander packages. Zero uses the stock range. |
 | Sandbox | WanderSlopeDegrees | 30 | Minimum slope to exclude a wander destination, in whole degrees from horizontal (1 to 90). |

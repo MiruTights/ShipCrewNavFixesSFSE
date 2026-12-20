@@ -65,3 +65,31 @@ Trial 0 is the original attempt. Positive trials are detours.
 
 WELD summarizes the entire combined mesh before native component labeling. Open counts live boundary sides before welding. Straight and overlaps count planned joins. Published counts joins copied to engine storage. OverlapLinks counts newly linked pairs across overlapping boundaries. Deferred conflicts are reconsidered on a later pass.
 OVERLAP gives the original face, endpoint coordinates, part count and maximum deviation in meters. Confirm survival after engine cuts using the final snapshot. Release omits both records.
+
+
+## Supported actors stuck in static geometry (shared recovery, Dev-only tracing)
+
+Set [Navigation] RecoverEmbeddedActors=1 with LocalWarpRecovery=1 and WarpFailureLimit=0.
+This only handles a native failed-route warp that the plugin would suppress on a supported floor.
+Two increasing failure counts 1.5–30 seconds apart must match the actor, controller, cell, ship,
+mesh and static body (4 cm penetration into the reference capsule) or disconnected island.
+Drift is limited to 12 cm. A checked landing must be within LocalWarpRecoveryRadius and
+45 cm vertically. The intervening wall may be crossed. No timer moves idle actors.
+
+Check EMBED_START, EMBED_CHECK and EMBED_SKIP for eligibility. EMBED_ARM records a candidate.
+EMBED_TARGET use=1 confirms destination substitution. Verify actual motion in subsequent samples.
+EMBED_CANCEL records an abandoned interception. Set the switch to 0 and restart to disable.
+
+### Bound targets and follow-up (Dev)
+
+The +F80 target copy can redirect an existing face only on the verified mesh. The two
+reference-counted fields stay owned by the game. EMBED_TAPS reports whether +9BF and
++1245 matched. Those sites only report EMBED_COPY and never redirect a target.
+
+With TraceStuckActors=1 the crew worker samples at or after 150, 1500, 5500 and 8500 ms
+from approval. EMBED_FOLLOW target=0 means no matching primary copy yet, 1 means
+consumed without substitution and 2 means substituted. EMBED_MISSED marks a missing
+primary copy at the last sample. Check otherCopies, owner, state and failures.
+An arrived flag marks an observed position within 25 cm. afterLanding tracks displacement
+from that sample. A fast departure can skip the arrival sample. EMBED_PHYSICS clear=1
+requires a stable, covered probe with floor support and no blocking contact.

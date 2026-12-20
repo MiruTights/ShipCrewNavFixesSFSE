@@ -142,6 +142,13 @@ namespace LocalRecovery
  */
 void prepare(const Pending &, uintptr_t, uintptr_t, const std::array<float, 3> &) noexcept;
 }
+#include "recovery/embedded-policy.h"
+namespace LocalRecovery::Escape
+{
+extern bool enabled;
+/** @brief Validate repeated failures before granting a local-only warp. */
+bool prepare(const Pending &, uintptr_t, uintptr_t, const std::array<float, 3> &, unsigned) noexcept;
+}
 #include "recovery/warp-decision.inl"
 #include "recovery/local-recovery.inl"
 namespace WanderEndpoints
@@ -214,6 +221,9 @@ void Slope(void *, const void *, const void *) noexcept;
 // Hook installation
 #include "runtime/install-patches.inl"
 #include "config/settings.inl"
+#ifdef CREW_TRACE
+#include <diagnostics/stuck-actors.inl>
+#endif
 } // namespace
 #ifdef CREW_TRACE
 #include <diagnostics/mesh-trace.inl>
@@ -410,6 +420,8 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
     earlyEnabled = earlyEnabled && earlyReady;
     if (Warp::install(trampoline, settings.limit))
         LocalRecovery::install(trampoline, settings.local, settings.radius);
+    // Never grant an additional warp unless the destination hook is available.
+    LocalRecovery::Escape::enabled = Rescue::localEnabled && Warp::ready && settings.embedded;
 #ifdef CREW_PROBE
     // Verify both projections and both traversals before installing any observation site.
     // The targets are 135708 and 135709 on the supported runtime.
@@ -441,8 +453,21 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
         int(RetryPolicy::independent), int(RetryPolicy::preserve), g_edgeWidthCap, g_requestFilterWidthCap,
         FilterWidth::cap2, int(flaggedWidthReady), int(fallbackWidthReady), int(directEnabled),
         int(g_alignArcClearance));
-    Flight::log(0, 0, "V79", "base=0.5.0 warpHook=%d limit=%d localHook=%d radius=%.2f width=%.3f",
+    Flight::log(0, 0, "V79", "base=0.5.1 warpHook=%d limit=%d localHook=%d radius=%.2f width=%.3f",
                 int(Warp::ready), Warp::limit, int(Rescue::localEnabled), Rescue::radiusMeters, cap);
+#ifdef CREW_DEV
+
+    if (LocalRecovery::Escape::enabled)
+    {
+        // Other native destination writers are observed only. Only +F80 may redirect a landing.
+        const bool early = LocalRecovery::Escape::attach<0x9BF>(trampoline);
+        const bool late = LocalRecovery::Escape::attach<0x1245>(trampoline);
+        Flight::log(0, 0, "EMBED_TAPS", "early=%d late=%d", int(early), int(late));
+    }
+    Flight::log(0, 0, "EMBED_START", "enabled=%d limit=%d radius=%.2f", int(LocalRecovery::Escape::enabled),
+                Warp::limit, Rescue::radiusMeters);
+#endif
+    StuckTrace::start(ini);
 #endif
 
     return true;

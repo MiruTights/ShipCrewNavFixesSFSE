@@ -156,6 +156,7 @@ struct HookSettings
     double seamOverlap = .05;
     int limit = -1;
     bool local = false;
+    bool embedded = false;
     float radius = 2.f;
 };
 
@@ -179,6 +180,7 @@ HookSettings load(const std::filesystem::path &ini)
         value[i] = raw[i] < 128 ? char(raw[i]) : '?';
     result.limit = len < 31 ? WarpPolicy::parse({value, len}) : -1;
     result.local = result.limit >= 0 && GetPrivateProfileIntW(L"Navigation", L"LocalWarpRecovery", 0, ini.c_str());
+    result.embedded = result.local && GetPrivateProfileIntW(L"Navigation", L"RecoverEmbeddedActors", 0, ini.c_str()) == 1;
     wchar_t text[64]{};
     GetPrivateProfileStringW(L"Navigation", L"LocalWarpRecoveryRadius", L"2.0", text, 64, ini.c_str());
     result.radius = Rescue::parseRadius(text);

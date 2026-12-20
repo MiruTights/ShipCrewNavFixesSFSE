@@ -215,6 +215,10 @@ bool decide(Addr agent, Addr input) noexcept
             if (native && valid && Rescue::localEnabled)
                 LocalRecovery::prepare(p, agent, e.cell, xyz);
         }
+        else if (native && !pass && LocalRecovery::Escape::enabled && n >= stock && n > 0)
+        {
+            pass = LocalRecovery::Escape::prepare(p, agent, e.cell, xyz, n);
+        }
     }
 #ifdef CREW_TRACE
     Flight::log(form, p.serial, "WARP",

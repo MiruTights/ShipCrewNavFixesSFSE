@@ -34,12 +34,19 @@ try {
             if (!$ascii.Contains($symbol)) { throw "Missing $symbol in $dll" }
         }
         if ($ascii.Contains('PROBE_READY') -ne $probe) { throw "$variant probe mismatch." }
+        if (!$wide.Contains('RecoverEmbeddedActors') -or
+            !(Select-String -LiteralPath $ini -Pattern '^RecoverEmbeddedActors=[01]$' -Quiet)) {
+            throw "$variant missing embedded recovery setting."
+        }
+        if (!$dev -and ($ascii.Contains('EMBED_') -or $ascii.Contains('STUCK_START') -or $ascii.Contains('CrewNav79'))) {
+            throw "$variant contains Dev diagnostics."
+        }
         $devKeys = @(
             'RepairBeforeComponents', 'CorrectSurfaceGoal', 'CorrectDisplacedFullGoal',
             'PartialProgress', 'RenewProtection', 'RejoinRoute', 'RevalidateMesh',
             'ExtendWanderProgress', 'AvoidSlopeEndpoints', 'ProgressiveSmoothing', 'SequentialPortalRetry',
             'IndependentPortalRetry', 'PreserveFullChainForProgressive',
-            'TraceMeshAssembly', 'TraceObstacleGeometry', 'TraceSmoothing', 'TraceGlobalRetry',
+            'TraceStuckActors', 'TraceMeshAssembly', 'TraceObstacleGeometry', 'TraceSmoothing', 'TraceGlobalRetry',
             'TraceFrontier', 'TraceRouteProtection', 'TraceWarp', 'SaveMeshSnapshots', 'TraceAdaptiveWidth'
         )
         foreach ($key in $devKeys) {

@@ -32,6 +32,13 @@ struct Line
     char bytes[768];
 };
 static Watch actors[128]{};
+/** @brief Cell observed on any ship request, even for another actor. Protected by the recorder lock. */
+struct Interior
+{
+    uintptr_t actor{}, player{}, cell{};
+    unsigned cabin{}, ship{};
+};
+static Interior interior{};
 static Line queue[8192]{};
 static SRWLOCK lock = SRWLOCK_INIT;
 static unsigned next{}, head{}, tail{}, lost{};
@@ -112,6 +119,7 @@ void track(const Pending &p, uintptr_t player) noexcept
 {
     Autonomy::ErrorScope save;
     AcquireSRWLockExclusive(&lock);
+    interior = {p.actor, player, p.actorCell, unsigned(p.retry.cabin), unsigned(p.retry.ship)};
     Watch *slot = nullptr;
     for (auto &a : actors)
         if (a.actor == p.actor)
