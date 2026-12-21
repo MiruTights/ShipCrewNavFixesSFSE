@@ -14,7 +14,7 @@ Push-Location "$PSScriptRoot/../.."
 try {
     $out = 'build/tests'
     New-Item -ItemType Directory -Force -Path $out | Out-Null
-    & cl.exe /nologo /EHsc /std:c++latest /O2 /UNDEBUG /MD /DNOMINMAX /DWIN32_LEAN_AND_MEAN /DCREW_TRACE /DCREW_PROBE /DCREW_DEV /Isrc /Ibuild/deps/capstone-5.0.9/src/include "/Fo$out/" "/Fe:$out/compare.exe" tests/runtime/compare.cpp src/runtime/resolver.cpp build/windows/x64/release/crew-decoder.lib
+    & cl.exe /nologo /EHsc /std:c++latest /O2 /UNDEBUG /MD /DNOMINMAX /DWIN32_LEAN_AND_MEAN /DCREW_OFFLINE_TEST /DCREW_TRACE /DCREW_PROBE /DCREW_DEV /Isrc /Ibuild/deps/capstone-5.0.9/src/include "/Fo$out/" "/Fe:$out/compare.exe" tests/runtime/compare.cpp src/runtime/resolver.cpp src/runtime/providers/provider-factory.cpp src/runtime/address-validator.cpp build/windows/x64/release/crew-decoder.lib
     if ($LASTEXITCODE) { throw 'Could not compile shadow comparison' }
     if ($Inspect) {
         & "$out/compare.exe" $gameFile $offsetFile --inspect

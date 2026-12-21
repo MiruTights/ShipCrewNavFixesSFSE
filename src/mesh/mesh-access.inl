@@ -42,9 +42,11 @@ bool ReadArrays(std::uintptr_t mesh, bool published, MeshArrays &a) noexcept
     {
         return false;
     }
+    const auto &layout = AL::runtime.layout;
+    const auto view = mesh + (published ? 0 : 0x40);
     if (published)
     {
-        if (!Read(mesh + 0x10, a.vertexCount) || !Read(mesh + 0x20, a.triangleCount))
+        if (!Read(mesh + 0x10, a.vertexCount) || !Read(view + layout.triangleCount, a.triangleCount))
         {
             return false;
         }
@@ -52,15 +54,15 @@ bool ReadArrays(std::uintptr_t mesh, bool published, MeshArrays &a) noexcept
     else
     {
         std::uint16_t count = 0;
-        if (!Read(mesh + 0x50, count) || !Read(mesh + 0x60, a.triangleCount))
+        if (!Read(mesh + 0x50, count) || !Read(view + layout.triangleCount, a.triangleCount))
         {
             return false;
         }
         a.vertexCount = count;
     }
     return a.vertexCount >= 3 && a.vertexCount <= UINT16_MAX && a.triangleCount > 0 &&
-           a.triangleCount <= UINT16_MAX && Read(mesh + (published ? 0x18 : 0x58), a.vertices) && a.vertices &&
-           Read(mesh + (published ? 0x28 : 0x68), a.triangles) && a.triangles;
+           a.triangleCount <= UINT16_MAX && Read(view + layout.vertices, a.vertices) && a.vertices &&
+           Read(view + layout.triangles, a.triangles) && a.triangles;
 }
 
 /**

@@ -15,25 +15,16 @@ struct Location
     /** @brief Resolve this location relative to the loaded game image. */
     operator std::uintptr_t() const noexcept;
 };
-inline constexpr auto ids = std::to_array<std::uint32_t>(
-    {35677,  36017,  36511,  38742,  39609,  39613,  39626,  39627,  49574,  49578,  49589,  49590,
-     49591,  49594,  49599,  57089,  57239,  59942,  64706,  70783,  70793,  70794,  70873,  70875,
-     71041,  71608,  71745,  71807,  71809,  72276,  72282,  82033,  100905, 100917, 100930, 102957,
-     103434, 103440, 103441, 103708, 103712, 103716, 123851, 123859, 125373, 133604, 133727, 133728,
-     133875, 133880, 133988, 133989, 133990, 134034, 134089, 134106, 134112, 134119, 134126, 134127,
-     134271, 134290, 134291, 134293, 134294, 134295, 134305, 134306, 134307, 134308,
-#ifdef CREW_TRACE
-     134309,
-#endif
-     134321, 134497, 134499, 134503, 134896, 134903, 134905, 134906, 134909, 134935, 134936, 135671,
-     135694, 135701, 135702, 135705,
-#ifdef CREW_PROBE
-     135708, 135709,
-#endif
-     135707, 135710, 135725, 294615, 295172, 296814, 299268, 299459, 299465, 299530, 392794, 395134,
-     398628, 428716, 429184, 451618, 452731, 452816, 471048, 471072, 471419, 471551, 479524, 500084,
-     500978, 829762, 829766});
-inline std::array<std::uintptr_t, ids.size()> offsets{};
+inline constexpr auto ids = std::to_array<std::uint32_t>({
+#define CREW_ENTRY(name, id, section) id,
+#define CREW_SITE(...)
+#define CREW_LAYOUT(...)
+#include "runtime-fields.inc"
+#undef CREW_ENTRY
+#undef CREW_SITE
+#undef CREW_LAYOUT
+});
+using Offsets = std::array<std::uintptr_t, ids.size()>;
 
 /** @brief A named instruction is distinct from its parent function entry. */
 enum class Key : std::uint32_t
@@ -60,7 +51,37 @@ inline constexpr const char *labels[] = {
 #undef SITE
 };
 using Registry = std::array<Match, count>;
-inline Registry registry{};
+/** @brief Validated offsets relative to a mesh view, never executable addresses. */
+struct Layout
+{
+#define CREW_ENTRY(...)
+#define CREW_SITE(...)
+#define CREW_LAYOUT(name, field, expected) std::uint32_t field{};
+#include "runtime-fields.inc"
+#undef CREW_ENTRY
+#undef CREW_SITE
+#undef CREW_LAYOUT
+};
+
+/** @brief Values owned by the plugin after the provider and decoder have been destroyed. */
+struct RuntimeAddresses
+{
+    Offsets entries{};
+    Registry sites{};
+    Layout layout{};
+};
+#ifdef CREW_OFFLINE_TEST
+inline RuntimeAddresses fixture{};
+inline auto &offsets = fixture.entries;
+inline auto &registry = fixture.sites;
+inline const auto &runtime = fixture;
+#else
+/** @brief Access the process-lifetime snapshot published once before hook preparation. */
+const RuntimeAddresses &snapshot() noexcept;
+inline const RuntimeAddresses &runtime = snapshot();
+inline const auto &offsets = runtime.entries;
+inline const auto &registry = runtime.sites;
+#endif
 
 /** @brief Resolve to the entry point or the uniquely verified instruction. Missing sites have RVA zero. */
 inline Location::operator std::uintptr_t() const noexcept
@@ -90,8 +111,11 @@ namespace Sites
  * @param base Start of mapped executable.
  * @param size PE SizeOfImage.
  * @param[out] result Cleared on entry. Unconfirmed locations remain unavailable.
+ * @param entries Runtime-specific Address Library RVAs.
+ * @param[out] layout Optional destination for independently decoded mesh operands.
  */
-bool resolve(const std::uint8_t *base, std::size_t size, Registry &result);
+bool resolve(const std::uint8_t *base, std::size_t size, Registry &result, const Offsets &entries = offsets,
+             Layout *layout = nullptr);
 
 /** @brief Confirm staged bytes still belong to the exact instruction found at startup.
  * @param rva Patch start relative to the game image.
@@ -100,6 +124,4 @@ bool resolve(const std::uint8_t *base, std::size_t size, Registry &result);
  */
 bool verified(std::uintptr_t rva, const void *bytes, std::size_t length) noexcept;
 
-/** @brief Initialize the validated table of game offsets. */
-bool initialize() noexcept;
 } // namespace AL

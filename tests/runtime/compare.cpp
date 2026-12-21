@@ -1,3 +1,5 @@
+#include "runtime/runtime-provider.h"
+#include <chrono>
 // Standalone shadow test. Map the customer's own game as non-executable data.
 // Neither SFSE nor any entry point from the mapped file is invoked.
 #include "runtime/addresses.h"
@@ -159,6 +161,40 @@ int wmain(int argc, wchar_t **argv)
         CloseHandle(f);
         return missing ? 1 : 0;
     }
+    using namespace CrewRuntime;
+    Environment env{CrewVersion::game, image, size, AL::offsets};
+    if (auto error = ValidateEntries(env))
+    {
+        fprintf(stderr, "FAIL section %s\n", error);
+        return 1;
+    }
+    for (auto mode : {Mode::Static, Mode::Dynamic})
+    {
+        auto start = std::chrono::steady_clock::now();
+        auto provider = Create(mode, env);
+        assert(provider && provider->Initialize());
+        AL::RuntimeAddresses snapshot{};
+        if (auto error = Populate(*provider, env, snapshot))
+        {
+            fprintf(stderr, "FAIL contract %s\n", error);
+            return 1;
+        }
+        provider.reset();
+        for (size_t j = 0; j < AL::count; ++j)
+            if (!snapshot.sites[j].rva || snapshot.sites[j].rva != AL::registry[j].rva)
+            {
+                fprintf(stderr, "FAIL %s snapshot %llX vs scan %llX\n", AL::labels[j], snapshot.sites[j].rva,
+                        AL::registry[j].rva);
+                return 1;
+            }
+        printf("PASS %s %zu entries %zu sites, layout %X %X %X %X, %.3f ms\n",
+               mode == Mode::Static ? "static" : "dynamic", AL::ids.size(), AL::count, snapshot.layout.vertices,
+               snapshot.layout.triangleCount, snapshot.layout.triangles, snapshot.layout.spatialGrid,
+               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+    }
+    auto unknown = env;
+    unknown.game[2] = 236;
+    assert(!Create(Mode::Static, unknown) && Create(Mode::Dynamic, unknown));
     std::ifstream fixture("tests/runtime/baseline.tsv");
     std::string name, role;
     unsigned delta;

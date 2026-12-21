@@ -301,7 +301,7 @@ void startDiagnostics(const std::filesystem::path &ini, float cap)
         "independent=%d preserve=%d graph=%.3f filter=%.3f mode2=%.3f flagged=%d fallback=%d direct=%d arc=%d",
         int(RetryPolicy::independent), int(RetryPolicy::preserve), g_edgeWidthCap, g_requestFilterWidthCap,
         FilterWidth::cap2, int(cap > 0), int(cap > 0), int(directEnabled), int(g_alignArcClearance));
-    Flight::log(0, 0, "V79", "base=0.5.3 warpHook=%d limit=%d localHook=%d radius=%.2f width=%.3f",
+    Flight::log(0, 0, "V79", "base=0.6.0 warpHook=%d limit=%d localHook=%d radius=%.2f width=%.3f",
                 int(Warp::ready), Warp::limit, int(Rescue::localEnabled), Rescue::radiusMeters, cap);
 #ifdef CREW_DEV
 

@@ -70,7 +70,7 @@ const char *extend(uintptr_t mesh, unsigned before, size_t openings)
         return "range";
     const auto view = mesh + 0x40;
     Grid grid{};
-    if (!Read(view + 0xa0, grid) || !grid.side || grid.side > 12 || !grid.buckets || !std::isfinite(grid.stepX) ||
+    if (!Read(view + AL::runtime.layout.spatialGrid, grid) || !grid.side || grid.side > 12 || !grid.buckets || !std::isfinite(grid.stepX) ||
         !std::isfinite(grid.stepY) || !(grid.stepX > 0 && grid.stepY > 0))
         return "grid";
     uint64_t allocated{};
@@ -104,7 +104,7 @@ const char *extend(uintptr_t mesh, unsigned before, size_t openings)
         return "already_present";
     MeshArrays live{};
     Grid current{};
-    if (!ReadArrays(mesh, false, live) || live != a || !Read(view + 0xa0, current) ||
+    if (!ReadArrays(mesh, false, live) || live != a || !Read(view + AL::runtime.layout.spatialGrid, current) ||
         std::memcmp(&current, &grid, sizeof(grid)))
         return "stale";
     // ID 133988 initializes the grid and delegates [0, count-1] to ID 133989.
@@ -113,7 +113,7 @@ const char *extend(uintptr_t mesh, unsigned before, size_t openings)
     if (!reinterpret_cast<InsertRange>(g_image + AL::at<133989>)(view, uint16_t(before),
                                                                  uint16_t(a.triangleCount - 1)))
         return "native_failed";
-    if (!Read(view + 0xa0, current) || current.buckets != grid.buckets || current.side != grid.side ||
+    if (!Read(view + AL::runtime.layout.spatialGrid, current) || current.buckets != grid.buckets || current.side != grid.side ||
         !coverage(current, before, a.triangleCount, mask))
         return "unverified";
     // Never retry a partially filled batch. Duplicate IDs invalidate the native candidate list.

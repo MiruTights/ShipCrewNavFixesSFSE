@@ -5,15 +5,17 @@
 
 namespace CrewVersion
 {
-// One runtime for SFSE metadata, preflight, library header and file name.
-inline constexpr std::array<std::uint32_t, 4> game{1, 16, 244, 0};
-inline constexpr char release[] = "0.5.7";
+using Version = std::array<std::uint32_t, 4>;
+inline constexpr Version game{1, 16, 244, 0};
+inline constexpr char release[] = "0.6.0-alpha";
 
-/** @brief Build the database file name for the supported Steam runtime. */
-inline std::wstring database()
+/** @brief Select the V5 database for the actual game.
+ * @param version Runtime tuple supplied by SFSE.
+ */
+inline std::wstring database(Version version)
 {
     std::wstring name = L"versionlib";
-    for (auto part : game)
+    for (auto part : version)
         name += L"-" + std::to_wstring(part);
     return name + L".bin";
 }

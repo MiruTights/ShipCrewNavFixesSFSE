@@ -1,7 +1,7 @@
 includes(os.getenv("COMMONLIBSF_ROOT") or "lib/commonlibsf")
 set_project("Mosher_ShipCrewNavFixes")
-local patch = is_mode("releasedbg") and 79 or 7
-set_version("0.5." .. patch)
+local patch = 0
+set_version("0.6." .. patch)
 set_languages("c++23")
 set_warnings("allextra")
 add_rules("mode.release", "mode.releasedbg")
@@ -58,5 +58,6 @@ target("crew-dry-run")
     add_defines("NOMINMAX", "WIN32_LEAN_AND_MEAN")
     add_includedirs("src")
     add_files("tests/runtime/dry-run.cpp", "src/ship-mesh.cpp", "src/mesh/seam-weld.cpp",
-              "src/runtime/addresses.cpp", "src/runtime/resolver.cpp")
+              "src/runtime/addresses.cpp", "src/runtime/resolver.cpp",
+              "src/runtime/providers/provider-factory.cpp", "src/runtime/address-validator.cpp")
 target_end()

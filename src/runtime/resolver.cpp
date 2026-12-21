@@ -139,10 +139,11 @@ struct Function
      * @param im Mapped game image.
      * @param decoder Shared x64 decoder.
      * @param slot Index of the parent ID.
+     * @param entries Checked library entries for this run.
      */
-    bool decode(const Image &im, Decoder &decoder, unsigned slot)
+    bool decode(const Image &im, Decoder &decoder, unsigned slot, const Offsets &entries)
     {
-        auto start = offsets[slot];
+        auto start = entries[slot];
         auto it = std::ranges::lower_bound(im.functions, start, {}, &RUNTIME_FUNCTION::BeginAddress);
         if (it != im.functions.begin() && (it - 1)->EndAddress > start)
             return false;
@@ -268,23 +269,59 @@ bool matches(const Function &fn, size_t index, const Rule &rule)
 }
 } // namespace
 
-bool resolve(const uint8_t *base, size_t size, Registry &result)
+bool resolve(const uint8_t *base, size_t size, Registry &result, const Offsets &entries, Layout *layout)
 {
     result = {};
     Image image{base, size, {}, {}};
     Decoder decoder;
     if (!base || !decoder.current || !image.initialize())
         return false;
-    for (auto rva : offsets)
+    for (auto rva : entries)
         if (!rva || rva >= size)
             return false;
+    if (layout)
+    {
+        *layout = {};
+        // Read the bounds helper at instruction boundaries. Unknown register or operand forms
+        // leave the witnesses unresolved. Never infer a new ABI from a lone displacement.
+        const auto start = entries[at<133990>.slot];
+        if (!image.inside(start, 64, true))
+            return false;
+        auto ptr = base + start;
+        size_t left = 64;
+        uint64_t address = start;
+        auto *op = decoder.current;
+        unsigned seen = 0;
+        while (left && cs_disasm_iter(decoder.handle, &ptr, &left, &address, op))
+        {
+            const auto &x = op->detail->x86;
+            if (x.op_count != 2 || x.operands[0].type != X86_OP_REG || x.operands[1].type != X86_OP_MEM)
+                continue;
+            const auto &m = x.operands[1].mem;
+            if (m.index != X86_REG_INVALID || m.disp <= 0 || m.disp > 4096)
+                continue;
+            const auto dst = x.operands[0].reg;
+            const auto value = static_cast<unsigned>(m.disp);
+            if (!seen && op->id == X86_INS_CMP && dst == X86_REG_DX && m.base == X86_REG_RCX)
+                layout->triangleCount = value, ++seen;
+            else if (seen == 1 && op->id == X86_INS_MOV && dst == X86_REG_R11D && m.base == X86_REG_RCX)
+                layout->spatialGrid = value, ++seen;
+            else if (seen == 2 && op->id == X86_INS_MOV && dst == X86_REG_R8 && m.base == X86_REG_R10)
+                layout->vertices = value, ++seen;
+            else if (seen == 3 && op->id == X86_INS_MOV && dst == X86_REG_RCX && m.base == X86_REG_RCX)
+            {
+                layout->triangles = value;
+                break;
+            }
+        }
+    }
     std::map<unsigned, Function> parents;
     for (size_t k = 0; k < count; ++k)
     {
         const auto &rule = rules[k];
         auto [it, created] = parents.try_emplace(rule.site.slot);
         auto &fn = it->second;
-        if (created && !fn.decode(image, decoder, rule.site.slot))
+        if (created && !fn.decode(image, decoder, rule.site.slot, entries))
             fn.code.clear();
         if (fn.code.empty())
             continue;
@@ -292,7 +329,7 @@ bool resolve(const uint8_t *base, size_t size, Registry &result)
         if (rule.target)
         {
             auto id = std::ranges::find(ids, rule.target);
-            if (id == ids.end() || !(target = offsets[id - ids.begin()]))
+            if (id == ids.end() || !(target = entries[id - ids.begin()]))
                 continue;
         }
         auto &hit = result[k];
@@ -312,7 +349,7 @@ bool resolve(const uint8_t *base, size_t size, Registry &result)
             hit.rva = 0;
     }
     // The adapter is a four-byte MOV followed immediately by its tail jump.
-    if (result[static_cast<unsigned>(Key::AllocatorJump)].rva != offsets[at<36017>.slot] + 4)
+    if (result[static_cast<unsigned>(Key::AllocatorJump)].rva != entries[at<36017>.slot] + 4)
         result[static_cast<unsigned>(Key::AllocatorJump)] = {};
     for (size_t i = 0; i < count; ++i)
         for (size_t j = 0; j < i; ++j)
