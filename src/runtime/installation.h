@@ -1,5 +1,6 @@
 #pragma once
 #include "runtime/patch-batch.h"
+#include "runtime/addresses.h"
 #include "runtime/load-error.h"
 #include <string>
 
@@ -113,6 +114,11 @@ struct Plan
      */
     bool commit(Address image) noexcept
     {
+        // Do not accept a different E8 target introduced after the initial decode.
+        for (const auto &patch : batch.pending())
+            if (!AL::verified(patch.site - image, patch.before.data(), patch.size))
+                return LoadError::fail("Unverified or changed hook site at RVA 0x%llX.",
+                                       (unsigned long long)(patch.site - image));
         GameMemory memory;
         if (!batch.publish(memory))
         {

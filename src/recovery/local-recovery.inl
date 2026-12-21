@@ -269,7 +269,7 @@ void install(Startup::Plan &tramp, bool enabled, float radius)
 {
     if (!Warp::ready || !enabled)
         return;
-    constexpr CallSite site{AL::at<103708, 0xF80>, AL::at<133604>};
+    constexpr CallSite site{AL::Sites::RecoveryTarget, AL::at<133604>};
     if (tramp.free_size() < 16 || !Matches(site))
         return;
     Rescue::radiusMeters = radius;

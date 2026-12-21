@@ -8,39 +8,36 @@ struct Site
 };
 // Starfield 1.16.244.0. The first site runs after the append/weld
 // loop and still has the combined working mesh in its second argument.
-constexpr Site kComponents{AL::at<39609, 0xBE4>, AL::at<39626>};
-constexpr Site kNativeTriangleAppend{AL::at<134497, 0x192>, AL::at<123859>};
+constexpr Site kComponents{AL::Sites::Components, AL::at<39626>};
+constexpr Site kNativeTriangleAppend{AL::Sites::TriangleAppend, AL::at<123859>};
 constexpr AL::Location kTriangleArrayAllocator = AL::at<392794>;
 constexpr AL::Location kGrowTriangleArray = AL::at<123851>;
-constexpr std::array<std::uint8_t, 7> kTriangleAllocatorReference{0x48, 0x8D, 0x05, 0x8F, 0x7D, 0x40, 0x02};
-constexpr std::array<std::uint8_t, 9> kTriangleArrayGrowAdapter{0x48, 0x8B, 0x49, 0x08, 0xE9,
-                                                                0x27, 0x5E, 0x00, 0x02};
 constexpr std::array<std::uint8_t, 10> kTriangleArrayGrowLayout{0x8B, 0x41, 0x04, 0x8B, 0xF2,
                                                                 0x03, 0xC0, 0x45, 0x8B, 0xE1};
-constexpr Site kFinalize{AL::at<39613, 0x86F>, AL::at<39627>};
-constexpr Site kFinalCut{AL::at<39627, 0x183>, AL::at<134503>};
-constexpr Site kCutCandidates{AL::at<134503, 0x13D>, AL::at<134034>};
-constexpr std::array<Site, 5> kObstacleRequests{{{AL::at<49591, 0x45E>, AL::at<49578>},
-                                                 {AL::at<49591, 0x4B7>, AL::at<49578>},
-                                                 {AL::at<57089, 0xFD2>, AL::at<49578>},
-                                                 {AL::at<57239, 0x79>, AL::at<49578>},
-                                                 {AL::at<59942, 0x2F>, AL::at<49578>}}};
-constexpr Site kObstacleEligibility{AL::at<49578, 0x46>, AL::at<49589>},
-    kObstacleCellGate{AL::at<49589, 0x33>, AL::at<49574>}, kObstacleObjectGate{AL::at<49589, 0xB2>, AL::at<49590>};
-constexpr Site kObstacleSource{AL::at<49578, 0xB8>, AL::at<49594>};
-constexpr Site kCollisionCollector{AL::at<71807, 0x2C3>, AL::at<71809>},
-    kCollisionCollectorChild{AL::at<71809, 0x235>, AL::at<71809>};
+constexpr Site kFinalize{AL::Sites::Finalize, AL::at<39627>};
+constexpr Site kFinalCut{AL::Sites::FinalCut, AL::at<134503>};
+constexpr Site kCutCandidates{AL::Sites::CutCandidates, AL::at<134034>};
+constexpr std::array<Site, 5> kObstacleRequests{{{AL::Sites::RequestPrimary, AL::at<49578>},
+                                                 {AL::Sites::RequestSecondary, AL::at<49578>},
+                                                 {AL::Sites::RequestRefresh, AL::at<49578>},
+                                                 {AL::Sites::RequestUpdate, AL::at<49578>},
+                                                 {AL::Sites::RequestCreate, AL::at<49578>}}};
+constexpr Site kObstacleEligibility{AL::Sites::ObstacleEligibility, AL::at<49589>},
+    kObstacleCellGate{AL::Sites::CellGate, AL::at<49574>},
+    kObstacleObjectGate{AL::Sites::ObjectGate, AL::at<49590>};
+constexpr Site kObstacleSource{AL::Sites::ObstacleSource, AL::at<49594>};
+constexpr Site kCollisionCollector{AL::Sites::CollectCollision, AL::at<71809>},
+    kCollisionCollectorChild{AL::Sites::CollectChild, AL::at<71809>};
 constexpr AL::Location kCollisionPredicate = AL::at<71745>, kCollisionAlwaysPredicate = AL::at<35677>;
 constexpr AL::Location kBodyFilterGetter = AL::at<125373>, kCollisionLayerLookup = AL::at<64706>;
-constexpr Site kClearCoveredNeighbor{AL::at<134503, 0xDBF>, AL::at<134499>};
+constexpr Site kClearCoveredNeighbor{AL::Sites::ClearNeighbor, AL::at<134499>};
 constexpr AL::Location kNeighborSetter = kClearCoveredNeighbor.original;
-constexpr Site kTransferNeighbor1{AL::at<134497, 0x4A9>, kNeighborSetter};
-constexpr Site kTransferNeighbor2{AL::at<134497, 0x5A0>, kNeighborSetter};
+constexpr Site kTransferNeighbor1{AL::Sites::TransferFirst, kNeighborSetter};
+constexpr Site kTransferNeighbor2{AL::Sites::TransferSecond, kNeighborSetter};
 constexpr AL::Location kUpperCandidateAllowance = AL::at<500084>;
 constexpr std::array<std::uint8_t, 18> kCutCandidateArguments{
     0x4D, 0x8D, 0x4F, 0x08, 0x4C, 0x8D, 0x84, 0x24, 0x00, 0x01, 0x00, 0x00, 0x48, 0x8B, 0xD3, 0x49, 0x8B, 0xCE};
-constexpr std::array<std::uint8_t, 8> kUpperCandidateAllowanceLoad{0xC5, 0x7A, 0x10, 0x2D, 0xD4, 0xB9, 0x84, 0x02};
-constexpr AL::Location kNeighborWrite = AL::at<134499, 0x14E>;
+constexpr AL::Location kNeighborWrite = AL::Sites::NeighborStore;
 constexpr std::array<std::uint8_t, 20> kOriginalNeighborWrites{
     0x66, 0x45, 0x89, 0x6C, 0x47, 0x06,             // mov [r15+rax*2+6], r13w
     0x0F, 0xB7, 0x84, 0x24, 0xA0, 0x00, 0x00, 0x00, // movzx eax, word ptr [rsp+a0h]
@@ -51,7 +48,6 @@ constexpr std::array<std::uint8_t, 27> kNeighborSetterFrame{0x48, 0x89, 0x5C, 0x
                                                             0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x83, 0xEC, 0x50};
 constexpr std::array<std::uint8_t, 3> kBeforeNeighborWrites{0x48, 0x63, 0xC7}; // movsxd rax, edi
 constexpr std::array<std::uint8_t, 2> kAfterNeighborWrites{0xEB, 0x19};        // jump to epilogue
-constexpr std::array<std::uint8_t, 8> kPlaneToleranceLoad{0xC5, 0x7A, 0x10, 0x05, 0xCD, 0x45, 0x81, 0x02};
 constexpr std::array<std::uint8_t, 8> kPlaneFrameLoad{0x48, 0x8D, 0x94, 0x24, 0xE8, 0x01, 0x00, 0x00};
 constexpr std::array<std::uint8_t, 8> kSourceSideSave{0x48, 0x89, 0x8C, 0x24, 0xA0, 0x00, 0x00, 0x00};
 constexpr AL::Location kObstacleVtable = AL::at<395134>;

@@ -123,8 +123,9 @@ void trial(const Pending &p, void *context, const void *start, const void *goal,
         trial->selected = XYZ(b);
         auto source = Ptr(ctl + 8);
         if (!current(p, ctx, *trial) || !source || Ptr(ctl) != g_base + AL::at<479524> ||
-            Ptr(ctl + 0x238) != uintptr_t(badNodes) || !Matches(CallSite{AL::at<134119, 0x5A0>, AL::at<135671>}) ||
-            !Matches(CallSite{AL::at<134119, 0xC26>, AL::at<72276>}))
+            Ptr(ctl + 0x238) != uintptr_t(badNodes) ||
+            !Matches(CallSite{AL::Sites::SearchBegin, AL::at<135671>}) ||
+            !Matches(CallSite{AL::Sites::SearchEnd, AL::at<72276>}))
             return;
         auto &nodes = *static_cast<TrialInput::Array *>(triangles);
         auto &links = *static_cast<TrialInput::Array *>(exclusions);

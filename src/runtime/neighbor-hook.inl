@@ -26,6 +26,8 @@ bool WriteDisplacement(std::uint8_t *field, std::uintptr_t next, std::uintptr_t 
  */
 bool InstallNeighborWriteHook(Startup::Plan &trampoline)
 {
+    if (!kNeighborWrite)
+        return false;
     const auto resume = kNeighborWrite + kOriginalNeighborWrites.size();
     if (!Matches(kFinalCut) || !Matches(kNeighborSetter, kNeighborSetterFrame) ||
         !Matches(kNeighborWrite - kBeforeNeighborWrites.size(), kBeforeNeighborWrites) ||
@@ -69,7 +71,7 @@ bool InstallNeighborWriteHook(Startup::Plan &trampoline)
     {
         return false;
     }
-    trampoline.batch.stage(site,kOriginalNeighborWrites,entry);
+    trampoline.batch.stage(site, kOriginalNeighborWrites, entry);
     trampoline.write_call<5>(g_image + kFinalCut.call, HookFinalCut);
     return true;
 }

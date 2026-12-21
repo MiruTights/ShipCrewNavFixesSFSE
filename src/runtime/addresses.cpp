@@ -22,6 +22,15 @@ bool initialize() noexcept
                                    static_cast<unsigned long long>(rva));
         offsets[i] = rva;
     }
-    return true;
+    try
+    {
+        if (resolve(reinterpret_cast<const std::uint8_t *>(base), nt->OptionalHeader.SizeOfImage, registry))
+            return true;
+    }
+    catch (...)
+    {
+        return LoadError::fail("Runtime site resolution failed during decoding.");
+    }
+    return LoadError::fail("Invalid executable layout or overlapping runtime sites.");
 }
 } // namespace AL

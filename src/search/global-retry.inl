@@ -28,8 +28,8 @@ if (usePortal || eligibleForPreflight)
                         Ptr(ctl + 0x238) == badNodeArray &&
                         Ptr(reinterpret_cast<uintptr_t>(context) + 0x38) == pending.request && outputFaces &&
                         outputLinks && nativeExclusions && !outputFaces->size && !outputLinks->size &&
-                        Matches(CallSite{AL::at<134119, 0x5A0>, AL::at<135671>}) &&
-                        Matches(CallSite{AL::at<134119, 0xC26>, AL::at<72276>});
+                        Matches(CallSite{AL::Sites::SearchBegin, AL::at<135671>}) &&
+                        Matches(CallSite{AL::Sites::SearchEnd, AL::at<72276>});
     bool portalReady = layout && usePortal && trial.prepare(*nativeExclusions, port);
     unsigned preflightStart = 0, preflightEnd = 0, addedExclusions = 0;
     if (layout && eligibleForPreflight && (portalReady || !usePortal) && nativeExclusions->size <= 128 &&
@@ -59,9 +59,9 @@ if (usePortal || eligibleForPreflight)
 #endif
 #ifdef CREW_PROBE
     if (pending.serial)
-        RouteProbe::log(pending, "GLOBAL_INPUT",
-                    "attempt=%u ticket=%d layout=%d ready=%d standalone=%d extra=%u", unsigned(attempt),
-                    int(usePortal), int(layout), int(portalReady), int(standaloneTrial), addedExclusions);
+        RouteProbe::log(pending, "GLOBAL_INPUT", "attempt=%u ticket=%d layout=%d ready=%d standalone=%d extra=%u",
+                        unsigned(attempt), int(usePortal), int(layout), int(portalReady), int(standaloneTrial),
+                        addedExclusions);
 #endif
     if (portalReady || standaloneTrial)
     {
@@ -127,8 +127,8 @@ if (usePortal || eligibleForPreflight)
                             trialNumber, outputFaces->size, reason ? reason : "accepted");
 #endif
 #ifdef CREW_PROBE
-                RouteProbe::log(pending, "GLOBAL_TRIAL", "turn=%u count=%u result=%s",
-                            trialNumber, outputFaces->size, reason ? reason : "accepted");
+                RouteProbe::log(pending, "GLOBAL_TRIAL", "turn=%u count=%u result=%s", trialNumber,
+                                outputFaces->size, reason ? reason : "accepted");
 #endif
                 bool retryPostFilter = false;
                 if (reason && usePortal && RetryHistory::sequential && std::string_view(reason) == "post_filter" &&

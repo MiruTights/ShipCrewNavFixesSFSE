@@ -250,16 +250,24 @@ bool install(Startup::Plan &tramp, int failureLimit)
     threshold = (g_base + AL::at<829766>);
     homeLookup = (g_base + AL::at<102957>);
     releaseRef = (g_base + AL::at<38742>);
-    const auto site = fn + 0x151;
-    constexpr auto original =
-        WarpPolicy::Block{0x3b, 5, 0x61, 0xec, 0xe4, 3, 0x73, 9, 0x80, 0xbb, 0xa8, 0, 0, 0, 0, 0x74, 0x54};
+    // Keep both original exits. The relative threshold address varies between game builds.
+    if (!AL::Sites::WarpDecision)
+        return false;
+    const auto site = g_base + AL::Sites::WarpDecision;
+    WarpPolicy::Block original{};
+    if (!Read(site, original) || !AL::verified(site - g_base, original.data(), original.size()))
+        return false;
+    // The relay reproduces this exact pair of local branches. Refuse a changed exit layout.
+    constexpr std::array<uint8_t, 11> exits{0x73, 9, 0x80, 0xbb, 0xa8, 0, 0, 0, 0, 0x74, 0x54};
+    if (!std::equal(exits.begin(), exits.end(), original.begin() + 6))
+        return false;
     unsigned stock{};
     unsigned char enabled{};
     int disp{};
     if (!Read(site + 2, disp) || site + 6 + disp != threshold || !Read(threshold, stock) ||
         !Read((g_base + AL::at<829762>), enabled) || Ptr(table + 8) != fn ||
         Ptr(table + 0x38) != (g_base + AL::at<103716>) ||
-        !Matches(fn - g_base + 0x145,
+        !Matches(site - g_base - 12,
                  std::array<uint8_t, 12>{0xff, 0x83, 0x9c, 0, 0, 0, 0x8b, 0x83, 0x9c, 0, 0, 0}) ||
         !Matches(site - g_base, original) ||
         !Matches(site - g_base + 17, std::array<uint8_t, 4>{0xc5, 0xf8, 0x10, 0x0d}) ||

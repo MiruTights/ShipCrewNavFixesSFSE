@@ -64,6 +64,11 @@ inline bool write(const std::filesystem::path &dir, const char *message, bool pa
  */
 inline void report(const char *message, bool partial) noexcept
 {
+#ifdef CREW_OFFLINE_TEST
+    // A simulated conflict must never overwrite the player's SFSE reports.
+    std::fprintf(stderr, "%s: %s\n", partial ? "Warning" : "Error", message);
+    return;
+#endif
     try
     {
         wchar_t path[MAX_PATH]{};

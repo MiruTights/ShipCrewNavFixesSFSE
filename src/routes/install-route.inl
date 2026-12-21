@@ -17,7 +17,7 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
     const auto agent = reinterpret_cast<std::uintptr_t>(follower);
     // Only the replan site is eligible to suppress an install. The two other sites still need
     // the native call even when the incoming path looks partial.
-    if (caller == AL::at<134905, 0x70A>)
+    if (caller == AL::Sites::InstallSecondary)
     {
         auto error = GetLastError();
         bool keep = false;
@@ -47,7 +47,9 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
                 const auto retained = FollowerSnapshot(agent);
                 ProbeInstalledRoute(FindPending(retained.request), retained, true);
             }
-            catch (...) {}
+            catch (...)
+            {
+            }
 #endif
             return;
         }
@@ -75,7 +77,7 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
                 ProbeInstalledRoute(pending, installed, false);
 #endif
             ShipWander::Restart::Installed(agent, installed.request, installed.solution);
-            if (caller == AL::at<134905, 0x70A>)
+            if (caller == AL::Sites::InstallSecondary)
                 WanderEndpoints::Installed(agent, installed);
             if (installed.request == request && installed.solution == incoming)
             {

@@ -1,6 +1,6 @@
 # Ship Crew Nav Fixes
 
-Mosher_ShipCrewNavFixes 0.5.3 is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+Mosher_ShipCrewNavFixes 0.5.4 (experimental) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
 
 ## Requirements and installation
 
@@ -62,7 +62,7 @@ Start with [plugin.cpp](src/plugin.cpp) for runtime checks and hook registration
 1. [HookSetup](src/requests/request-binding.inl) associates a native request with the actor and ship. Native addresses can be reused. Check the serial and the task before relying on a cached record.
 2. [HookSegment](src/search/segment.inl) scopes one search. Each attempt in [HookGraph](src/search/graph.inl) may produce a different chain. A complete chain only establishes connectivity between the endpoints.
 3. [HookSmooth](src/smoothing/smooth-route.inl) turns a chain into movement points. [Detour trials](src/smoothing/detour-trials.inl) use scratch storage. [Progressive smoothing](src/smoothing/progressive-smoothing.inl) checks the actor and mesh again before publishing a partial path.
-4. [HookInstall](src/routes/install-route.inl) observes the controller. If a complete path disappears, compare the previous solution, incoming solution and final controller slots. Check the caller before assuming that [PreserveTask](src/routes/task-guard.inl) ran. Only the replan site at Address Library ID 134905 plus 0x70A calls the guard. The other two sites forward directly.
+4. [HookInstall](src/routes/install-route.inl) observes the controller. If a complete path disappears, compare the previous solution, incoming solution and final controller slots. Check the caller before assuming that [PreserveTask](src/routes/task-guard.inl) ran. Only the replan site at the named InstallSecondary site in Address Library ID 134905 calls the guard. The other two sites forward directly.
 5. If movement stops, examine [early replanning](src/routes/early-plan.inl) and [recovery](src/recovery/warp-decision.inl) separately. A successful controller install does not guarantee that the AI task is still active.
 
 ### Editing the implementation
@@ -73,13 +73,15 @@ The .inl files share the enclosing translation unit. [Global retry](src/search/g
 
 [Settings](src/config/settings.inl) reads the INI next to the DLL at startup. [Feature mapping](src/config/features.h) expands the public switches for both builds. The release compiler excludes the recorder, snapshot writer, width preview, Dev overrides and experimental search code.
 
-- [Release](config/release.ini) exposes the ten settings above. Low obstacle filtering and floor opening repair remain independent.
+- [Release](config/release.ini) exposes the settings above. Low obstacle filtering and floor opening repair remain independent.
 - [Dev](config/dev.ini) adds Features, Experimental and Diagnostics. Features can narrow a group. Turning off RepairWalkableSurfaces disables early repair and both goal corrections. Turning off ProtectRoutes disables partial protection, renewal, rejoining and mesh revalidation. Local recovery requires an active warp policy. Hook validation still applies.
 - The supplied Dev INI preserves both v79 experiments. To compare against Release, use identical Navigation and Sandbox values, leave Features at 1 and set both Experimental keys to 0. Logging can still affect timing. See the [diagnostics guide](diagnostics/README.md).
 
 ## Build and test
 
 Use XMake, Visual Studio 2026 with the MSVC 14.44 toolset, Windows SDK and CommonLibSF with its dependencies. Set COMMONLIBSF_ROOT to a CommonLibSF checkout or use lib/commonlibsf. XMAKE_EXE can point to a local xmake.exe. An optional build.local.ps1 can set both variables. Keep local tools outside version control.
+
+The first build downloads the pinned Capstone 5.0.9 source package for static linking. Both license texts must accompany redistributed binaries. See the [runtime resolver and offline checks](docs/runtime-compatibility.md).
 
 Run one command at a time from the project root. Release is the default.
 

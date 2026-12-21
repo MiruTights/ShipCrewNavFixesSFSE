@@ -248,5 +248,5 @@ void HookCollisionCollection(void *nodeSlot, CollisionPredicate predicate, void 
     SetLastError(error);
     NativeAdapter::Forward(original, [] {}, [] {}, nodeSlot, forwarded, output);
 }
-constexpr Site kPanelBoxMaker{AL::at<49594, 0x659>, AL::at<49599>};
+constexpr Site kPanelBoxMaker{AL::Sites::PanelMaker, AL::at<49599>};
 bool g_panelBoxes = false;

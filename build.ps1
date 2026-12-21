@@ -9,6 +9,7 @@ Push-Location $PSScriptRoot
 try {
     if (Test-Path ./build.local.ps1) { . ./build.local.ps1 }
     $xmake = if ($env:XMAKE_EXE) { $env:XMAKE_EXE } else { 'xmake' }
+    & ./tools/prepare-decoder.ps1
     $name = 'Mosher_ShipCrewNavFixes'
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -69,6 +70,10 @@ try {
                 foreach ($file in "$name.dll", "$name.ini") {
                     [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
                         $archive, (Resolve-Path "$out/$file").Path, "SFSE/Plugins/$file")
+                }
+                foreach ($license in 'LICENSE.TXT', 'LICENSE_LLVM.TXT') {
+                    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                        $archive, (Resolve-Path "build/deps/capstone-5.0.9/src/$license").Path, "licenses/Capstone/$license")
                 }
             } finally { $archive.Dispose() }
         } finally { $stream.Dispose() }

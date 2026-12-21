@@ -37,10 +37,16 @@ template <std::size_t N> bool Matches(std::uintptr_t rva, const std::array<std::
  */
 bool RequireSite(CallSite site)
 {
+    if (!site.at && site.at.key != AL::Key::Entry)
+    {
+        const auto index = static_cast<unsigned>(site.at.key);
+        return LoadError::fail("Unable to resolve %s in ID %u (%u matching contexts).", AL::labels[index],
+                               AL::ids[site.at.slot], AL::registry[index].candidates);
+    }
     return Matches(site) ||
            LoadError::fail("Unexpected call at ID %u + 0x%X (RVA 0x%llX), expected target ID %u. Check for "
                            "conflicting SFSE plugins.",
-                           AL::ids[site.at.slot], site.at.displacement,
+                           AL::ids[site.at.slot], unsigned(std::uintptr_t(site.at) - AL::offsets[site.at.slot]),
                            static_cast<unsigned long long>(std::uintptr_t(site.at)), AL::ids[site.original.slot]);
 }
 
@@ -128,12 +134,12 @@ bool InstallRadiusSource(Startup::Plan &trampoline)
         unsigned target;
         bool compare;
     };
-    const std::array sites{Site{AL::at<134291, 0x36D>, {0xC5, 0xFA, 0x10, 0xB0, 0x48, 0x01, 0, 0}, 6, false},
-                           Site{AL::at<134294, 0x50>, {0xC5, 0xFA, 0x10, 0x89, 0x48, 0x01, 0, 0}, 1, false},
-                           Site{AL::at<134293, 0x277>, {0xC5, 0xFA, 0x10, 0x89, 0x48, 0x01, 0, 0}, 1, false},
-                           Site{AL::at<134295, 0x296>, {0xC5, 0xFA, 0x10, 0x80, 0x48, 0x01, 0, 0}, 0, false},
-                           Site{AL::at<134295, 0x408>, {0xC5, 0xFA, 0x10, 0x80, 0x48, 0x01, 0, 0}, 0, false},
-                           Site{AL::at<134295, 0xE99>, {0xC5, 0xF8, 0x2F, 0xB0, 0x48, 0x01, 0, 0}, 6, true}};
+    const std::array sites{Site{AL::Sites::RadiusCorner, {0xC5, 0xFA, 0x10, 0xB0, 0x48, 0x01, 0, 0}, 6, false},
+                           Site{AL::Sites::RadiusSource, {0xC5, 0xFA, 0x10, 0x89, 0x48, 0x01, 0, 0}, 1, false},
+                           Site{AL::Sites::RadiusTangent, {0xC5, 0xFA, 0x10, 0x89, 0x48, 0x01, 0, 0}, 1, false},
+                           Site{AL::Sites::RadiusFirst, {0xC5, 0xFA, 0x10, 0x80, 0x48, 0x01, 0, 0}, 0, false},
+                           Site{AL::Sites::RadiusSecond, {0xC5, 0xFA, 0x10, 0x80, 0x48, 0x01, 0, 0}, 0, false},
+                           Site{AL::Sites::RadiusCompare, {0xC5, 0xF8, 0x2F, 0xB0, 0x48, 0x01, 0, 0}, 6, true}};
     if (trampoline.free_size() < 1024)
         return LoadError::fail("Insufficient trampoline for radius hooks (%zu bytes free).",
                                size_t(trampoline.free_size()));

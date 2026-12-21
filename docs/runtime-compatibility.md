@@ -2,7 +2,48 @@
 
 Baseline v0.5.3 (6df37f3), Steam x64 1.16.244.0. Candidate 1.16.236.0 has only been checked against its offsets table. No game code was executed. This document does not grant compatibility.
 
-## First blocker
+## Experimental implementation on 1.16.244.0
+
+The shipping DLL still authorizes only Steam 1.16.244.0. The comparison tool accepts an older 1.16.236.0 executable in read-only mode. Neither an offsets export nor a clean scan establishes ABI compatibility.
+
+### How resolution works
+
+* [addresses.h](../src/runtime/addresses.h) maps Address Library entries and named instruction sites. A missing match has RVA zero. Consumers use the same named keys for staging and for caller identity during movement.
+* [resolver.cpp](../src/runtime/resolver.cpp) decodes each relevant PE function once at startup. The exception directory supplies bounds. A nine-byte leaf adapter is checked separately. Trailing switch tables must follow a return and contain only decoded instruction starts. Unsupported parents remain unresolved.
+* [site-catalog.inc](../src/runtime/site-catalog.inc) stores normalized instruction windows. Each instruction starts with a length byte. Register encodings, field offsets and literals remain exact. Relative fields are masked. For designated calls and data loads, the resolver also requires the exact Address Library target. Local branch destinations are checked by instruction boundary and first normalized instruction. This is a conservative identifier, not a proof of equivalent control flow.
+* The resolver snapshots original bytes. Before publication the installer checks that every staged original matches its snapshot. The existing byte checks, layout guards, group policy and rollback still apply. In particular the warp exits require the supported local branch layout.
+* The build links x86 Capstone 5.0.9 statically. Only build machines need the source archive. The first build fetches a SHA-256 pinned archive into build/deps. Both license texts are packaged with the DLL. No runtime network access or additional DLL is needed.
+
+### Reproduce the checks
+
+Use a Visual Studio x64 developer PowerShell in the project root. Supply your own game and matching text offsets. The executable stays on disk unchanged.
+
+```powershell
+./build.ps1 -Mode Release
+./test.ps1
+$game = 'C:\Program Files (x86)\Steam\steamapps\common\Starfield\Starfield.exe'
+$offsets = '../../Tools/offsets-1-16-244-0.txt'
+./tests/runtime/compare.ps1 -Game $game -Offsets $offsets
+./tests/runtime/compare.ps1 -Game $game -Offsets $offsets -Inspect
+# Use the same XMake executable and CommonLibSF environment as build.ps1.
+xmake build crew-dry-run
+$test = './build/windows/x64/release/crew-dry-run.exe'
+& $test $game $offsets
+& $test $game $offsets conflict
+& $test $game $offsets optional
+```
+
+With -Inspect, an offsets directory selects the file for the detected game version. Use only this mode on 236. It reads a mapped non-executable image and reports matches for each group. It does not load SFSE or attempt to install hooks. The dry run is for 244 only. It prepares the actual release batch on a private read-only snapshot and never commits. The conflict test intentionally prints a synthetic error to stderr. It does not overwrite the player's load report.
+
+The baseline TSV is test data. Regenerate the catalog only after reviewing a new baseline, using Python with capstone 5.0.9 and pefile, then run `python tools/site-catalog.py <exe> <offsets>` from the root. The DLL never reads the TSV, offsets text, Python packages or reports.
+
+### Recorded offline results
+
+* 244 matched 63 release sites, 3 Dev observers, 4 ReleaseProbe observers and 28 supporting checks. The extra two rows beyond the original 96 are GrowLayout and AllocatorJump.
+* The release installer staged 63 patches without warnings. The required-site conflict stopped before staging. An optional early retry conflict left 62 staged patches and a warning.
+* These tests exercise address selection and preparation, not live SFSE initialization, execution of callbacks, interactions with other mods or movement. Those still require an in-game regression run.
+
+## First blocker in the 0.5.3 baseline
 
 The mandatory seam check in src/ship-mesh.cpp compares two byte strings containing relative addresses. Even if every call stays in place, the expected operands change. The adapter starts at ID 36017, so a jump at the same position to the same target cannot keep the original bytes. Treat this as a startup blocker before investigating the collision collector.
 
@@ -19,7 +60,7 @@ Compute target RVA from decoded instruction end and signed displacement. Verify 
 
 All 109 current release IDs occur in both tables. Only ID 71807 differs in distance to the next listed address (1936 bytes on 236, 1904 on 244). This distance does not measure code equivalence. The 244 collector has one call to 71809. Its child is a recursive call in 71809. Check both on 236.
 
-## Migration order and gates
+## Original migration order and gates
 
 1. **Read-only resolver.** Split version selection from authorization in runtime/version.h, plugin-version.cpp, addresses.cpp, load-error.h and plugin.cpp. Check the actual runtime, database header, every required ID and section. Permit 236 only in an audit build initially. No trampoline writes, hooks, threads or game calls in audit mode. Report missing IDs, parent bounds, candidates, failed predicates and group status. Do not enable unknown builds.
 2. **Resolve context before publication.** Decode each parent once at startup using x64 PE exception ranges and instruction boundaries. Reject incomplete or ambiguous coverage, overlapping regions, unexpected detours and unsupported layouts. Handle chained ranges and jump tables explicitly. Verify the six references above first. Check conditional branch destinations and fall-throughs rather than wildcarding offsets. Keep strict structure and ABI checks, including request fields, 0x58 point stride, Havok and vtables. Keep Address Library for function entries and data.

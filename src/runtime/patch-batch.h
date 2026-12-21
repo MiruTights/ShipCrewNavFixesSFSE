@@ -28,6 +28,11 @@ class Batch
     std::vector<Patch> edits;
 
   public:
+    /** @brief Inspect original bytes before any page is made writable. */
+    const auto &pending() const noexcept
+    {
+        return edits;
+    }
     Address failed{};
     bool restored = true;
 
