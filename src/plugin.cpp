@@ -8,7 +8,6 @@
 #include "physics/havok-transform.h"
 #include "physics/physical-support.h"
 #include "physics/shape-geometry.h"
-#include "smoothing/surface-goal.h"
 #include "mesh/floor-openings.h"
 #include "smoothing/start-distance.h"
 #include "routes/route-options.h"
@@ -38,17 +37,6 @@ namespace ShipMesh
  * 3. Maximum covered seam overlap in meters.
  */
 bool Prepare(std::uintptr_t, Startup::Plan &, double);
-
-/**
- * @brief Check a proposed surface against retained physical support.
- *
- * @par Parameters in declaration order
- * 1. Actor reference address.
- * 2. Expected interior cell identifier.
- * 3. Requested position on the repaired floor.
- * 4. [out] Physical evidence for the selected surface.
- */
-bool HasSurfaceSupport(uintptr_t, unsigned, Geometry::P, Geometry::SurfaceProof &) noexcept;
 } // namespace ShipMesh
 #include "smoothing/smoothing-graph.h"
 
@@ -204,7 +192,6 @@ void Slope(void *, const void *, const void *) noexcept;
 #include "search/portal-selection.h"
 #include "smoothing/progressive-smoothing.inl"
 #include "smoothing/detour-trials.inl"
-#include "smoothing/surface-retarget.inl"
 #include "smoothing/smooth-route.inl"
 
 // Controller installation and route protection

@@ -1,7 +1,4 @@
-// Run the native finalizer with the temporary cuts, then validate surviving links and record support for
-// repaired surfaces.
-// Try the same proven support before native component processing. If the build
-// job is incomplete, leave the original late pass in place. No manual goal snap.
+// Early repairs enter the engine grid during component processing. Late repairs need an explicit insertion.
 /**
  * @brief Verify physical support and fill eligible openings before component labeling.
  *
@@ -15,7 +12,7 @@ void RepairBeforeComponents(void *context, uintptr_t mesh) noexcept
     auto prev = std::exchange(ShipPhysics::active, &sample);
     try
     {
-        MeshArrays pre{}, post{};
+        MeshArrays pre{};
         bool matched = FindBuildMesh(context, [&](auto m) { return m == mesh; });
         if (matched && ReadArrays(mesh, false, pre))
         {
@@ -28,8 +25,11 @@ void RepairBeforeComponents(void *context, uintptr_t mesh) noexcept
                 if (!sample.approved.empty())
                 {
                     WeldCombinedMesh(mesh, context, true, &sample.approved);
+#ifdef CREW_PROBE
+                    MeshArrays post{};
                     if (ReadArrays(mesh, false, post) && post.triangleCount > pre.triangleCount)
                         earlyRepair = {context, mesh, std::move(sample.approved)};
+#endif
                 }
             }
         }
@@ -119,23 +119,16 @@ void HookFinalize(void *context)
 #endif
     g_finalize = previous;
     ShipPhysics::active = previousPhysicsBatch;
-    auto builtCell = physicsBatch.physicsCell;
-    if (collectPhysics)
-    {
-        std::lock_guard lock(surfaceMutex);
-        surfaceCabin = builtCell;
-        surfaceProofs.clear();
-    }
 #ifdef CREW_PROBE
     ReleaseProbe::note("GLASS_FINAL pass=%llu collect=%d cell=%llX early=%zu late=%zu sameContext=%d",
-                       pass.buildGeneration, int(collectPhysics), builtCell, earlyRepair.proofs.size(),
+                       pass.buildGeneration, int(collectPhysics), physicsBatch.physicsCell, earlyRepair.proofs.size(),
                        physicsBatch.approved.size(), int(earlyRepair.context == context));
-#endif
     auto approvedSurfaces = std::move(physicsBatch.approved);
     if (collectPhysics && earlyRepair.context == context && earlyRepair.mesh == pass.batch.views.front() - 0x40 &&
         approvedSurfaces.empty())
         approvedSurfaces = std::move(earlyRepair.proofs);
     earlyRepair = {};
+#endif
     if (collectPhysics)
         ShipPhysics::end(physicsBatch);
     if (pass.repairEnabled)
@@ -145,6 +138,8 @@ void HookFinalize(void *context)
             RestoreLinkPreservingError(context, repair);
         }
     }
+#ifdef CREW_PROBE
+    // Audit the final mesh for diagnostics without retaining physics data beyond this build.
     if (collectPhysics && !approvedSurfaces.empty())
     {
         BuildContext::ErrorScope protectError;
@@ -175,17 +170,9 @@ void HookFinalize(void *context)
                                     std::ranges::find(f[n].neighbors, i) != f[n].neighbors.end())
                                     ++links;
                         }
-#ifdef CREW_PROBE
                         ReleaseProbe::note("GLASS_LINKS pass=%llu body=%08X pos=%.3f,%.3f,%.3f faces=%u links=%u",
                                            pass.buildGeneration, p.body.id, p.center[0], p.center[1], p.center[2],
                                            live, links);
-#endif
-                        if (builtCell && live == 2 && links == 6)
-                        {
-                            std::lock_guard lock(surfaceMutex);
-                            if (surfaceCabin == builtCell)
-                                surfaceProofs.push_back(p);
-                        }
                     }
                 }
             }
@@ -194,6 +181,7 @@ void HookFinalize(void *context)
         {
         }
     }
+#endif
 #ifdef CREW_TRACE
     traceSnapshot("final");
 #endif

@@ -266,8 +266,5 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
                     unsigned(attempt), int(found), count, int(segment.fullChain), int(segment.acceptedPortal),
                     int(bool(segment.preparedSearch)));
 #endif
-    if ((SurfaceGoal::correctStart || SurfaceGoal::enabled) && attempt == 1 && g_segmentState.fullChain &&
-        pending.request && pending.request == g_segmentState.retryRequest)
-        SurfaceGoal::trial(pending, context, start, goal, badNodes, triangles, exclusions, controls);
     return found;
 }

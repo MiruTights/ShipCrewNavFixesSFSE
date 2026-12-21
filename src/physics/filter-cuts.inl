@@ -16,9 +16,6 @@ struct ErrorScope
 inline std::atomic<uint64_t> generations{};
 } // namespace BuildContext
 #include "physics/physics-world.inl"
-std::mutex surfaceMutex;
-uintptr_t surfaceCabin{};
-std::vector<Geometry::SurfaceProof> surfaceProofs;
 
 /**
  * @brief Remove cut candidates that have verified vertical clearance.

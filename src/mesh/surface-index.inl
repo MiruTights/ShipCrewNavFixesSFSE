@@ -55,12 +55,10 @@ bool coverage(const Grid &grid, unsigned first, unsigned end, uint64_t &mask)
  * @param mesh Owner of the completed single-component mesh.
  * @param before Number of faces before the late repair.
  * @param openings Number of physically approved openings in the batch.
- * @return Outcome for the diagnostic build. Missing evidence leaves the fallback active.
+ * @return Outcome for the diagnostic build. Invalid inputs skip insertion without rebuilding the grid.
  */
 const char *extend(uintptr_t mesh, unsigned before, size_t openings)
 {
-    if (!Geometry::indexSurfaces)
-        return "disabled";
     if (!AL::Sites::IndexRange || !AL::Sites::IndexBounds ||
         !Matches(Site{AL::Sites::IndexRange, AL::at<133989>}) ||
         !Matches(Site{AL::Sites::IndexBounds, AL::at<133990>}))

@@ -103,8 +103,7 @@ ShipCorridor::Proof AuditShipCorridor(std::uintptr_t data, unsigned count, const
             path.push_back(triangle);
         }
         auto checked = Validate(path, faces, vertices, first, last);
-        if (checked && (approachEnabled || taskEnabled || partialEnabled || SurfaceGoal::enabled ||
-                        SurfaceGoal::correctStart))
+        if (checked && (approachEnabled || taskEnabled || partialEnabled))
         {
             for (unsigned i = 1; i < count; ++i)
             {

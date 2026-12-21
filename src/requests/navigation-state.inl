@@ -87,38 +87,6 @@ inline bool enabled = false;
  */
 void finish(const Pending &, void *, bool) noexcept;
 } // namespace ProgressiveSmoothing
-namespace SurfaceGoal
-{
-/** @brief Deferred route to a corrected surface goal. */
-struct Candidate;
-inline bool enabled = false, allowFull = false, correctStart = false;
-
-/**
- * @brief Try a corrected goal on a physically supported surface.
- *
- * @par Parameters in declaration order
- * 1. Captured request and actor context.
- * 2. Native navigation search context.
- * 3. Native search start descriptor.
- * 4. Native search destination descriptor.
- * 5. Native list of rejected transitions.
- * 6. Native graph face storage.
- * 7. Native transition array.
- * 8. Original graph search controls.
- */
-void trial(const Pending &, void *, const void *, const void *, const void *, void *, void *,
-           const void *) noexcept;
-
-/**
- * @brief Compare a corrected solution with the original result before publication.
- *
- * @par Parameters in declaration order
- * 1. Captured request and actor context.
- * 2. Native navigation search context.
- * 3. [in,out] Search success flag updated if the correction is published.
- */
-void finish(const Pending &, void *, bool &) noexcept;
-} // namespace SurfaceGoal
 #include "search/retry-policy.h"
 /** @brief Search and smoothing state shared by attempts for one segment. */
 struct SegmentState
@@ -137,7 +105,6 @@ struct SegmentState
     std::shared_ptr<DeckSnapshot> local;
 
     std::array<float, 3> projectedEnd{};
-    std::shared_ptr<SurfaceGoal::Candidate> surfaceCandidate;
     unsigned startFace = UINT32_MAX, endFace = UINT32_MAX;
 #ifdef CREW_DEV
     std::shared_ptr<RetryPolicy::Evidence> firstPassEvidence;

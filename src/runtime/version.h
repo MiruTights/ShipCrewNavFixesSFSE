@@ -7,7 +7,7 @@ namespace CrewVersion
 {
 // One runtime for SFSE metadata, preflight, library header and file name.
 inline constexpr std::array<std::uint32_t, 4> game{1, 16, 244, 0};
-inline constexpr char release[] = "0.5.6";
+inline constexpr char release[] = "0.5.7";
 
 /** @brief Build the database file name for the supported Steam runtime. */
 inline std::wstring database()

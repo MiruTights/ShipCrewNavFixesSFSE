@@ -1,6 +1,6 @@
 # Ship Crew Nav Fixes
 
-Mosher_ShipCrewNavFixes 0.5.6 (experimental) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+Mosher_ShipCrewNavFixes 0.5.7 (experimental) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
 
 ## Requirements and installation
 
@@ -16,7 +16,7 @@ If the plugin reports a load failure, check Documents\My Games\Starfield\SFSE\Lo
 
 - Mesh assembly connects split edges and repairs reciprocal links. Collision geometry from Havok is used to account for walls, rotated objects, low obstacles and supported openings in the floor.
 - Path search and smoothing share edge width limits. Ship requests can retry rejected transitions, use local detours and advance along a verified section of a longer route.
-- Route protection checks the actor, task, destination, mesh and progress before retaining a route across replans. Goal correction handles supported floor surfaces.
+- Route protection checks the actor, task, destination, mesh and progress before retaining a route across replans.
 - Ship sandbox movement preserves the native wander center and extends the vertical range. Short bursts of duplicate requests can wait up to 150 ms for a pending route. Verified furniture approaches can use the configured width during initial path search. The slope test applies to wander destinations. Actors can still cross stairs.
 
 - On the home ship, ordinary path failures can be prevented from triggering long warps. Off-mesh actors can recover to a nearby connected surface when both the mesh and sampled Havok geometry support it. Forced moves and other relocation mechanisms remain under game control.
@@ -30,10 +30,7 @@ Restart the game after changing the INI. Switches use 1 for enabled and 0 for di
 | Navigation | MaxSeamOverlapMeters | 0.05 | Maximum covered overlap in meters (0 to 0.05). Zero retains straight seam welding. No gap filling. |
 | Navigation | MaxMinimumEdgeWidthMeters | 0.20 | Cap on minimum edge width in meters. Zero skips the width patches. This does not resize actor collision. |
 | Navigation | FilterLowObstacles | 1 | Use live physics to identify low objects before cutting the mesh. |
-| Navigation | RepairWalkableSurfaces | 1 | Repair supported floor openings independently of route retries. |
-| Navigation | IndexRepairedSurfaces | 1 | Extend the native spatial grid for late repairs. Requires RepairWalkableSurfaces. |
-| Navigation | CorrectSurfaceGoal | 0 | Retry displaced destinations on repaired floors, including complete routes. Requires RepairWalkableSurfaces. |
-| Navigation | CorrectSurfaceStart | 0 | Retry a displaced start on a verified repair. Keep only a shorter complete route to the same goal. Requires RepairWalkableSurfaces. |
+| Navigation | RepairWalkableSurfaces | 1 | Repair supported floor openings and add late repairs to the native spatial grid. |
 | Navigation | ProtectRoutes | 1 | Enable task, partial route and cross-deck progress protection, including dependent route retries. |
 | Navigation | WarpFailureLimit | 0 | Use -1 for native recovery, 0 to block ordinary failure warps, or a positive number for the failure count before a warp. |
 | Navigation | LocalWarpRecovery | 1 | For off-mesh recovery with WarpFailureLimit active, prefer a verified nearby landing over a farther native one. |
@@ -77,7 +74,7 @@ The .inl files share the enclosing translation unit. [Global retry](src/search/g
 [Settings](src/config/settings.inl) reads the INI next to the DLL at startup. [Feature mapping](src/config/features.h) expands the public switches for both builds. The release compiler excludes the recorder, snapshot writer, width preview, Dev overrides and experimental search code.
 
 - [Release](config/release.ini) exposes the settings above. Low obstacle filtering and floor opening repair remain independent.
-- [Dev](config/dev.ini) adds Features, Experimental and Diagnostics. Features can narrow a group. Turning off RepairWalkableSurfaces disables early repair and both goal corrections. Turning off ProtectRoutes disables partial protection, renewal, rejoining and mesh revalidation. Local recovery requires an active warp policy. Hook validation still applies.
+- [Dev](config/dev.ini) adds Features, Experimental and Diagnostics. Features can narrow a group. Turning off RepairWalkableSurfaces disables early and late repairs and their spatial indexing. Turning off ProtectRoutes disables partial protection, renewal, rejoining and mesh revalidation. Local recovery requires an active warp policy. Hook validation still applies.
 - The supplied Dev INI preserves both v79 experiments. To compare against Release, use identical Navigation and Sandbox values, leave Features at 1 and set both Experimental keys to 0. Logging can still affect timing. See the [diagnostics guide](diagnostics/README.md).
 
 ## Build and test

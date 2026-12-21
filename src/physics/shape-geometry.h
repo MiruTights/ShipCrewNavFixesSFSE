@@ -10,8 +10,6 @@ using P = FloorOverlap::P;
 /** @brief Transform used to place a collision shape. */
 using M = HavokTransform::Matrix;
 inline bool enabled = false, repairSurfaces = false;
-/** @brief Incremental native indexing of verified floor repairs during finalization. */
-inline bool indexSurfaces = false;
 inline bool filterByShape = false, repairBeforeComponents = false;
 
 /** @brief World and body identity used to reject stale geometry. */

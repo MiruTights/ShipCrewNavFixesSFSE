@@ -80,8 +80,7 @@ void apply(const std::filesystem::path &path)
     if (path.empty())
         return;
     auto on = [&](const wchar_t *key) { return GetPrivateProfileIntW(L"Navigation", key, 1, path.c_str()) == 1; };
-    auto f = CrewConfig::expand(on(L"RepairWalkableSurfaces"), on(L"ProtectRoutes"),
-                                on(L"CorrectSurfaceGoal"));
+    auto f = CrewConfig::expand(on(L"RepairWalkableSurfaces"), on(L"ProtectRoutes"));
 #ifdef CREW_DEV
     f = CrewConfig::overrides(
         f, [&](const wchar_t *key) { return GetPrivateProfileIntW(L"Features", key, 1, path.c_str()) == 1; });
@@ -95,8 +94,6 @@ void apply(const std::filesystem::path &path)
     FloorOverlap::stepCm = 12;
     Geometry::filterByShape = on(L"FilterLowObstacles");
     Geometry::repairSurfaces = f.repair;
-    Geometry::indexSurfaces = f.repair && on(L"IndexRepairedSurfaces");
-    SurfaceGoal::correctStart = f.repair && on(L"CorrectSurfaceStart");
     Geometry::repairBeforeComponents = f.beforeComponents;
     PhysicalSupport::enabled = Geometry::enabled = Geometry::filterByShape || Geometry::repairSurfaces;
     taskEnabled = f.protect;
@@ -109,8 +106,6 @@ void apply(const std::filesystem::path &path)
     branchProgress = adaptiveEdges = globalPortalRetry = true;
     RetryHistory::sequential = f.sequential;
     sameDeckEnabled = bridgeEnabled = projectedEnabled = wideApproach = true;
-    SurfaceGoal::enabled = f.correctGoal;
-    SurfaceGoal::allowFull = f.correctFull;
     frontierTrials = 8;
     frontierEnabled = sequentialEnabled = directEnabled = true;
     earlyEnabled = retryEarly = true;

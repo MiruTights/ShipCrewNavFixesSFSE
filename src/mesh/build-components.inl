@@ -22,7 +22,8 @@ bool verifySurfaceSupport(const Geometry::SurfaceProof &);
 void WeldCombinedMesh(std::uintptr_t mesh, void *context, bool finalPass,
                       const std::vector<Geometry::SurfaceProof> *proofs = nullptr);
 
-/** @brief Floor opening prepared for repair before connectivity is calculated. */
+#ifdef CREW_PROBE
+/** @brief Track early repairs only for the post-finalization link audit. */
 struct EarlyRepair
 {
     void *context{};
@@ -30,6 +31,7 @@ struct EarlyRepair
     std::vector<Geometry::SurfaceProof> proofs;
 };
 thread_local EarlyRepair earlyRepair;
+#endif
 
 /**
  * @brief Insert supported faces before the engine assigns component identifiers.
@@ -63,7 +65,9 @@ void HookComponents(void *context, void *meshSlot, void *output)
         {
         }
     }
+#ifdef CREW_PROBE
     earlyRepair = {};
+#endif
     if (hasMesh && g_weldSeamEdges && Geometry::repairBeforeComponents)
         RepairBeforeComponents(context, mesh);
     reinterpret_cast<ComponentFn>(g_image + kComponents.original)(context, meshSlot, output);

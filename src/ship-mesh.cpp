@@ -8,7 +8,6 @@
 #include "physics/havok-transform.h"
 #include "physics/physical-support.h"
 #include "physics/shape-geometry.h"
-#include "smoothing/surface-goal.h"
 #include "mesh/floor-openings.h"
 #include "routes/route-options.h"
 #include "mesh/seam-weld.h"
@@ -69,52 +68,6 @@ namespace
 } // namespace
 namespace ShipMesh
 {
-/**
- * @brief Verify a floor opening against physical evidence retained during assembly.
- *
- * @param actor Actor reference address.
- * @param cabin Expected interior cell identifier.
- * @param goal Requested position on the repaired floor.
- * @param[out] proof Physical evidence for the selected surface.
- */
-bool HasSurfaceSupport(uintptr_t actor, unsigned cabin, Geometry::P goal, Geometry::SurfaceProof &proof) noexcept
-{
-    using namespace ShipPhysics;
-    try
-    {
-        if (active || !actor || !cabin)
-            return false;
-        Batch now{};
-        now.physicsActor = actor;
-        now.physicsCell = ptr(actor, 0xb0);
-        if (!now.physicsCell || field<unsigned>(now.physicsCell, 0x28) != cabin)
-            return false;
-        {
-            std::lock_guard lock(surfaceMutex);
-            if (surfaceCabin != now.physicsCell)
-                return false;
-            auto i = std::ranges::find_if(
-                surfaceProofs, [&](const auto &p) { return SurfacePolicy::covers(p.center, p.half, goal); });
-            if (i == surfaceProofs.end())
-                return false;
-            proof = *i;
-        }
-        now.physicsWorld = lookupPhysicsWorld(now.physicsCell);
-        if (!now.physicsWorld)
-            return false;
-        now.bodyInterface = ptr(now.physicsWorld, 0x50) + 0x20;
-        now.bodyTable = ptr(now.bodyInterface, 0x18);
-        now.bodyCount = field<unsigned>(now.bodyInterface, 0x20);
-        if (!now.bodyTable || !now.bodyCount)
-            return false;
-        return verifySurfaceSupport(proof, &now);
-    }
-    catch (...)
-    {
-        return false;
-    }
-}
-
 /**
  * @brief Stage mesh callbacks and flag unavailable optional systems before publication.
  *

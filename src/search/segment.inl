@@ -53,8 +53,6 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
     }
     if (g_segmentState.prefixPlan)
         ProgressiveSmoothing::finish(pending, context, found);
-    if (g_segmentState.surfaceCandidate)
-        SurfaceGoal::finish(pending, context, found);
     TrackMesh(pending);
 
     if ((taskEnabled) && found && pending.serial && g_segmentState.routeMesh && g_segmentState.routeSmoothed &&
