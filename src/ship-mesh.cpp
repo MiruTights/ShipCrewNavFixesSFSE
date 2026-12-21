@@ -18,6 +18,7 @@
 #include "physics/pack-geometry.h"
 #include <mutex>
 #include "SFSE/SFSE.h"
+#include "runtime/installation.h"
 #include "runtime/native-adapter.h"
 #include <Windows.h>
 #ifdef CREW_PROBE
@@ -114,19 +115,19 @@ bool HasSurfaceSupport(uintptr_t actor, unsigned cabin, Geometry::P goal, Geomet
 }
 
 /**
- * @brief Validate assembly hook sites and install the supported mesh callbacks.
+ * @brief Stage mesh callbacks and flag unavailable optional systems before publication.
  *
  * @param image Loaded game image base.
  * @param trampoline SFSE trampoline used to allocate the patch.
  * @param seamOverlap Maximum covered seam overlap in meters.
  */
-void Install(std::uintptr_t image, REL::Trampoline &trampoline, double seamOverlap)
+bool Prepare(std::uintptr_t image, Startup::Plan &trampoline, double seamOverlap)
 {
     g_maxSeamOverlapMeters = seamOverlap;
     g_image = image;
     if (trampoline.free_size() < 512 || !Matches(kComponents) || !Matches(kFinalize))
     {
-        return;
+        return LoadError::fail("Mesh assembly: component or finalization site unavailable.");
     }
     std::uintptr_t growAdapter = 0;
     g_weldSeamEdges = Matches(kNativeTriangleAppend) &&
@@ -135,9 +136,13 @@ void Install(std::uintptr_t image, REL::Trampoline &trampoline, double seamOverl
                       Matches(kGrowTriangleArray + 0x13, kTriangleArrayGrowLayout) &&
                       Read(g_image + kTriangleArrayAllocator + sizeof(std::uintptr_t), growAdapter) &&
                       growAdapter == g_image + AL::at<36017>;
+    if (!g_weldSeamEdges)
+        return LoadError::fail("Mesh assembly: seam welding checks failed (triangle append or allocator).");
     trampoline.write_call<5>(g_image + kComponents.call, HookComponents);
     trampoline.write_call<5>(g_image + kFinalize.call, HookFinalize);
     g_enableNeighborWrites = InstallNeighborWriteHook(trampoline);
+    if (!g_enableNeighborWrites)
+        return LoadError::fail("Mesh assembly: neighbor interception could not be prepared.");
     g_enableCoveredContext = g_enableNeighborWrites && Matches(kClearCoveredNeighbor) &&
                              Matches(AL::at<134503, 0xB3B>, kPlaneToleranceLoad) &&
                              Matches(AL::at<134503, 0xB9C>, kPlaneFrameLoad) &&
@@ -177,6 +182,10 @@ void Install(std::uintptr_t image, REL::Trampoline &trampoline, double seamOverl
         trampoline.write_call<5>(g_image + kCollisionCollectorChild.call, HookCollisionCollection);
     }
     g_repairReciprocalLinks = g_enableCoveredContext && Matches(kTransferNeighbor1) && Matches(kTransferNeighbor2);
+    if (!g_repairReciprocalLinks)
+        trampoline.warn("Reciprocal link repair unavailable: neighbor transfer mismatch.");
+    if (!g_includeStaticPanels)
+        trampoline.warn("Static panel and PackIn processing unavailable: obstacle or collector mismatch.");
     float upperAllowance = 0;
     const bool verifiedCandidates =
         trampoline.free_size() >= 14 && Matches(kCutCandidates) &&
@@ -195,14 +204,17 @@ void Install(std::uintptr_t image, REL::Trampoline &trampoline, double seamOverl
                    g_packYaw);
 #endif
 #ifdef CREW_PROBE
-    ReleaseProbe::record("PROBE_READY weld=%d links=%d height=%d panels=%d packs=%d yaw=%d",
-                       int(g_weldSeamEdges), int(g_repairReciprocalLinks), int(g_filterCutHeight),
-                       int(g_finalizePanels), int(g_packGeometry), int(g_packYaw));
+    ReleaseProbe::record("PROBE_READY weld=%d links=%d height=%d panels=%d packs=%d yaw=%d", int(g_weldSeamEdges),
+                         int(g_repairReciprocalLinks), int(g_filterCutHeight), int(g_finalizePanels),
+                         int(g_packGeometry), int(g_packYaw));
     ReleaseProbe::flush();
 #endif
+    if (!g_filterCutHeight && (Geometry::filterByShape || g_finalizePanels))
+        trampoline.warn("Cut height adjustment unavailable: candidate or height reference mismatch.");
     if (g_filterCutHeight || (g_finalizePanels && verifiedCandidates))
     {
         trampoline.write_call<5>(g_image + kCutCandidates.call, HookCutCandidates);
     }
+    return true;
 }
 } // namespace ShipMesh

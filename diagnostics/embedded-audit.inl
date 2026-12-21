@@ -35,7 +35,7 @@ template <unsigned Offset> Addr traceCopy(Addr out, Addr source)
  * @tparam Offset Relative offset from the update function.
  * @param tramp SFSE trampoline for the Dev build.
  */
-template <unsigned Offset> bool attach(REL::Trampoline &tramp)
+template <unsigned Offset> bool attach(Startup::Plan &tramp)
 {
     constexpr CallSite site{AL::at<103708, Offset>, AL::at<133604>};
     if (tramp.free_size() < 16 || !Matches(site))

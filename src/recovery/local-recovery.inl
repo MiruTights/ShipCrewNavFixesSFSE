@@ -265,7 +265,7 @@ Addr copyTarget(Addr out, Addr source)
  * @param enabled Enable local recovery for eligible warps.
  * @param radius Maximum local search distance in meters.
  */
-void install(REL::Trampoline &tramp, bool enabled, float radius)
+void install(Startup::Plan &tramp, bool enabled, float radius)
 {
     if (!Warp::ready || !enabled)
         return;

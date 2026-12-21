@@ -24,7 +24,7 @@ bool WriteDisplacement(std::uint8_t *field, std::uintptr_t next, std::uintptr_t 
  *
  * @param trampoline SFSE trampoline used to allocate the patch.
  */
-bool InstallNeighborWriteHook(REL::Trampoline &trampoline)
+bool InstallNeighborWriteHook(Startup::Plan &trampoline)
 {
     const auto resume = kNeighborWrite + kOriginalNeighborWrites.size();
     if (!Matches(kFinalCut) || !Matches(kNeighborSetter, kNeighborSetterFrame) ||
@@ -69,12 +69,7 @@ bool InstallNeighborWriteHook(REL::Trampoline &trampoline)
     {
         return false;
     }
-    REL::WriteSafe(site, entry.data(), entry.size());
-    if (!Matches(kNeighborWrite, entry))
-    {
-        return false;
-    }
-    FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<const void *>(site), entry.size());
+    trampoline.batch.stage(site,kOriginalNeighborWrites,entry);
     trampoline.write_call<5>(g_image + kFinalCut.call, HookFinalCut);
     return true;
 }

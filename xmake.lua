@@ -1,6 +1,7 @@
 includes(os.getenv("COMMONLIBSF_ROOT") or "lib/commonlibsf")
 set_project("Mosher_ShipCrewNavFixes")
-set_version(is_mode("releasedbg") and "0.5.79" or "0.5.1")
+local patch = is_mode("releasedbg") and 79 or 3
+set_version("0.5." .. patch)
 set_languages("c++23")
 set_warnings("allextra")
 add_rules("mode.release", "mode.releasedbg")
@@ -11,11 +12,17 @@ option("crew_probe")
 option_end()
 
 target("Mosher_ShipCrewNavFixes")
-    add_rules("commonlibsf.plugin", {
-        name = "Mosher_ShipCrewNavFixes",
-        author = "Mosher",
-        description = "Ship interior navigation and crew route fixes"
-    })
+    -- Own the SFSE version export so a dependency update cannot silently change compatibility.
+    add_deps("commonlibsf")
+    add_rules("commonlib.plugin")
+    add_defines("CREW_BUILD_PATCH=" .. patch)
+    on_load(function(target)
+        target:data_set("commonlib.plugin.config", {
+            name = "Mosher_ShipCrewNavFixes",
+            author = "Mosher",
+            description = "Ship interior navigation and crew route fixes"
+        })
+    end)
     add_defines("NOMINMAX", "WIN32_LEAN_AND_MEAN")
     if is_mode("release") and has_config("crew_probe") then
         add_defines("CREW_PROBE")

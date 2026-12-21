@@ -3,6 +3,7 @@
 #include "runtime/addresses.h"
 #include <REL/ID.h>
 #include <Windows.h>
+#include "runtime/load-error.h"
 namespace AL
 {
 /** @brief Resolve Address Library IDs and reject offsets outside the loaded game image. */
@@ -10,14 +11,15 @@ bool initialize() noexcept
 {
     auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     if (!base)
-        return false;
+        return LoadError::fail("Cannot locate the game image (Win32 %lu).", GetLastError());
     auto dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
     auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64 *>(base + dos->e_lfanew);
     for (size_t i = 0; i < ids.size(); ++i)
     {
         auto rva = REL::ID(ids[i]).offset();
         if (!rva || rva >= nt->OptionalHeader.SizeOfImage)
-            return false;
+            return LoadError::fail("Invalid Address Library ID %u, RVA 0x%llX.", ids[i],
+                                   static_cast<unsigned long long>(rva));
         offsets[i] = rva;
     }
     return true;

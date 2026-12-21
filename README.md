@@ -1,12 +1,16 @@
 # Ship Crew Nav Fixes
 
-Mosher_ShipCrewNavFixes 0.5.1 is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+Mosher_ShipCrewNavFixes 0.5.3 is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
 
 ## Requirements and installation
 
 Use the Steam runtime **1.16.244.0**, its matching SFSE and Address Library for SFSE Plugins. Install the ZIP with MO2 or copy the SFSE directory into the game's Data directory. Keep the DLL and INI together under SFSE/Plugins. Disable other builds of this plugin and any tracing plugins that patch the same code. Restart through SFSE and enter the ship from outside so its navigation mesh can be built again.
 
 Release has no quest, controls, external geometry catalog or route recorder. Other mods that patch these navigation functions can conflict.
+
+## Troubleshooting startup
+
+If the plugin reports a load failure, check Documents\My Games\Starfield\SFSE\Logs\Mosher_ShipCrewNavFixes-load-error.log. If the log folder is unavailable, check %TEMP% for the same file. Please include it with your sfse.log. Check the timestamp first. If the plugin loads with a warning, look for Mosher_ShipCrewNavFixes-load-warning.log in the same locations. It lists optional fixes skipped during startup or other installation warnings. A clean launch writes neither file and leaves older reports untouched.
 
 ## What changes
 

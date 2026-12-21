@@ -1,4 +1,5 @@
 #pragma once
+#include "runtime/crew-tls.h"
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -6,7 +7,7 @@
 
 namespace RadiusSourceStub
 {
-// Windows x64 TEB.TlsSlots[64]. The installer refuses expansion slots.
+
 /**
  * @brief Emit the machine instructions for applying the smoothing radius at its source.
  *
@@ -33,8 +34,7 @@ inline std::vector<std::uint8_t> Build(const std::array<std::uint8_t, 8> &origin
         emit({0x50, 0x48, 0x83, 0xEC, 0x08}); // save RAX, reserve a scalar
     else
         emit({0x9C, 0x50}); // save flags and RAX
-    emit({0x65, 0x48, 0x8B, 0x04, 0x25});
-    value(std::uint32_t(0x1480 + 8 * tlsSlot));
+    CrewTls::load(c, tlsSlot);
     emit({0x85, 0xC0, 0x0F, 0x84}); // test eax,eax ignores the ship marker
     const auto branch = c.size();
     value(std::int32_t(0));

@@ -240,7 +240,7 @@ bool decide(Addr agent, Addr input) noexcept
  * @param failureLimit Configured failure count, zero to block ordinary warps or negative for native
  *     behavior.
  */
-bool install(REL::Trampoline &tramp, int failureLimit)
+bool install(Startup::Plan &tramp, int failureLimit)
 {
     limit = failureLimit;
     if (limit < 0)
@@ -251,6 +251,8 @@ bool install(REL::Trampoline &tramp, int failureLimit)
     homeLookup = (g_base + AL::at<102957>);
     releaseRef = (g_base + AL::at<38742>);
     const auto site = fn + 0x151;
+    constexpr auto original =
+        WarpPolicy::Block{0x3b, 5, 0x61, 0xec, 0xe4, 3, 0x73, 9, 0x80, 0xbb, 0xa8, 0, 0, 0, 0, 0x74, 0x54};
     unsigned stock{};
     unsigned char enabled{};
     int disp{};
@@ -259,8 +261,7 @@ bool install(REL::Trampoline &tramp, int failureLimit)
         Ptr(table + 0x38) != (g_base + AL::at<103716>) ||
         !Matches(fn - g_base + 0x145,
                  std::array<uint8_t, 12>{0xff, 0x83, 0x9c, 0, 0, 0, 0x8b, 0x83, 0x9c, 0, 0, 0}) ||
-        !Matches(site - g_base, WarpPolicy::Block{0x3b, 5, 0x61, 0xec, 0xe4, 3, 0x73, 9, 0x80, 0xbb, 0xa8, 0, 0, 0,
-                                                  0, 0x74, 0x54}) ||
+        !Matches(site - g_base, original) ||
         !Matches(site - g_base + 17, std::array<uint8_t, 4>{0xc5, 0xf8, 0x10, 0x0d}) ||
         !Matches(site - g_base + 0x61, std::array<uint8_t, 8>{0xff, 0x50, 0x38, 0x90, 0x48, 0x8b, 0x4d, 0xe8}) ||
         !Matches(homeLookup - g_base,
@@ -278,11 +279,8 @@ bool install(REL::Trampoline &tramp, int failureLimit)
         return false;
     auto callback = &decide;
     std::memcpy(reinterpret_cast<void *>(cell), &callback, sizeof(callback));
-    if (!REL::WriteSafe(site, patch.data(), patch.size()))
-        return false;
-    FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void *>(site), patch.size());
-    ready = Matches(site - g_base, patch);
-
+    tramp.batch.stage(site, original, patch);
+    ready = true;
     return ready;
 }
 } // namespace Warp
