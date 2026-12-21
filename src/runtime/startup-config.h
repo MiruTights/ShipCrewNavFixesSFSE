@@ -34,7 +34,8 @@ const char *ReadLibrary(const std::filesystem::path &file, CrewVersion::Version 
 /** @brief Resolve, verify and publish the one startup snapshot.
  * @param mode Explicit provider selection.
  * @param game Version obtained from the live SFSE interface.
+ * @param[out] stage Last attempted initialization step for the compatibility report.
  * @param ini Absolute INI path for selecting the sibling database.
  */
-bool Initialize(Mode mode, CrewVersion::Version game, const std::filesystem::path &ini);
+bool Initialize(Mode mode, CrewVersion::Version game, const std::filesystem::path &ini, const char *&stage);
 } // namespace CrewRuntime

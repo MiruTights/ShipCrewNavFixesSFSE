@@ -7,11 +7,12 @@
 
 /** @brief Prepare the stock release configuration in an offline process.
  * @param argc Argument count.
- * @param argv Game EXE and matching address export, followed optionally by "conflict".
+ * @param argv Game EXE and matching V5 database or address export, then an optional scenario and "static" or
+ * "dynamic".
  */
 int wmain(int argc, wchar_t **argv)
 {
-    if (argc != 3 && argc != 4)
+    if (argc < 3 || argc > 5)
         return 2;
     std::ifstream input(std::filesystem::path(argv[1]), std::ios::binary);
     IMAGE_DOS_HEADER dos{};
@@ -44,28 +45,76 @@ int wmain(int argc, wchar_t **argv)
         if (!input.read(reinterpret_cast<char *>(data + s.VirtualAddress), s.SizeOfRawData))
             return 3;
     }
-    std::ifstream table{std::filesystem::path(argv[2])};
-    unsigned id;
-    uint64_t va;
-    while (table >> std::dec >> id >> std::hex >> va)
+    const std::filesystem::path database(argv[2]);
+    if (database.extension() == L".bin")
     {
-        auto pos = std::ranges::find(AL::ids, id);
-        if (pos != AL::ids.end())
-            AL::offsets[pos - AL::ids.begin()] = va - g_base;
+        unsigned failed{};
+        if (auto why = CrewRuntime::ReadLibrary(database, CrewVersion::game, AL::offsets, failed))
+        {
+            fprintf(stderr, "database: %s (ID %u)\n", why, failed);
+            return 3;
+        }
     }
-    if (!AL::resolve(data, size, AL::registry))
+    else
+    {
+        std::ifstream table{database};
+        unsigned id;
+        uint64_t va;
+        while (table >> std::dec >> id >> std::hex >> va)
+        {
+            auto pos = std::ranges::find(AL::ids, id);
+            if (pos != AL::ids.end())
+                AL::offsets[pos - AL::ids.begin()] = va - g_base;
+        }
+    }
+    const auto scenario = argc >= 4 ? std::wstring_view(argv[3]) : L"clean";
+    const bool conflict = scenario == L"conflict";
+    const bool optional = scenario == L"optional";
+    using namespace CrewRuntime;
+    auto mode = argc == 5 && std::wstring_view(argv[4]) == L"static" ? Mode::Static : Mode::Dynamic;
+    const auto entries = AL::offsets;
+    Environment env{CrewVersion::game, data, size, entries};
+    auto resolve = [&]() {
+        if (const auto why = ValidateEntries(env))
+        {
+            fprintf(stderr, "invalid entry %s\n", why);
+            return false;
+        }
+        auto provider = Create(mode, env);
+        if (!provider || !provider->Initialize())
+            return false;
+        if (const auto why = Populate(*provider, env, AL::fixture))
+        {
+            fprintf(stderr, "invalid field %s\n", why);
+            return false;
+        }
+        return true;
+    };
+    if (!resolve())
         return 4;
     for (auto &r : AL::registry)
         if (!r.rva)
             return 4;
     auto settings = PluginSettings::load(std::filesystem::absolute("config/release.ini"));
-    const bool conflict = argc == 4 && std::wstring_view(argv[3]) == L"conflict";
-    const bool optional = argc == 4 && std::wstring_view(argv[3]) == L"optional";
     if (conflict || optional)
     {
         data[conflict ? AL::Sites::SetupA : AL::Sites::RetryMovement] = 0x90;
-        if (!AL::resolve(data, size, AL::registry))
+        if (!resolve())
             return 4;
+    }
+    if (scenario == L"layout")
+    {
+        data[AL::at<133990> + 15] = 0x24;
+        return resolve() ? 11 : 0;
+    }
+    if (scenario == L"report")
+    {
+        const std::string warnings;
+        CompatibilityReport report{true, true, true, env.game, 0x00020150, "simulation", warnings};
+        return report.write(std::filesystem::absolute("build/tests/report")) &&
+                       !report.write(std::filesystem::absolute("config/release.ini"))
+                   ? 0
+                   : 12;
     }
     DWORD old{};
     if (!VirtualProtect(data, size, PAGE_READONLY, &old))
@@ -73,6 +122,18 @@ int wmain(int argc, wchar_t **argv)
     REL::Trampoline pool;
     pool.set_trampoline(data + size, Startup::budget(true, true, true, true, true, true));
     Startup::Plan plan{pool};
+    if (scenario == L"trampoline")
+    {
+        try
+        {
+            (void)plan.allocate(plan.free_size() + 1);
+        }
+        catch (const std::runtime_error &)
+        {
+            return plan.batch.pending().empty() ? 0 : 13;
+        }
+        return 14;
+    }
     if (!Startup::validateRoutes(settings.width))
     {
         if (conflict && plan.batch.pending().empty())

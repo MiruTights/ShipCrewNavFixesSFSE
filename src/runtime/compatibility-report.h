@@ -68,14 +68,15 @@ struct CompatibilityReport
                 out << "[Library]\nID RVA\n";
                 for (size_t i = 0; i < AL::ids.size(); ++i)
                     out << AL::ids[i] << " 0x" << std::hex << AL::offsets[i] << std::dec << '\n';
-                out << "[Sites]\nName Group ID ParentRVA Delta RVA TargetID Matches Result\n";
+                out << "[Sites]\nName Group ID ParentRVA Delta RVA TargetID ActualTargetRVA Matches Result\n";
                 auto row = [&](AL::Key key, const char *group, AL::Location loc, unsigned target) {
                     auto i = static_cast<unsigned>(key);
                     auto &m = AL::registry[i];
                     auto parent = AL::offsets[loc.slot];
                     out << AL::labels[i] << ' ' << group << ' ' << AL::ids[loc.slot] << " 0x" << std::hex << parent
                         << " 0x" << (m.rva ? m.rva - parent : 0) << " 0x" << m.rva << std::dec << ' ' << target
-                        << ' ' << m.candidates << ' '
+                        << " 0x" << std::hex << (m.rva ? m.actualTarget : 0) << std::dec << ' ' << m.candidates
+                        << ' '
                         << (m.rva              ? "Validated"
                             : m.candidates > 1 ? "Ambiguous"
                                                : "Unavailable")

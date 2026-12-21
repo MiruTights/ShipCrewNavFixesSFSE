@@ -4,7 +4,7 @@ Baseline v0.5.3 (6df37f3), Steam x64 1.16.244.0. Candidate 1.16.236.0 has only b
 
 ## Experimental implementation on 1.16.244.0
 
-The shipping DLL still authorizes only Steam 1.16.244.0. The comparison tool accepts an older 1.16.236.0 executable in read-only mode. Neither an offsets export nor a clean scan establishes ABI compatibility.
+The default static profile authorizes only Steam 1.16.244.0. See the [0.6.0 provider audit](provider-audit.md) for the opt-in scanner and remaining ABI risks. The comparison tool accepts an older 1.16.236.0 executable in read-only mode. Neither an offsets export nor a clean scan establishes ABI compatibility.
 
 ### How resolution works
 

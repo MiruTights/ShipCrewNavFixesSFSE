@@ -246,7 +246,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
                                                 sfse->SFSEVersion(),
                                                 "runtime preflight",
                                                 plan.warnings};
-        if (!CrewRuntime::Initialize(*mode, game, ini))
+        if (!CrewRuntime::Initialize(*mode, game, ini, report.stage))
             return false;
         report.resolved = true;
         report.stage = "SFSE trampoline";

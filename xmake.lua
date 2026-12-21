@@ -58,6 +58,6 @@ target("crew-dry-run")
     add_defines("NOMINMAX", "WIN32_LEAN_AND_MEAN")
     add_includedirs("src")
     add_files("tests/runtime/dry-run.cpp", "src/ship-mesh.cpp", "src/mesh/seam-weld.cpp",
-              "src/runtime/addresses.cpp", "src/runtime/resolver.cpp",
+              "src/runtime/addresses.cpp", "src/runtime/library.cpp", "src/runtime/resolver.cpp",
               "src/runtime/providers/provider-factory.cpp", "src/runtime/address-validator.cpp")
 target_end()

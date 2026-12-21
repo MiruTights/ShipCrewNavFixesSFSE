@@ -342,6 +342,7 @@ bool resolve(const uint8_t *base, size_t size, Registry &result, const Offsets &
                 continue;
             ++hit.candidates;
             hit.rva = op.rva;
+            hit.actualTarget = op.target;
             hit.size = (std::min)(hit.bytes.size(), fn.end - op.rva);
             std::memcpy(hit.bytes.data(), base + hit.rva, hit.size);
         }

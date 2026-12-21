@@ -43,6 +43,7 @@ struct Match
     std::array<std::uint8_t, 32> bytes{};
     std::size_t size{};
     unsigned candidates{};
+    std::uintptr_t actualTarget{}; // Decoded destination for the dynamic report.
 };
 /** @brief Symbol names are emitted in the failure report even when no address was found. */
 inline constexpr const char *labels[] = {

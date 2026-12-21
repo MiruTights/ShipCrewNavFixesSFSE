@@ -1,12 +1,18 @@
 # Ship Crew Nav Fixes
 
-Mosher_ShipCrewNavFixes 0.5.7 (experimental) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+Mosher_ShipCrewNavFixes 0.6.0-alpha (experimental) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
 
 ## Requirements and installation
 
 Use the Steam runtime **1.16.244.0**, its matching SFSE and Address Library for SFSE Plugins. Install the ZIP with MO2 or copy the SFSE directory into the game's Data directory. Keep the DLL and INI together under SFSE/Plugins. Disable other builds of this plugin and any tracing plugins that patch the same code. Restart through SFSE and enter the ship from outside so its navigation mesh can be built again.
 
 Release has no quest, controls, external geometry catalog or route recorder. Other mods that patch these navigation functions can conflict.
+
+## Experimental compatibility
+
+The only approved profile is Steam 1.16.244.0. Both modes require a matching SFSE and V5 Address Library. Mode 1 always scans, even on an approved runtime. Neither mode switches to the other on failure. Unknown builds can still have incompatible native structures. Use a separate save for testing.
+
+Mode 1 writes Mosher_ShipCrewNavFixes_Compatibility.log in the SFSE log directory or, if unavailable, %TEMP%. Check its timestamp, status, last stage and warnings. SFSE may reject the DLL before it can read the INI or create a report. See the [provider audit](docs/provider-audit.md) for limits and tests.
 
 ## Troubleshooting startup
 
@@ -27,6 +33,7 @@ Restart the game after changing the INI. Switches use 1 for enabled and 0 for di
 
 | Section | Setting | Default | Purpose |
 | --- | --- | --- | --- |
+| Compatibility | CrossVersionMode | 0 | 0 requires an approved runtime profile. 1 opts into dynamic discovery on every launch. |
 | Navigation | MaxSeamOverlapMeters | 0.05 | Maximum covered overlap in meters (0 to 0.05). Zero retains straight seam welding. No gap filling. |
 | Navigation | MaxMinimumEdgeWidthMeters | 0.20 | Cap on minimum edge width in meters. Zero skips the width patches. This does not resize actor collision. |
 | Navigation | FilterLowObstacles | 1 | Use live physics to identify low objects before cutting the mesh. |
