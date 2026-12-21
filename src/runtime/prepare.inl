@@ -285,6 +285,9 @@ void prepareDiagnostics(Plan &trampoline)
 void startDiagnostics(const std::filesystem::path &ini, float cap)
 {
 #ifdef CREW_PROBE
+    ReleaseProbe::record("GLASS_CONFIG repair=%d index=%d startRetry=%d goalRetry=%d fullGoalRetry=%d",
+                         int(Geometry::repairSurfaces), int(Geometry::indexSurfaces),
+                         int(SurfaceGoal::correctStart), int(SurfaceGoal::enabled), int(SurfaceGoal::allowFull));
     ReleaseProbe::record("SEARCH_READY graph=%.3f filter=%.3f mode2=%.3f flagged=%d fallback=%d "
                          "direct=%d arc=%d task=%d partial=%d",
                          g_edgeWidthCap, g_requestFilterWidthCap, FilterWidth::cap2, int(cap > 0), int(cap > 0),

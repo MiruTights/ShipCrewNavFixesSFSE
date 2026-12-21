@@ -80,7 +80,8 @@ void apply(const std::filesystem::path &path)
     if (path.empty())
         return;
     auto on = [&](const wchar_t *key) { return GetPrivateProfileIntW(L"Navigation", key, 1, path.c_str()) == 1; };
-    auto f = CrewConfig::expand(on(L"RepairWalkableSurfaces"), on(L"ProtectRoutes"));
+    auto f = CrewConfig::expand(on(L"RepairWalkableSurfaces"), on(L"ProtectRoutes"),
+                                on(L"CorrectSurfaceGoal"));
 #ifdef CREW_DEV
     f = CrewConfig::overrides(
         f, [&](const wchar_t *key) { return GetPrivateProfileIntW(L"Features", key, 1, path.c_str()) == 1; });

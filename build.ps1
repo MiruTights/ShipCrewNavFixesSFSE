@@ -42,8 +42,13 @@ try {
         if (!$dev -and ($ascii.Contains('EMBED_') -or $ascii.Contains('STUCK_START') -or $ascii.Contains('CrewNav79'))) {
             throw "$variant contains Dev diagnostics."
         }
+        foreach ($key in @('RepairWalkableSurfaces', 'IndexRepairedSurfaces', 'CorrectSurfaceStart', 'CorrectSurfaceGoal')) {
+            if (!$wide.Contains($key) -or !(Select-String -LiteralPath $ini -Pattern "^$key=[01]$" -Quiet)) {
+                throw "$variant missing surface setting $key."
+            }
+        }
         $devKeys = @(
-            'RepairBeforeComponents', 'CorrectSurfaceGoal', 'CorrectDisplacedFullGoal',
+            'RepairBeforeComponents', 'CorrectDisplacedFullGoal',
             'PartialProgress', 'RenewProtection', 'RejoinRoute', 'RevalidateMesh',
             'ExtendWanderProgress', 'AvoidSlopeEndpoints', 'ProgressiveSmoothing', 'SequentialPortalRetry',
             'IndependentPortalRetry', 'PreserveFullChainForProgressive',

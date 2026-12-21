@@ -1,6 +1,6 @@
 # Ship Crew Nav Fixes
 
-Mosher_ShipCrewNavFixes 0.5.5 (experimental) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+Mosher_ShipCrewNavFixes 0.5.6 (experimental) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
 
 ## Requirements and installation
 
@@ -30,9 +30,10 @@ Restart the game after changing the INI. Switches use 1 for enabled and 0 for di
 | Navigation | MaxSeamOverlapMeters | 0.05 | Maximum covered overlap in meters (0 to 0.05). Zero retains straight seam welding. No gap filling. |
 | Navigation | MaxMinimumEdgeWidthMeters | 0.20 | Cap on minimum edge width in meters. Zero skips the width patches. This does not resize actor collision. |
 | Navigation | FilterLowObstacles | 1 | Use live physics to identify low objects before cutting the mesh. |
-| Navigation | RepairWalkableSurfaces | 1 | Repair supported floor openings and enable goal correction on repaired surfaces. |
+| Navigation | RepairWalkableSurfaces | 1 | Repair supported floor openings independently of route retries. |
 | Navigation | IndexRepairedSurfaces | 1 | Extend the native spatial grid for late repairs. Requires RepairWalkableSurfaces. |
-| Navigation | CorrectSurfaceStart | 1 | Retry a displaced start on a verified repair. Keep only a shorter complete route to the same goal. Requires RepairWalkableSurfaces. |
+| Navigation | CorrectSurfaceGoal | 0 | Retry displaced destinations on repaired floors, including complete routes. Requires RepairWalkableSurfaces. |
+| Navigation | CorrectSurfaceStart | 0 | Retry a displaced start on a verified repair. Keep only a shorter complete route to the same goal. Requires RepairWalkableSurfaces. |
 | Navigation | ProtectRoutes | 1 | Enable task, partial route and cross-deck progress protection, including dependent route retries. |
 | Navigation | WarpFailureLimit | 0 | Use -1 for native recovery, 0 to block ordinary failure warps, or a positive number for the failure count before a warp. |
 | Navigation | LocalWarpRecovery | 1 | For off-mesh recovery with WarpFailureLimit active, prefer a verified nearby landing over a farther native one. |
