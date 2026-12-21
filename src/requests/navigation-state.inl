@@ -50,7 +50,7 @@ namespace EarlyPlan
  * 1. Captured request and actor context.
  */
 void Submitted(const Pending &) noexcept;
-}
+} // namespace EarlyPlan
 
 /** @brief Copied geometry used by search and smoothing for one mesh. */
 struct DeckSnapshot
@@ -70,7 +70,7 @@ namespace ExpandedSearch
 {
 /** @brief Prepared result of an expanded graph search. */
 struct Prepared;
-}
+} // namespace ExpandedSearch
 namespace ProgressiveSmoothing
 {
 /** @brief Deferred prefix for progressive smoothing. */
@@ -91,7 +91,7 @@ namespace SurfaceGoal
 {
 /** @brief Deferred route to a corrected surface goal. */
 struct Candidate;
-inline bool enabled = false, allowFull = false;
+inline bool enabled = false, allowFull = false, correctStart = false;
 
 /**
  * @brief Try a corrected goal on a physically supported surface.

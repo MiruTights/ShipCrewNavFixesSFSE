@@ -23,5 +23,13 @@ int main()
     assert(reject66(1, true, true, .25f, 0, 0));
     assert(reject66(0, true, true, 2, std::numeric_limits<float>::quiet_NaN(), 0));
     assert(reject66(1, true, true, std::numeric_limits<float>::infinity(), 0, 0));
-    puts("v66: 14 publication checks OK");
+    // A displaced start may produce a complete route that doubles back across the room.
+    using SurfacePolicy::improvesStart;
+    assert(improvesStart(6.7f, 2.2f, .1f, .01f));
+    assert(!improvesStart(2.5f, 2.25f, .1f, .01f));
+    assert(!improvesStart(6.7f, 2.2f, .26f, .01f));
+    assert(!improvesStart(6.7f, 2.2f, .1f, .13f));
+    assert(!improvesStart(6.7f, std::numeric_limits<float>::quiet_NaN(), .1f, .01f));
+    assert(!improvesStart(std::numeric_limits<float>::infinity(), 2.2f, .1f, .01f));
+    puts("Surface publication: 14 goal and 6 start checks OK");
 }

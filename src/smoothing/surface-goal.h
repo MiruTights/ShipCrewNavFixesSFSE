@@ -57,6 +57,18 @@ inline bool matches(const std::vector<SeamWeld::Triangle> &f, const std::vector<
     return true;
 }
 
+/** @brief Reject stale starts and unhelpful detours before swapping a complete native route.
+ * @param oldLength Length of the original detailed route in metres.
+ * @param newLength Length after correcting the start triangle.
+ * @param startGap Distance from the actor's requested start to the first native waypoint.
+ * @param endGap Distance from the original route tail to the requested goal.
+ */
+inline bool improvesStart(float oldLength, float newLength, float startGap, float endGap) noexcept
+{
+    return std::isfinite(oldLength) && oldLength >= 0 && newLength >= 0 && newLength + .25f < oldLength &&
+           startGap >= 0 && startGap <= .25f && endGap >= 0 && endGap <= .12f;
+}
+
 /**
  * @brief Decide whether the request qualifies for goal correction.
  *

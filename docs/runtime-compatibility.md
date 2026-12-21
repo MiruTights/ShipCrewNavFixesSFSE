@@ -39,7 +39,13 @@ The baseline TSV is test data. Regenerate the catalog only after reviewing a new
 
 ### Recorded offline results
 
-* 244 matched 63 release sites, 3 Dev observers, 4 ReleaseProbe observers and 28 supporting checks. The extra two rows beyond the original 96 are GrowLayout and AllocatorJump.
+* 244 matched 63 release sites, 3 Dev observers, 4 ReleaseProbe observers and 30 supporting checks. Version 0.5.5 adds IndexRange and IndexBounds to the previous 98 checks.
+
+### Late floor repairs
+
+The component builder (133988) delegates an inclusive face range to 133989, which calls 133990 for bounds. Both call sites must resolve uniquely. Only a late append to a single component qualifies. The plugin checks grid storage and bounds, rejects previously indexed batches and asks the engine to insert the new range once. Coverage is measured by face ID across all buckets. It does not prove that every spatial query will choose that face.
+
+ReleaseProbe reports GLASS_INDEX during assembly and GLASS_START during routing. To isolate the fallback, disable IndexRepairedSurfaces and leave CorrectSurfaceStart enabled. Restart and re-enter the ship from outside between comparisons.
 * The release installer staged 63 patches without warnings. The required-site conflict stopped before staging. An optional early retry conflict left 62 staged patches and a warning.
 * These tests exercise address selection and preparation, not live SFSE initialization, execution of callbacks, interactions with other mods or movement. Those still require an in-game regression run.
 

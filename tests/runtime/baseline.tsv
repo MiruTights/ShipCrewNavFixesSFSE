@@ -96,3 +96,5 @@ SegmentVolume	135702	5AC	Release
 RequestWidth	135725	140	Release
 GrowLayout	123851	13	Check
 AllocatorJump	36017	4	Check
+IndexRange	133988	202	Check
+IndexBounds	133989	C0	Check

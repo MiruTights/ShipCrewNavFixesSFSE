@@ -94,6 +94,8 @@ void apply(const std::filesystem::path &path)
     FloorOverlap::stepCm = 12;
     Geometry::filterByShape = on(L"FilterLowObstacles");
     Geometry::repairSurfaces = f.repair;
+    Geometry::indexSurfaces = f.repair && on(L"IndexRepairedSurfaces");
+    SurfaceGoal::correctStart = f.repair && on(L"CorrectSurfaceStart");
     Geometry::repairBeforeComponents = f.beforeComponents;
     PhysicalSupport::enabled = Geometry::enabled = Geometry::filterByShape || Geometry::repairSurfaces;
     taskEnabled = f.protect;
@@ -137,8 +139,8 @@ void apply(const std::filesystem::path &path)
 double ReadSeamOverlap(const std::filesystem::path &ini)
 {
     wchar_t raw[32]{};
-    const auto size = GetPrivateProfileStringW(L"Navigation", L"MaxSeamOverlapMeters", L"0.05", raw, 32,
-                                               ini.c_str());
+    const auto size =
+        GetPrivateProfileStringW(L"Navigation", L"MaxSeamOverlapMeters", L"0.05", raw, 32, ini.c_str());
     if (!size || size >= 31)
         return 0;
     char text[32]{};
@@ -180,7 +182,8 @@ HookSettings load(const std::filesystem::path &ini)
         value[i] = raw[i] < 128 ? char(raw[i]) : '?';
     result.limit = len < 31 ? WarpPolicy::parse({value, len}) : -1;
     result.local = result.limit >= 0 && GetPrivateProfileIntW(L"Navigation", L"LocalWarpRecovery", 0, ini.c_str());
-    result.embedded = result.local && GetPrivateProfileIntW(L"Navigation", L"RecoverEmbeddedActors", 0, ini.c_str()) == 1;
+    result.embedded =
+        result.local && GetPrivateProfileIntW(L"Navigation", L"RecoverEmbeddedActors", 0, ini.c_str()) == 1;
     wchar_t text[64]{};
     GetPrivateProfileStringW(L"Navigation", L"LocalWarpRecoveryRadius", L"2.0", text, 64, ini.c_str());
     result.radius = Rescue::parseRadius(text);

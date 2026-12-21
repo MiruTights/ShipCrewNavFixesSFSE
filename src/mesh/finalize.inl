@@ -66,7 +66,19 @@ void HookFinalize(void *context)
         BuildContext::ErrorScope protectError;
         try
         {
-            WeldCombinedMesh(pass.batch.views.front() - 0x40, context, true, &physicsBatch.approved);
+            const auto mesh = pass.batch.views.front() - 0x40;
+            MeshArrays prior{};
+            const bool known = ReadArrays(mesh, false, prior);
+            WeldCombinedMesh(mesh, context, true, &physicsBatch.approved);
+            if (known)
+            {
+                [[maybe_unused]] const auto outcome =
+                    SurfaceIndex::extend(mesh, prior.triangleCount, physicsBatch.approved.size());
+#ifdef CREW_PROBE
+                ReleaseProbe::note("GLASS_INDEX pass=%llu first=%u result=%s", pass.buildGeneration,
+                                   prior.triangleCount, outcome);
+#endif
+            }
         }
         catch (...)
         {

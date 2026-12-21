@@ -181,7 +181,7 @@ int wmain(int argc, wchar_t **argv)
         ++seen;
     }
     assert(seen == AL::count && totals["Release"] == 63 && totals["Dev"] == 3 && totals["Probe"] == 4 &&
-           totals["Check"] == 28);
+           totals["Check"] == 30);
     printf("Compared %u sites, %u differences\n", seen, bad);
     if (!bad)
         negativeTests(image, size);

@@ -13,6 +13,8 @@ struct Candidate
     CorridorMemory::Verified witness;
     unsigned body;
     SurfacePolicy::P selected{};
+    bool fromGlass{};
+    float length{};
 
     /**
      * @brief Initialize storage for the corrected solution.
@@ -73,6 +75,33 @@ template <class T> struct Saved
     }
 };
 
+/** @brief Check that the same NPC is still on the supported surface as the request start.
+ * @param p Current bound request.
+ * @param proof Live Havok proof for the proposed start.
+ */
+bool stillOnSurface(const Pending &p, const Geometry::SurfaceProof &proof) noexcept
+{
+    unsigned form{};
+    SurfacePolicy::P pos{};
+    return p.actor && p.actorID && Read(p.actor + 0x28, form) && form == p.actorID && Read(p.actor + 0x8c, pos) &&
+           SurfacePolicy::covers(proof.center, proof.half, pos) && RouteGuard::Distance(pos, XYZ(p.start)) <= .35f;
+}
+
+/** @brief Sum native segments, including the trip from the actual request origin.
+ * @param origin Unprojected request start.
+ * @param points Native detailed waypoints.
+ */
+float routeLength(SurfacePolicy::P origin, const std::vector<RouteGuard::Point> &points)
+{
+    float length = 0;
+    for (const auto &point : points)
+    {
+        length += RouteGuard::Distance(origin, point);
+        origin = point;
+    }
+    return length;
+}
+
 /**
  * @brief Try a corrected endpoint without overwriting the original route.
  *
@@ -97,37 +126,57 @@ void trial(const Pending &p, void *context, const void *start, const void *goal,
     {
         Location a{}, b{};
         if (!Read(uintptr_t(goal), b) || !Valid(b) || !Valid(p.goal) || b.origin != UINT32_MAX ||
-            p.goal.origin != UINT32_MAX ||
-            !SurfacePolicy::eligible(RouteGuard::Distance(XYZ(b), XYZ(p.goal)), b.z - p.goal.z))
+            p.goal.origin != UINT32_MAX || !Valid(p.start))
+            return;
+        const float goalGap = RouteGuard::Distance(XYZ(b), XYZ(p.goal));
+        // Keep goal retries independent. A start correction must not silently accept a shifted goal.
+        const bool fromGlass = correctStart && p.start.origin == UINT32_MAX && goalGap <= .12f;
+        if (!fromGlass && (!enabled || !SurfacePolicy::eligible(goalGap, b.z - p.goal.z)))
             return;
         auto ctx = uintptr_t(context), out = Ptr(ctx + 0x40), ctl = uintptr_t(controls);
         unsigned existing{};
         if (!out || !Read(out + 0x90, existing) || existing || !s.routeMesh || !Read(uintptr_t(start), a) ||
-            !Valid(a) || a.origin != UINT32_MAX || !(RouteGuard::Distance(XYZ(a), XYZ(p.start)) <= .25f) ||
-            !(s.stockWidth > 0) || !triangles || !exclusions || !badNodes || !ctl || !g_smooth)
+            !Valid(a) || a.origin != UINT32_MAX || !(s.stockWidth > 0) || !triangles || !exclusions || !badNodes ||
+            !ctl || !g_smooth)
+            return;
+        const auto startGap = RouteGuard::Distance(XYZ(a), XYZ(p.start));
+        if (fromGlass ? !(startGap <= 3.f && std::abs(a.z - p.start.z) <= .12f) : !(startGap <= .25f))
             return;
         Geometry::SurfaceProof proof{};
-#ifdef CREW_PROBE
-        RouteProbe::log(p, "GLASS_PROJECT", "goal=%.3f,%.3f,%.3f selected=%.3f,%.3f,%.3f", p.goal.x, p.goal.y,
-                        p.goal.z, b.x, b.y, b.z);
-#endif
-        if (!ShipMesh::HasSurfaceSupport(p.actor, p.retry.cabin, XYZ(p.goal), proof))
+        const auto intended = fromGlass ? p.start : p.goal;
+        if (!ShipMesh::HasSurfaceSupport(p.actor, p.retry.cabin, XYZ(intended), proof) ||
+            (fromGlass && !stillOnSurface(p, proof)))
             return;
         auto mesh = s.routeMesh->stamp.mesh;
+        auto owner = Ptr(mesh + 0x198);
+        uint16_t first = UINT16_MAX, dest = UINT16_MAX;
+        if (owner != Ptr(uintptr_t(goal) + 16) || (fromGlass && owner != Ptr(uintptr_t(start) + 16)) ||
+            !Read(uintptr_t(start) + 0x20, first) || !Read(uintptr_t(goal) + 0x20, dest))
+            return;
         Smoothing::Session session{};
         auto *m = session.GetMesh(mesh);
-        if (!m || !m->valid || Ptr(mesh + 0x198) != Ptr(uintptr_t(goal) + 16))
+        if (!m || !m->valid)
             return;
-        auto col = ProjectedGoal::column(m->faces, m->vertices, XYZ(p.goal));
+        if (fromGlass && ProjectedGoal::surface(m->faces, m->vertices, first, XYZ(p.start), .02f))
+        {
+#ifdef CREW_PROBE
+            RouteProbe::log(p, "GLASS_START", "native=%u result=already_correct", unsigned(first));
+#endif
+            return;
+        }
+        auto col = ProjectedGoal::column(m->faces, m->vertices, XYZ(intended));
         bool matched = col.face >= 0 && col.face < 65535 && std::abs(col.dz) <= .04f &&
                        SurfacePolicy::matches(m->faces, m->vertices, unsigned(col.face), proof.center, proof.half);
 #ifdef CREW_PROBE
-        RouteProbe::log(p, "GLASS_COLUMN", "body=%08X face=%d dz=%.3f matched=%d enabled=%d", proof.body.id,
-                        int(col.face), col.dz, int(matched), int(enabled));
+        RouteProbe::log(p, fromGlass ? "GLASS_START" : "GLASS_COLUMN",
+                        "body=%08X native=%u face=%d dz=%.3f matched=%d projectedGap=%.3f", proof.body.id,
+                        unsigned(fromGlass ? first : dest), int(col.face), col.dz, int(matched),
+                        fromGlass ? startGap : goalGap);
 #endif
-        if (!enabled || !matched)
+        if (!matched)
             return;
         auto trial = std::make_shared<Candidate>(out, *s.routeMesh, proof.body.id);
+        trial->fromGlass = fromGlass;
         trial->selected = XYZ(b);
         auto source = Ptr(ctl + 8);
         if (!current(p, ctx, *trial) || !source || Ptr(ctl) != g_base + AL::at<479524> ||
@@ -141,14 +190,18 @@ void trial(const Pending &p, void *context, const void *start, const void *goal,
         if (bad.size || !nodes.data || !links.data || nodes.size < 2 || nodes.size > 768 ||
             nodes.size > nodes.capacity || links.size != nodes.size - 1 || links.size > links.capacity)
             return;
-        alignas(16) std::array<std::byte, 0x30> target{};
-        uint16_t dest = uint16_t(col.face), first = 65535;
-        if (!CopySearchBytes(uintptr_t(goal), target.data(), 0x2c) || !Read(uintptr_t(start) + 0x20, first) ||
-            first == dest)
+        // Native search and smoothing must see the same private descriptor.
+        alignas(16) std::array<std::byte, 0x30> replacement{};
+        auto &face = fromGlass ? first : dest;
+        if (!CopySearchBytes(uintptr_t(fromGlass ? start : goal), replacement.data(), 0x2c))
             return;
-        static_assert(sizeof(Location) == 16);
-        std::memcpy(target.data(), &p.goal, sizeof(Location));
-        std::memcpy(target.data() + 0x20, &dest, 2);
+        face = uint16_t(col.face);
+        if (first == dest)
+            return;
+        std::memcpy(replacement.data(), &intended, sizeof(Location));
+        std::memcpy(replacement.data() + 0x20, &face, sizeof(face));
+        const void *origin = fromGlass ? replacement.data() : start;
+        const void *target = fromGlass ? goal : replacement.data();
         Saved<NativeSections::Entry> restoreNodes(nodes);
         Saved<TrialInput::Key> restoreLinks(links), restoreBad(bad);
         alignas(16) std::array<std::byte, 0x340> tmp{};
@@ -172,7 +225,7 @@ void trial(const Pending &p, void *context, const void *start, const void *goal,
         if (Ptr(uintptr_t(tmp.data()) + 0x238) != uintptr_t(&bad))
             return;
         nodes.size = links.size = 0;
-        bool ok = g_graph(context, start, target.data(), &bad, &nodes, &links, tmp.data());
+        bool ok = g_graph(context, origin, target, &bad, &nodes, &links, tmp.data());
         if (!ok || bad.size || !nodes.data || !links.data || nodes.size < 2 || nodes.size > 768 ||
             nodes.size > nodes.capacity || links.size != nodes.size - 1 || links.size > links.capacity)
             return;
@@ -204,13 +257,20 @@ void trial(const Pending &p, void *context, const void *start, const void *goal,
         };
         Local probe{{}, p.request, trial->scratch.data.data()};
         Scope scope(s.stockWidth * .5f);
-        ok = g_smooth(&probe, start, target.data(), &bad, &nodes, &links, false);
+        ok = g_smooth(&probe, origin, target, &bad, &nodes, &links, false);
         std::vector<RouteGuard::Point> route;
         bool full = ok && !bad.size && ReadRoute(uintptr_t(probe.output), route) &&
-                    RouteGuard::Distance(route.front(), XYZ(a)) <= .25f &&
+                    RouteGuard::Distance(route.front(), XYZ(fromGlass ? p.start : a)) <= .25f &&
                     RouteGuard::Distance(route.back(), XYZ(p.goal)) <= .12f;
         if (full)
+        {
+            trial->length = routeLength(XYZ(p.start), route);
             s.surfaceCandidate = std::move(trial);
+        }
+#ifdef CREW_PROBE
+        RouteProbe::log(p, "GLASS_TRIAL", "start=%d full=%d nodes=%u", int(fromGlass), int(full),
+                        unsigned(nodes.size));
+#endif
     }
     catch (...)
     {
@@ -244,18 +304,30 @@ void finish(const Pending &p, void *context, bool &found) noexcept
                         tail.origin == UINT32_MAX;
         float gap = readable ? RouteGuard::Distance(XYZ(tail), XYZ(p.goal)) : -1.f;
         float offset = readable ? RouteGuard::Distance(XYZ(tail), t->selected) : -1.f;
-        auto reason = !same ? "stale"
-                      : !readable
-                          ? "invalid_output"
-                          : SurfacePolicy::reject66(partial, found, allowFull, gap, offset, tail.z - p.goal.z);
+        const char *reason =
+            !same       ? "stale"
+            : !readable ? "invalid_output"
+                        : SurfacePolicy::reject66(partial, found, allowFull, gap, offset, tail.z - p.goal.z);
+        if (t->fromGlass && readable)
+        {
+            // Both native results may be complete. Keep the stock route unless the verified alternative
+            // actually shortens a detour and reaches the same destination.
+            std::vector<RouteGuard::Point> original;
+            reason = "no_improvement";
+            if (found && !partial && ReadRoute(out, original) && original.size() >= 2 &&
+                SurfacePolicy::improvesStart(routeLength(XYZ(p.start), original), t->length,
+                                             RouteGuard::Distance(XYZ(p.start), original.front()), gap))
+                reason = nullptr;
+        }
         if (!reason &&
-            (!ShipMesh::HasSurfaceSupport(p.actor, p.retry.cabin, XYZ(p.goal), proof) || proof.body.id != t->body))
+            (!ShipMesh::HasSurfaceSupport(p.actor, p.retry.cabin, XYZ(t->fromGlass ? p.start : p.goal), proof) ||
+             proof.body.id != t->body || (t->fromGlass && !stillOnSurface(p, proof))))
             reason = "support_changed";
         if (!reason && !current(p, uintptr_t(context), *t))
             reason = "stale_after_support";
 #ifdef CREW_PROBE
-        RouteProbe::log(p, "GLASS_FINISH", "gap=%.3f offset=%.3f partial=%u result=%s", gap, offset,
-                        unsigned(partial), reason ? reason : "publish");
+        RouteProbe::log(p, "GLASS_FINISH", "start=%d length=%.3f gap=%.3f offset=%.3f partial=%u result=%s",
+                        int(t->fromGlass), t->length, gap, offset, unsigned(partial), reason ? reason : "publish");
 #endif
         if (reason)
             return;

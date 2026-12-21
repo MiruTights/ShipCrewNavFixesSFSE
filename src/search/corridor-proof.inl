@@ -28,7 +28,7 @@ namespace SectionInput
 {
 /** @brief Native link representation used in the corridor audit. */
 using Link = TrialInput::Key;
-}
+} // namespace SectionInput
 
 /**
  * @brief Check that the graph result describes a coherent ship corridor.
@@ -103,7 +103,8 @@ ShipCorridor::Proof AuditShipCorridor(std::uintptr_t data, unsigned count, const
             path.push_back(triangle);
         }
         auto checked = Validate(path, faces, vertices, first, last);
-        if (checked && (approachEnabled || taskEnabled || partialEnabled || SurfaceGoal::enabled))
+        if (checked && (approachEnabled || taskEnabled || partialEnabled || SurfaceGoal::enabled ||
+                        SurfaceGoal::correctStart))
         {
             for (unsigned i = 1; i < count; ++i)
             {

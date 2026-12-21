@@ -53,6 +53,7 @@ namespace
 #include <diagnostics/weld-report.inl>
 #endif
 #include "mesh/weld-pass.inl"
+#include "mesh/surface-index.inl"
 #include "physics/filter-cuts.inl"
 #include "physics/panel-registry.inl"
 #include "physics/collect-obstacles.inl"
