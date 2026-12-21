@@ -114,6 +114,11 @@ void HookFinalize(void *context)
         surfaceCabin = builtCell;
         surfaceProofs.clear();
     }
+#ifdef CREW_PROBE
+    ReleaseProbe::note("GLASS_FINAL pass=%llu collect=%d cell=%llX early=%zu late=%zu sameContext=%d",
+                       pass.buildGeneration, int(collectPhysics), builtCell, earlyRepair.proofs.size(),
+                       physicsBatch.approved.size(), int(earlyRepair.context == context));
+#endif
     auto approvedSurfaces = std::move(physicsBatch.approved);
     if (collectPhysics && earlyRepair.context == context && earlyRepair.mesh == pass.batch.views.front() - 0x40 &&
         approvedSurfaces.empty())
@@ -158,6 +163,11 @@ void HookFinalize(void *context)
                                     std::ranges::find(f[n].neighbors, i) != f[n].neighbors.end())
                                     ++links;
                         }
+#ifdef CREW_PROBE
+                        ReleaseProbe::note("GLASS_LINKS pass=%llu body=%08X pos=%.3f,%.3f,%.3f faces=%u links=%u",
+                                           pass.buildGeneration, p.body.id, p.center[0], p.center[1], p.center[2],
+                                           live, links);
+#endif
                         if (builtCell && live == 2 && links == 6)
                         {
                             std::lock_guard lock(surfaceMutex);
@@ -180,7 +190,8 @@ void HookFinalize(void *context)
     {
         BuildContext::ErrorScope preserve;
         static_assert(sizeof(Vertex) == 16 && sizeof(Triangle) == 24);
-        ReleaseProbe::note("FINAL pass=%llu ctx=%p repairs=%zu", pass.buildGeneration, context, pass.repairs.size());
+        ReleaseProbe::note("FINAL pass=%llu ctx=%p repairs=%zu", pass.buildGeneration, context,
+                           pass.repairs.size());
         if (embedded)
             for (auto view : pass.batch.views)
             {

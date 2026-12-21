@@ -107,6 +107,10 @@ void trial(const Pending &p, void *context, const void *start, const void *goal,
             !(s.stockWidth > 0) || !triangles || !exclusions || !badNodes || !ctl || !g_smooth)
             return;
         Geometry::SurfaceProof proof{};
+#ifdef CREW_PROBE
+        RouteProbe::log(p, "GLASS_PROJECT", "goal=%.3f,%.3f,%.3f selected=%.3f,%.3f,%.3f", p.goal.x, p.goal.y,
+                        p.goal.z, b.x, b.y, b.z);
+#endif
         if (!ShipMesh::HasSurfaceSupport(p.actor, p.retry.cabin, XYZ(p.goal), proof))
             return;
         auto mesh = s.routeMesh->stamp.mesh;
@@ -117,6 +121,10 @@ void trial(const Pending &p, void *context, const void *start, const void *goal,
         auto col = ProjectedGoal::column(m->faces, m->vertices, XYZ(p.goal));
         bool matched = col.face >= 0 && col.face < 65535 && std::abs(col.dz) <= .04f &&
                        SurfacePolicy::matches(m->faces, m->vertices, unsigned(col.face), proof.center, proof.half);
+#ifdef CREW_PROBE
+        RouteProbe::log(p, "GLASS_COLUMN", "body=%08X face=%d dz=%.3f matched=%d enabled=%d", proof.body.id,
+                        int(col.face), col.dz, int(matched), int(enabled));
+#endif
         if (!enabled || !matched)
             return;
         auto trial = std::make_shared<Candidate>(out, *s.routeMesh, proof.body.id);
@@ -245,6 +253,10 @@ void finish(const Pending &p, void *context, bool &found) noexcept
             reason = "support_changed";
         if (!reason && !current(p, uintptr_t(context), *t))
             reason = "stale_after_support";
+#ifdef CREW_PROBE
+        RouteProbe::log(p, "GLASS_FINISH", "gap=%.3f offset=%.3f partial=%u result=%s", gap, offset,
+                        unsigned(partial), reason ? reason : "publish");
+#endif
         if (reason)
             return;
         std::swap(*reinterpret_cast<Detailed *>(out + 0x90),

@@ -103,6 +103,11 @@ void holes(Batch &batch, void *ctx, uintptr_t mesh)
                     scene.cuts.push_back({boxes[i].origin, x, y, ids[i]});
             }
     }
+#ifdef CREW_PROBE
+    ReleaseProbe::note("GLASS_SCAN mesh=%llX holes=%zu boxes=%zu readable=%d repair=%d early=%d", mesh,
+                       list.size(), boxes.size(), int(ok), int(Geometry::repairSurfaces),
+                       int(Geometry::repairBeforeComponents));
+#endif
     for (auto &h : list)
     {
         if (batch.points.size() >= 24)
@@ -151,6 +156,10 @@ void world(Batch &batch, uintptr_t actor, const char *stage)
         if ((tag(part) == AL::at<299530> || tag(part) == AL::at<471048>) && part > 0x20)
             world = ptr(part - 0x20, 0x9b0);
         auto byCell = lookupPhysicsWorld(cell);
+#ifdef CREW_PROBE
+        if (!batch.points.empty())
+            ReleaseProbe::note("GLASS_WORLD cell=%llX actorWorld=%llX cellWorld=%llX", cell, world, byCell);
+#endif
         if (byCell && tag(world) == AL::at<471072> && byCell != world)
             return;
         if (byCell)
@@ -162,6 +171,10 @@ void world(Batch &batch, uintptr_t actor, const char *stage)
     auto table = ptr(iface, 0x18);
     auto count = field<unsigned>(iface, 0x20);
     bool known = (vt == AL::at<299530> || vt == AL::at<471048>) && table && count && count <= 131072;
+#ifdef CREW_PROBE
+    if (!batch.points.empty())
+        ReleaseProbe::note("GLASS_TABLE known=%d count=%u world=%llX", int(known), count, world);
+#endif
     if (!known || (batch.points.empty() && (!batch.scene || batch.scene->cuts.empty())))
         return;
     std::vector<unsigned char> bytes(size_t(count) * 0xb0);
@@ -184,6 +197,10 @@ void world(Batch &batch, uintptr_t actor, const char *stage)
             batch.bodyTable = table;
             batch.bodyCount = count;
         }
+#ifdef CREW_PROBE
+        if (!batch.points.empty())
+            ReleaseProbe::note("GLASS_QUERY permit=%d openings=%zu", int(permit), batch.points.size());
+#endif
         query61(batch, iface, table, count, bytes, permit);
     }
 }

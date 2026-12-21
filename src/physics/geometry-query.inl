@@ -153,8 +153,22 @@ void query61(Batch &batch, uintptr_t iface, uintptr_t table, unsigned count,
                             }
                         }
                     }
+#ifdef CREW_PROBE
+                    if (half)
+                        ReleaseProbe::note("GLASS_BODY id=%08X shape=%llX result=%s samples=%u z=%.4f..%.4f "
+                                           "nodes=%u hulls=%zu",
+                                           b.id, tag(b.shape), result, unsigned(best.hits), best.zMin, best.zMax,
+                                           unsigned(g.nodes), g.hulls.size());
+#endif
                 }
             }
+#ifdef CREW_PROBE
+        if (half)
+            ReleaseProbe::note("GLASS_SUPPORT pos=%.3f,%.3f,%.3f half=%.3f candidates=%u failures=%u "
+                               "full=%u supported=%d body=%08X permit=%d",
+                               pos[0], pos[1], pos[2], half, candidates, failures - failStart, passes,
+                               int(supported), proofBody.id, int(permit));
+#endif
         if (site && permit && Geometry::filterByShape && candidates == 1 && failures == failStart &&
             selected.shape)
             batch.cutBodies.emplace(site->box, selected);
@@ -172,6 +186,11 @@ void query61(Batch &batch, uintptr_t iface, uintptr_t table, unsigned count,
         search(s.pos, 0, &s);
     if (permit)
     {
+#ifdef CREW_PROBE
+        if (!batch.points.empty())
+            ReleaseProbe::note("GLASS_EVIDENCE approved=%zu tableStable=%d", proofs.size(),
+                               int(ptr(iface, 0x18) == table && field<unsigned>(iface, 0x20) == count));
+#endif
         if (ptr(iface, 0x18) == table && field<unsigned>(iface, 0x20) == count)
             batch.approved = std::move(proofs);
         else
