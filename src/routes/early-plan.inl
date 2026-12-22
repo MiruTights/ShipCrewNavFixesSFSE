@@ -119,6 +119,9 @@ bool SameMovement(Addr travel, Addr actor) noexcept
 {
     const auto same = reinterpret_cast<bool (*)(Addr, Addr)>(g_base + AL::at<70873>)(travel, actor);
     Autonomy::ErrorScope save;
+#ifdef CREW_PROBE
+    Lifecycle::sample(actor,travel,same);
+#endif
     if (!same || !actor || !travel || !Ptr(travel + AL::abi.OffsetTravelState))
         return same;
     try

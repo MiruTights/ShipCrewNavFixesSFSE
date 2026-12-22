@@ -164,6 +164,12 @@ void Slope(void *, const void *, const void *) noexcept;
 } // namespace WanderEndpoints
 
 // Request registration and cached routes
+#include "routes/controller-snapshot.inl"
+#ifdef CREW_PROBE
+// Existing ownership check used by the read-only travel observer.
+bool BoundActor(const Pending &, std::uintptr_t, const FollowerBinding &);
+#include <diagnostics/route-lifecycle.inl>
+#endif
 #include "requests/request-binding.inl"
 #include "routes/route-cache.inl"
 #include "routes/progress-mesh.inl"
@@ -196,7 +202,6 @@ void Slope(void *, const void *, const void *) noexcept;
 #include "smoothing/smooth-route.inl"
 
 // Controller installation and route protection
-#include "routes/controller-snapshot.inl"
 #ifdef CREW_PROBE
 #include <diagnostics/installed-route.inl>
 #endif

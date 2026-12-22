@@ -17,6 +17,9 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
                 void *exclusions, bool partialInput)
 {
     const auto pending = FindSearch(context);
+#ifdef CREW_PROBE
+    Lifecycle::projected(pending,start,goal,partialInput);
+#endif
     SmoothReasons reasons{.list = reinterpret_cast<std::uintptr_t>(badNodes)};
     unsigned originalBad = 0;
     const bool known = pending.serial && Read(reasons.list, originalBad);

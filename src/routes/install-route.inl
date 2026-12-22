@@ -17,6 +17,9 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
     const auto agent = reinterpret_cast<std::uintptr_t>(follower);
     // Only the replan site is eligible to suppress an install. The two other sites still need
     // the native call even when the incoming path looks partial.
+#ifdef CREW_PROBE
+    const auto trace = Lifecycle::begin(agent,caller,requestSlot,solutionSlot);
+#endif
     if (caller == AL::Sites::InstallSecondary)
     {
         auto error = GetLastError();
@@ -32,6 +35,9 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
         SetLastError(error);
         if (keep)
         {
+#ifdef CREW_PROBE
+            Lifecycle::finish(trace, FollowerSnapshot(agent), true);
+#endif
 #ifdef CREW_TRACE
             Autonomy::ErrorScope preserveError;
             auto in = SlotSnapshot(requestSlot, solutionSlot), old = FollowerSnapshot(agent);
@@ -62,10 +68,17 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
             pending = FindPending(request);
             if (!pending.serial)
                 pending = InheritOwnedRequest(agent, request);
+#ifdef CREW_PROBE
+            Autonomy::ErrorScope save;
+            ReleaseProbe::record("ROUTE_BIND id=%llu actor=%08X seq=%llu req=%llX parent=%llu registered=%d",
+                                 trace.id, pending.actorID, pending.serial, request, pending.parentSerial,
+                                 int(pending.serial != 0));
+#endif
         },
         [&] {
             auto installed = FollowerSnapshot(agent);
 #ifdef CREW_PROBE
+            Lifecycle::finish(trace,installed,false);
             RouteProbe::log(pending, "FORWARD", "caller=%llX incoming=%llX installed=%llX installedReq=%llX",
                             uintptr_t(caller), incoming, installed.solution, installed.request);
 #endif

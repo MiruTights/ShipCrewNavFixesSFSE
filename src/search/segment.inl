@@ -96,6 +96,7 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
                         "range=%u..%u ok=%d attempts=%u smooth=%d output=%llX count=%u flag=%u", first, last,
                         int(found), unsigned(g_segmentState.attempt), int(g_segmentState.routeSmoothed), output,
                         count, unsigned(flag));
+        Lifecycle::built(pending, output, found, first,last);
         ReleaseProbe::flush();
     }
 #endif

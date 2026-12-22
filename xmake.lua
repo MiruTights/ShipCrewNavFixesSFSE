@@ -1,6 +1,6 @@
 includes(os.getenv("COMMONLIBSF_ROOT") or "lib/commonlibsf")
 set_project("Mosher_ShipCrewNavFixes")
-local patch = 0
+local patch = 1
 set_version("0.6." .. patch)
 set_languages("c++23")
 set_warnings("allextra")

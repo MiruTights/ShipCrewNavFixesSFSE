@@ -88,6 +88,9 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
 #ifdef CREW_TRACE
     Flight::track(pending, reinterpret_cast<uintptr_t>(player));
 #endif
+#ifdef CREW_PROBE
+    Lifecycle::registered(pending,inputGoal);
+#endif
     EarlyPlan::Submitted(pending);
     Warp::remember(pending, actorCell, reinterpret_cast<uintptr_t>(player));
     ShipWander::Registered(pending);
@@ -217,6 +220,15 @@ Pending FindPending(std::uintptr_t request)
     }
     if (!RequestIdentity::Accepted(match))
     {
+#ifdef CREW_PROBE
+        Autonomy::ErrorScope save;
+        constexpr const char *reasons[] = {"exact", "owned_update", "invalid_point", "changed_goal",
+                                           "changed_type", "changed_space", "not_owned"};
+        ReleaseProbe::record("REQUEST_FILTER actor=%08X seq=%llu req=%llX reason=%s age=%llu "
+                             "start=%.4f,%.4f,%.4f goal=%.4f,%.4f,%.4f held=%d",
+                             pending.actorID, pending.serial, request, reasons[unsigned(match)], age,
+                             start.x, start.y, start.z, goal.x, goal.y, goal.z, int(owner.held));
+#endif
         return {};
     }
     // Use the current descriptor for all floor/chain checks, not the creation snapshot.
@@ -318,6 +330,9 @@ Pending InheritOwnedRequest(std::uintptr_t follower, std::uintptr_t request)
         child.serial = ++g_serial;
         g_pending.Register(child);
     }
+#ifdef CREW_PROBE
+    Lifecycle::registered(child,child.goal);
+#endif
     return child;
 }
 
