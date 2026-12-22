@@ -194,7 +194,8 @@ struct CompatibilityReport
     /** @brief Flush on success and early returns, with a temporary directory fallback. */
     ~CompatibilityReport() noexcept
     {
-#if !defined(CREW_OFFLINE_TEST) || defined(CREW_COMPAT)
+// Offline comparisons write only to their explicit test directory.
+#ifndef CREW_OFFLINE_TEST
         if (!enabled)
             return;
         try

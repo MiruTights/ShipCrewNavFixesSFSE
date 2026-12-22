@@ -22,6 +22,8 @@ struct FollowerBinding
     std::uintptr_t type = 0, interfaceType = 0, controller = 0;
 };
 bool approachEnabled = false;
+// Release inherits the route switch. Diagnostic builds can isolate procedure changes.
+bool relaxedTaskIdentity = false;
 bool partialEnabled = false, taskEnabled = false, earlyEnabled = false;
 
 /** @brief Snapshot linking a submitted request to its actor, task and route state. */

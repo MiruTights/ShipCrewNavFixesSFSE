@@ -10,7 +10,7 @@ if (!refreshedMesh)
 {
     auto prior = saved.mesh.stamp;
     if (!RouteOptions::revalidate || partial || !installed || std::string_view(why) != "identity")
-        return false;
+        return reportDecision(false, why);
     ProgressMesh fresh{};
     bool witness = false;
     {
@@ -79,8 +79,9 @@ if (!refreshedMesh)
         recentSuffix = inheritedSuffix &&
                        RetryHistory::recent(now, saved.verifiedAt, saved.verifiedDistance, result.along,
                                             result.offset, saved.goal, XYZ(next.last), tail, conflictingProof);
-        if (!recentSuffix)
-            return false;
+        // Never combine a procedure transition with a stale geometry grace period.
+        if (!recentSuffix || relaxed)
+            return reportDecision(false, verdict);
         why = "recent_suffix";
     }
     else

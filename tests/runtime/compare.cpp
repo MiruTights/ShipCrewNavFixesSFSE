@@ -203,6 +203,11 @@ int wmain(int argc, wchar_t **argv)
         assert(CrewABI::summarize(report.findings)[unsigned(CrewABI::Key::OffsetReferenceParentCell)].matched ==
                2);
         assert(report.sites[unsigned(AL::Key::Components)].rva);
+        // Route the incomplete scan to a separate fixture. Avoid overwriting a real SFSE report.
+        AL::fixture = report;
+        CompatibilityReport failed{true, true, false, input.game, 0, "simulation", warnings};
+        assert(failed.write("build/tests/compatibility/incomplete"));
+        AL::fixture = saved;
         printf("PASS read-only unknown runtime, partial library, independent evidence and report\n");
     }
     for (auto mode : {Mode::Static, Mode::Dynamic})

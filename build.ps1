@@ -52,6 +52,9 @@ try {
                 !(Select-String -LiteralPath $ini -Pattern '^RepairWalkableSurfaces=[01]$' -Quiet)) {
                 throw "$variant missing floor repair setting."
             }
+            if ($wide.Contains('RelaxedTaskIdentity') -ne ($dev -or $probe)) {
+                throw "$variant task identity switch mismatch"
+            }
             $devKeys = @(
                 'RepairBeforeComponents',
                 'PartialProgress', 'RenewProtection', 'RejoinRoute', 'RevalidateMesh',
@@ -74,6 +77,11 @@ try {
         $files = @("$binary.dll")
         if (!$compat) {
             Copy-Item -LiteralPath $ini -Destination "$out/$name.ini" -Force
+            if ($probe) {
+                Add-Content -LiteralPath "$out/$name.ini" -Encoding ASCII -Value @(
+                    '', '[Experimental]', '; Permit procedure changes within the same protected task.', 'RelaxedTaskIdentity=1'
+                )
+            }
             $files += "$name.ini"
         }
         # Allowlist package contents even if a previous build left other files.

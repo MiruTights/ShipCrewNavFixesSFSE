@@ -13,6 +13,10 @@ struct Key
     int procedure{-1};
     bool once{};
     Point goal{};
+#if defined(CREW_DEV) || defined(CREW_PROBE)
+    // Preserve the failed read stage even when registration predates the first replan.
+    const char *capture{"unset"};
+#endif
 
     /**
      * @brief Compare task fields relevant to route inheritance.
@@ -25,6 +29,23 @@ struct Key
                ship == b.ship && type && type == b.type && package && package == b.package && packageId &&
                packageId == b.packageId && target == b.target && procedure == b.procedure && once == b.once &&
                RouteGuard::Distance(goal, b.goal) <= .015f;
+    }
+
+    /**
+     * @brief Compare tasks only for preserving an already installed route.
+     * @param b Other captured task, with its original package and goal.
+     * @param relax Allow a change between two known procedure indices.
+     * @return False for missing ownership, package changes or different targets.
+     */
+    bool permitsRetention(const Key &b, bool relax) const
+    {
+        if (!relax || procedure == b.procedure)
+            return matches(b);
+        if (procedure < 0 || b.procedure < 0)
+            return false;
+        Key sameProcedure = b;
+        sameProcedure.procedure = procedure;
+        return matches(sameProcedure);
     }
 };
 // A new native solution can prepend local knots. Do not trust the goal alone.

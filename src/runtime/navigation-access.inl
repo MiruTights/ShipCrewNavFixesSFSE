@@ -156,19 +156,35 @@ unsigned Form(Addr p) noexcept
 TaskRoute::Key CurrentTask(const Pending &p) noexcept
 {
     TaskRoute::Key key{};
+    // Return an invalid key on failure. Never let a partial read authorize inheritance.
+    auto missing = []([[maybe_unused]] const char *field) {
+        TaskRoute::Key invalid{};
+#if defined(CREW_DEV) || defined(CREW_PROBE)
+        invalid.capture = field;
+#endif
+        return invalid;
+    };
     if (!p.actor || !p.actorID || !p.retry.ship || !p.retry.cabin)
-        return {};
+        return missing("binding");
     const auto process = Ptr(p.actor + AL::abi.OffsetActorProcess);
     if (!process)
-        return {};
+        return missing("process");
     const auto mid = Ptr(process + AL::abi.OffsetProcessMid);
     const auto once = mid ? Ptr(mid + AL::abi.OffsetMidOncePackage) : 0;
     const auto slot = once ? mid + AL::abi.OffsetMidOnceSlot : process + AL::abi.OffsetProcessPackageSlot;
     key.package = once ? once : Ptr(process + AL::abi.OffsetProcessPackage);
+    if (!key.package)
+        return missing("package");
     key.packageId = Autonomy::Form(key.package);
-    if (!key.packageId || !Read(slot + AL::abi.OffsetTaskSlotTarget, key.target) ||
-        !Read(slot + AL::abi.OffsetTaskSlotProcedure, key.procedure))
-        return {};
+    if (!key.packageId)
+        return missing("package_id");
+    if (!Read(slot + AL::abi.OffsetTaskSlotTarget, key.target))
+        return missing("target");
+    if (!Read(slot + AL::abi.OffsetTaskSlotProcedure, key.procedure))
+        return missing("procedure");
+#if defined(CREW_DEV) || defined(CREW_PROBE)
+    key.capture = "ok";
+#endif
     key.actor = p.actor;
     key.type = p.vtable;
     key.form = p.actorID;

@@ -1,6 +1,6 @@
 # Ship Crew Nav Fixes
 
-Mosher_ShipCrewNavFixes 0.6.1-alpha.1 (experimental) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+Mosher_ShipCrewNavFixes 0.6.1-alpha.2 (experimental) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
 
 ## Requirements and installation
 
@@ -17,6 +17,18 @@ Mode 1 writes Mosher_ShipCrewNavFixes_Compatibility.log in the SFSE log director
 ### Standalone CompatibilityProbe
 
 Install only the CompatibilityProbe ZIP in an isolated MO2 profile with matching SFSE and V5 Address Library. Disable all gameplay builds of this plugin. Start through SFSE and exit at the main menu. Check the timestamp of Mosher_ShipCrewNavFixes_CompatibilityProbe.log in the SFSE log folder or %TEMP%. This build ignores INI files, has no runtime allowlist and installs no hooks. A successful scan covers only the implemented checks. See [native layout coverage](docs/abi-0.6.1-alpha.1.md).
+
+### Route retention experiment
+
+Release bundles procedure changes under Navigation / ProtectRoutes. ReleaseProbe and Dev add
+Experimental / RelaxedTaskIdentity (default 1). Set it to 0 and restart to require the original
+procedure number. The switch cannot enable a disabled route guard. Only transitions between
+known procedure indices qualify. Package instance, package ID, target, actor, cell, ship, request
+type, one-shot state and goal must still match. A second change before commit cancels retention.
+
+In probe logs, compare TASK_IDENTITY pairs with GUARD decisions. The eligible field covers the
+task comparison only. A GUARD entry with relaxed=1 and keep=1 confirms actual retention.
+GUARD_SKIP describes early exits for attributed requests, including normal full replacements.
 
 ## Troubleshooting startup
 
@@ -104,7 +116,7 @@ Run one command at a time from the project root. Release is the default.
 ./build.ps1 -Mode CompatibilityProbe
 ```
 
-All builds Release and Dev sequentially. [ReleaseProbe](diagnostics/README.md#releaseprobe) is opt-in and uses the Release INI with a small recorder for final meshes and installed routes. XMake uses release for the game and releasedbg for Dev. Among gameplay builds only Dev defines CREW_DEV and CREW_TRACE. CompatibilityProbe enables the full site catalog without linking gameplay code. The build checks SFSE exports and verifies the profile keys in the DLL and INI before packaging.
+All builds Release and Dev sequentially. [ReleaseProbe](diagnostics/README.md#releaseprobe) is opt-in and extends the Release INI with the procedure switch and includes a small recorder for final meshes and installed routes. XMake uses release for the game and releasedbg for Dev. Among gameplay builds only Dev defines CREW_DEV and CREW_TRACE. CompatibilityProbe enables the full site catalog without linking gameplay code. The build checks SFSE exports and verifies the profile keys in the DLL and INI before packaging.
 
 | Mode | Staging directory | MO2 archive |
 | --- | --- | --- |

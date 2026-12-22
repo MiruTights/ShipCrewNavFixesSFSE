@@ -1,3 +1,33 @@
+#if defined(CREW_PROBE) || defined(CREW_TRACE)
+/**
+ * @brief Emit both identities so simultaneous changes remain visible.
+ * @param p Request whose solution is being protected.
+ * @param stage Comparison site in the controller update.
+ * @param other Live or incoming key compared with the registered task.
+ */
+void TraceTaskDifference(const Pending &p, const char *stage, const TaskRoute::Key &other)
+{
+    if (p.task.matches(other))
+        return;
+    auto emit = [&](const char *side, const TaskRoute::Key &k) {
+        constexpr auto format = "stage=%s side=%s capture=%s relaxed=%d eligible=%d ref=%llX form=%08X "
+                                "cell=%08X ship=%08X type=%llX package=%llX id=%08X target=%08X "
+                                "procedure=%d once=%d goal=%.5f,%.5f,%.5f";
+        const int eligible = p.task.permitsRetention(other, relaxedTaskIdentity);
+#ifdef CREW_PROBE
+        RouteProbe::log(p, "TASK_IDENTITY", format,
+#else
+        Flight::log(p.actorID, p.serial, "TASK_IDENTITY", format,
+#endif
+                        stage, side, k.capture, int(relaxedTaskIdentity), eligible, k.actor, k.form, k.cell,
+                        k.ship, k.type, k.package, k.packageId, k.target, k.procedure, int(k.once), k.goal[0],
+                        k.goal[1], k.goal[2]);
+    };
+    emit("registered", p.task);
+    emit("observed", other);
+}
+#endif
+
 // Only the replan call site invokes this guard. Other install sites still forward directly to the
 // controller.
 // Runs only before the native install. Never replace a solution or revive a stale path.
@@ -13,22 +43,52 @@
 bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *solutionSlot)
 {
     auto next = SlotSnapshot(requestSlot, solutionSlot);
-    if (!next.pathKnown || next.flag != 1)
+    // These exits precede the normal GUARD event. Attribute them to the incoming
+    // binding when the controller has already released its previous request.
+    auto skip = [&]([[maybe_unused]] const char *why, [[maybe_unused]] const SwapSnapshot &prior) {
+#if defined(CREW_PROBE) || defined(CREW_TRACE)
+        auto context = FindPending(next.request);
+        if (!context.serial && prior.request)
+            context = FindPending(prior.request);
+        if (context.serial && context.retry.ship)
+        {
+            constexpr auto format = "reason=%s old=%llX oldSolution=%llX oldCount=%u oldFlag=%u "
+                                    "next=%llX nextSolution=%llX nextCount=%u nextFlag=%u";
+#ifdef CREW_PROBE
+            RouteProbe::log(context, "GUARD_SKIP", format,
+#else
+            Flight::log(context.actorID, context.serial, "GUARD_SKIP", format,
+#endif
+                            why, prior.request, prior.solution, prior.count, unsigned(prior.flag), next.request,
+                            next.solution, next.count, unsigned(next.flag));
+        }
+#endif
         return false;
+    };
+    if (!next.pathKnown || next.flag != 1)
+        return skip(!next.pathKnown  ? "incoming_unreadable"
+                    : next.flag == 0 ? "incoming_full"
+                                     : "incoming_flag",
+                    {});
     auto old = FollowerSnapshot(agent);
     const bool partial = old.flag == 1;
-    if (!old.pathKnown || !(partial ? partialEnabled : taskEnabled && old.flag == 0) ||
-        old.solution == next.solution)
-        return false;
+    if (!old.pathKnown)
+        return skip(!old.solution ? "old_empty" : "old_unreadable", old);
+    if (!(partial ? partialEnabled : taskEnabled && old.flag == 0))
+        return skip(old.flag > 1 ? "old_flag" : "disabled", old);
+    if (old.solution == next.solution)
+        return skip("same_solution", old);
     const auto p = FindPending(old.request);
+    if (!p.serial)
+        return skip("old_unbound", old);
+    TaskRoute::Key observed{};
+    bool relaxed = false;
     CheckedRoute saved{};
     unsigned tail = 0;
     bool installed = false, inheritedSuffix = false, recentSuffix = false;
     RouteGuard::Decision result{};
 
     auto identityFailure = [&]() -> const char * {
-        if (!p.serial)
-            return "serial";
         if (p.follower != agent)
             return "follower";
         if (!old.requestKnown)
@@ -53,18 +113,23 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
             return "first_space";
         if (next.last.origin != UINT32_MAX)
             return "last_space";
-        if (!p.task.matches(CurrentTask(p)))
+        observed = CurrentTask(p);
+#if defined(CREW_PROBE) || defined(CREW_TRACE)
+        TraceTaskDifference(p, "live", observed);
+#endif
+        relaxed = !p.task.matches(observed);
+        if (!p.task.permitsRetention(observed, relaxedTaskIdentity))
             return "task";
         return nullptr;
     };
     auto reportDecision = [&](bool keep, [[maybe_unused]] const char *reason) {
 #ifdef CREW_TRACE
-        Flight::log(p.actorID, p.serial, "GUARD", "keep=%d old=%llX next=%llX partial=%d reason=%s", int(keep),
-                    old.request, next.request, int(partial), reason ? reason : "unknown");
+        Flight::log(p.actorID, p.serial, "GUARD", "keep=%d old=%llX next=%llX partial=%d relaxed=%d reason=%s",
+                    int(keep), old.request, next.request, int(partial), int(relaxed), reason ? reason : "unknown");
 #endif
 #ifdef CREW_PROBE
-        RouteProbe::log(p, "GUARD", "keep=%d old=%llX next=%llX partial=%d reason=%s", int(keep), old.request,
-                        next.request, int(partial), reason ? reason : "unknown");
+        RouteProbe::log(p, "GUARD", "keep=%d old=%llX next=%llX partial=%d relaxed=%d reason=%s", int(keep),
+                        old.request, next.request, int(partial), int(relaxed), reason ? reason : "unknown");
 #endif
         return keep;
     };
@@ -73,8 +138,15 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
         return reportDecision(false, why);
     }
     const auto incoming = FindPending(next.request);
-    if (incoming.serial && !incoming.task.matches(p.task))
-        return reportDecision(false, "task_changed");
+    if (incoming.serial)
+    {
+#if defined(CREW_PROBE) || defined(CREW_TRACE)
+        TraceTaskDifference(p, "incoming", incoming.task);
+#endif
+        if (!p.task.permitsRetention(incoming.task, relaxedTaskIdentity))
+            return reportDecision(false, "task_changed");
+        relaxed |= !p.task.matches(incoming.task);
+    }
     auto owned = RequestOwnership(p);
     Point here{};
     if (!owned.held || !owned.actor || !owned.cell || !owned.shipLocal ||
@@ -91,7 +163,7 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
         // Prefer the exact controller solution. Never match a different task by geometry alone.
         for (auto &r : (partial ? progressPaths : installedFull).For(p.actorID))
         {
-            if (!r.serial || !p.task.matches(r.task) || now < r.created ||
+            if (!r.serial || !p.task.permitsRetention(r.task, relaxedTaskIdentity) || now < r.created ||
                 (now - r.created > 30000 && (partial || !RouteOptions::renew)) || r.created < saved.created ||
                 r.serial != p.serial || r.request != old.request || r.solution != old.solution || r.path != active)
                 continue;
@@ -104,8 +176,8 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
         if (!partial && !installed && RouteOptions::revalidate)
             for (auto &r : installedFull.For(p.actorID))
             {
-                if (!r.serial || !p.task.matches(r.task) || now < r.created || r.created < saved.created ||
-                    now - r.created > 120000 || r.area.size() + 1 != r.path.size() ||
+                if (!r.serial || !p.task.permitsRetention(r.task, relaxedTaskIdentity) || now < r.created ||
+                    r.created < saved.created || now - r.created > 120000 || r.area.size() + 1 != r.path.size() ||
                     (now - r.created > 30000 && !RouteOptions::renew))
                     continue;
                 if (auto n = RetryHistory::suffix(r.path, active))
@@ -120,8 +192,8 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
         if (!partial && !installed)
             for (auto &r : g_checked.For(p.actorID))
             {
-                if (!r.serial || !p.task.matches(r.task) || now < r.created || now - r.created > 30000 ||
-                    r.created < saved.created)
+                if (!r.serial || !p.task.permitsRetention(r.task, relaxedTaskIdentity) || now < r.created ||
+                    now - r.created > 30000 || r.created < saved.created)
                     continue;
 
                 if (auto n = TaskRoute::Match(r.path, active))
@@ -133,6 +205,7 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
     }
     if (!tail)
         return reportDecision(false, "no_tail");
+    relaxed |= !p.task.matches(saved.task);
     result = partial ? PartialProgress::evaluate(active, here, saved.goal, XYZ(next.last), saved.progress, now,
                                                  taskEnabled)
                      : TaskRoute::evaluate(saved.path, active, here, saved.goal, XYZ(next.last), saved.progress,
@@ -186,8 +259,14 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
     }
     const auto check = FollowerSnapshot(agent), queued = SlotSnapshot(requestSlot, solutionSlot);
     std::vector<Point> live;
+    // A second transition during validation is a race, even in relaxed mode.
+    const auto finalTask = CurrentTask(p);
+#if defined(CREW_PROBE) || defined(CREW_TRACE)
+    if (!observed.matches(finalTask))
+        TraceTaskDifference(p, "commit", finalTask);
+#endif
     auto owner = RequestOwnership(p);
-    if (!owner.held || !owner.actor || !owner.cell || !p.task.matches(CurrentTask(p)) || !check.requestKnown ||
+    if (!owner.held || !owner.actor || !owner.cell || !observed.matches(finalTask) || !check.requestKnown ||
         check.request != old.request || check.solution != old.solution || !check.pathKnown ||
         check.flag != old.flag || !RequestIdentity::Same(check.goal, old.goal) || !queued.requestKnown ||
         !queued.pathKnown || queued.flag != 1 || queued.request != next.request ||

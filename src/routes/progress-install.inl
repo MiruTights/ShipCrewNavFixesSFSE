@@ -14,7 +14,13 @@ void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
     try
     {
         const bool partial = x.flag == 1;
-        if (x.vtable != g_base + AL::at<429184> || x.vtable != p.vtable || !p.task.matches(CurrentTask(p)) ||
+        if (x.vtable != g_base + AL::at<429184> || x.vtable != p.vtable)
+            return;
+        auto liveTask = CurrentTask(p);
+#if defined(CREW_PROBE) || defined(CREW_TRACE)
+        TraceTaskDifference(p, "cache", liveTask);
+#endif
+        if (!p.task.permitsRetention(liveTask, relaxedTaskIdentity) ||
             (partial ? (!partialEnabled || x.count < 6 || std::abs(x.last.z - p.goal.z) > .45f)
                      : (!taskEnabled || x.flag != 0 || RouteGuard::Distance(XYZ(x.last), XYZ(p.goal)) > .24f)))
             return;
@@ -34,7 +40,7 @@ void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
             std::lock_guard lock(g_guardLock);
             for (auto &s : progressMeshes.For(p.actorID))
                 if (s.tick > source.tick && r.created >= s.tick && r.created - s.tick <= 120000 &&
-                    s.key.matches(p.task))
+                    s.key.permitsRetention(p.task, relaxedTaskIdentity))
                     source = s;
         }
         r.mesh = source.mesh;

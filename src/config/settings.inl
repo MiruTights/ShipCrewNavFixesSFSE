@@ -97,6 +97,11 @@ void apply(const std::filesystem::path &path)
     Geometry::repairBeforeComponents = f.beforeComponents;
     PhysicalSupport::enabled = Geometry::enabled = Geometry::filterByShape || Geometry::repairSurfaces;
     taskEnabled = f.protect;
+    relaxedTaskIdentity = f.protect;
+#if defined(CREW_DEV) || defined(CREW_PROBE)
+    relaxedTaskIdentity = relaxedTaskIdentity &&
+                          GetPrivateProfileIntW(L"Experimental", L"RelaxedTaskIdentity", 1, path.c_str()) == 1;
+#endif
     partialEnabled = f.partial;
     RouteOptions::renew = f.renew;
     RouteOptions::rejoin = f.rejoin;
