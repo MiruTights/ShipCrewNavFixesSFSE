@@ -2,6 +2,7 @@
 // evidence.
 #include <type_traits>
 #pragma once
+#include "runtime/addresses.h"
 #include "smoothing/corridor-feedback.h"
 #include <utility>
 
@@ -95,12 +96,16 @@ std::optional<Stamp> Capture(const CorridorFeedback::Portal &p, Reader &&read, I
         Stamp s;
         s.mesh = p.mesh;
         const auto get = [&](std::uintptr_t address, auto &value) { return read(address, &value, sizeof(value)); };
-        if (!p.mesh || (checkPortal && (p.side >= 3 || p.reverseSide >= 3)) || !get(p.mesh + 0x198, s.info) ||
-            !s.info || !get(s.info + 0xB8, s.meshId) || !get(p.mesh + 0x10, s.vertexCount) || !s.vertexCount ||
-            s.vertexCount > 65535 || !get(p.mesh + 0x20, s.faceCount) || !s.faceCount || s.faceCount > 65535 ||
+        if (!p.mesh || (checkPortal && (p.side >= 3 || p.reverseSide >= 3)) ||
+            !get(p.mesh + AL::abi.OffsetViewInfo, s.info) || !s.info ||
+            !get(s.info + AL::abi.OffsetMeshInfoIdentity, s.meshId) ||
+            !get(p.mesh + AL::abi.OffsetViewVertexCount, s.vertexCount) || !s.vertexCount ||
+            s.vertexCount > 65535 || !get(p.mesh + AL::abi.OffsetViewFaceCount, s.faceCount) || !s.faceCount ||
+            s.faceCount > 65535 ||
             (checkPortal &&
              (p.triangle >= s.faceCount || p.reverseTriangle >= s.faceCount || p.triangle == p.reverseTriangle)) ||
-            !get(p.mesh + 0x18, s.vertices) || !s.vertices || !get(p.mesh + 0x28, s.faces) || !s.faces)
+            !get(p.mesh + AL::abi.OffsetViewVertices, s.vertices) || !s.vertices ||
+            !get(p.mesh + AL::abi.OffsetViewFaces, s.faces) || !s.faces)
             return {};
         std::vector<SeamWeld::Vertex> vertices(s.vertexCount);
         std::vector<SeamWeld::Triangle> faces(s.faceCount);
@@ -122,10 +127,12 @@ std::optional<Stamp> Capture(const CorridorFeedback::Portal &p, Reader &&read, I
         {
             Stamp current{};
             current.mesh = s.mesh;
-            if (!get(s.mesh + 0x198, current.info) || current.info != s.info ||
-                !get(current.info + 0xB8, current.meshId) || !get(s.mesh + 0x10, current.vertexCount) ||
-                !get(s.mesh + 0x20, current.faceCount) || !get(s.mesh + 0x18, current.vertices) ||
-                !get(s.mesh + 0x28, current.faces) || current != s)
+            if (!get(s.mesh + AL::abi.OffsetViewInfo, current.info) || current.info != s.info ||
+                !get(current.info + AL::abi.OffsetMeshInfoIdentity, current.meshId) ||
+                !get(s.mesh + AL::abi.OffsetViewVertexCount, current.vertexCount) ||
+                !get(s.mesh + AL::abi.OffsetViewFaceCount, current.faceCount) ||
+                !get(s.mesh + AL::abi.OffsetViewVertices, current.vertices) ||
+                !get(s.mesh + AL::abi.OffsetViewFaces, current.faces) || current != s)
                 return {};
         }
         s.hash = 14695981039346656037ull;

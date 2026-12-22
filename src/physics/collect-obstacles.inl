@@ -155,21 +155,23 @@ bool HookCollisionPredicate(void *body)
             const bool layerRead = layerRecord && Read(layerRecord + 0x40, layerFlags);
             std::uintptr_t descriptor = 0, embedded = 0;
             std::uint8_t interiorKind = 255;
-            if ((r.cellFlags & 1) && Read(r.cell + 0x58, descriptor) && descriptor)
-                Read(descriptor + 0x68, interiorKind);
+            if ((r.cellFlags & 1) && Read(r.cell + AL::abi.OffsetCellDescriptor, descriptor) && descriptor)
+                Read(descriptor + AL::abi.OffsetInteriorKind, interiorKind);
             const auto &gates = g_obstacle->decision;
             float scale = 0;
             Position origin{};
             if (g_includeStaticPanels && !accepted && context.node && filterRead && layerRead &&
                 context.predicate == reinterpret_cast<CollisionPredicate>(g_image + kCollisionPredicate) &&
                 gates.eligible && gates.cellAllowed && gates.objectAllowed && r.baseType == 0x29 &&
-                Read(r.base + 0x130, embedded) && Read(context.node + 0xB0, origin) &&
+                Read(r.base + AL::abi.OffsetBaseObjectEmbedded, embedded) && Read(context.node + 0xB0, origin) &&
                 Read(context.node + 0xBC, scale))
             {
                 auto bounds = r;
                 extra =
-                    Read(r.base + 0x50, bounds.minimum) && Read(r.base + 0x5C, bounds.maximum) &&
-                    Read(r.address + 0x80, bounds.angles) && Read(r.address + 0x8C, bounds.position) &&
+                    Read(r.base + AL::abi.OffsetBaseObjectMin, bounds.minimum) &&
+                    Read(r.base + AL::abi.OffsetBaseObjectMax, bounds.maximum) &&
+                    Read(r.address + AL::abi.OffsetReferenceAngles, bounds.angles) &&
+                    Read(r.address + AL::abi.OffsetReferencePosition, bounds.position) &&
                     StaticPanel::Eligible(bounds, interiorKind, filter, layerFlags, embedded != 0, origin, scale);
             }
             if (g_packGeometry && !accepted && r.baseType == 0x2B && interiorKind == 1 && filterRead &&

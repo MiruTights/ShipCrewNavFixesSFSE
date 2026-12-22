@@ -105,7 +105,7 @@ void WeldCombinedMesh(std::uintptr_t mesh, void *context, bool finalPass,
     {
         return;
     }
-    const auto storage = mesh + 0x60;
+    const auto storage = mesh + AL::abi.OffsetBuilderMeshTriangleArray;
     NativeArrayHeader header{};
     const auto needed = static_cast<std::uint32_t>(result.triangles.size());
     if (!Read(storage, header) || header.count != arrays.triangleCount || header.entries != arrays.triangles ||

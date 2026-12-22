@@ -39,11 +39,12 @@ const char *ReadLibrary(const std::filesystem::path &file, CrewVersion::Version 
         if (id >= header[23] || !SetFilePointerEx(h, at, nullptr, FILE_BEGIN) ||
             !ReadFile(h, &rva, sizeof(rva), &n, nullptr) || n != sizeof(rva) || !rva)
         {
-            failedId = id;
-            return "missing or unreadable relocation";
+            if (!failedId)
+                failedId = id;
+            continue; // Collect all available entries for CompatibilityProbe.
         }
         entries[i] = rva;
     }
-    return nullptr;
+    return failedId ? "missing or unreadable relocation" : nullptr;
 }
 } // namespace CrewRuntime

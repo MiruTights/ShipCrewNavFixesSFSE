@@ -29,7 +29,8 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
     const bool crossVerified = crossDeck && bool(g_segmentState.crossDeckProof);
     const bool align = g_alignCornerRadius && pending.serial && pending.retry.ship && g_segmentState.fullChain &&
                        !partialInput && pending.start.origin == UINT32_MAX && pending.goal.origin == UINT32_MAX &&
-                       (deltaZ <= .20F || crossVerified) && Read(pending.request + 0x148, cornerRadius) &&
+                       (deltaZ <= .20F || crossVerified) &&
+                       Read(pending.request + AL::abi.OffsetRequestRadius, cornerRadius) &&
                        std::isfinite(cornerRadius) && cornerRadius >= .15F && cornerRadius <= .65F;
     const auto previousRadius = std::exchange(g_cornerRadiusStock, align ? cornerRadius : 0);
     const bool graphEligible = shipLocal;
@@ -45,9 +46,9 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
     std::uintptr_t initial = 0;
     if (directEnabled && shipLocal && !partialInput && known && originalBad <= 16384)
     {
-        auto output = Ptr(reinterpret_cast<std::uintptr_t>(context) + 0x40);
+        auto output = Ptr(reinterpret_cast<std::uintptr_t>(context) + AL::abi.OffsetSearchContextOutput);
         unsigned size = 0;
-        if (output && Read(output + 0x90, size) && !size)
+        if (output && Read(output + AL::abi.OffsetSolutionCount, size) && !size)
             initial = output;
     }
     const bool sameDeckVerified =
@@ -57,7 +58,8 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
     DirectRoute::Reach frontier;
 #ifdef CREW_PROBE
     ArcProbe::Batch arcBatch{&pending};
-    auto *previousBatch = std::exchange(ArcProbe::active, pending.serial && pending.retry.ship ? &arcBatch : nullptr);
+    auto *previousBatch =
+        std::exchange(ArcProbe::active, pending.serial && pending.retry.ship ? &arcBatch : nullptr);
 #endif
 #ifdef CREW_PROBE
     RouteProbe::Clearance checks{};
@@ -81,13 +83,15 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
     }
 #ifdef CREW_PROBE
     RouteProbe::active = priorProbe;
-    RouteProbe::log(pending, "SMOOTH", "attempt=%u partial=%d full=%d prepared=%d aligned=%d stockRadius=%.3f "
+    RouteProbe::log(pending, "SMOOTH",
+                    "attempt=%u partial=%d full=%d prepared=%d aligned=%d stockRadius=%.3f "
                     "builds=%u radius=%.3f arcEligible=%d calls=%u stockFailures=%u retry=%u rescued=%u "
                     "volumeRadius=%.3f failedChecks=%X reachKnown=%d states=%u accepted=%u ok=%d",
                     unsigned(g_segmentState.attempt), int(partialInput), int(g_segmentState.fullChain),
                     int(preparedInput), int(align), cornerRadius, checks.builds, checks.radius,
                     int(g_arcClearanceEligible), checks.calls, checks.failed, checks.retries, checks.rescued,
-                    checks.volume, checks.mask, int(frontier.complete), frontier.states, frontier.accepted, int(found));
+                    checks.volume, checks.mask, int(frontier.complete), frontier.states, frontier.accepted,
+                    int(found));
     RouteProbe::edges(pending, badNodes, known ? originalBad : UINT32_MAX, "smooth");
     bool directTried = false;
 #endif
@@ -105,8 +109,8 @@ bool HookSmooth(void *context, const void *start, const void *goal, void *badNod
     }
 #ifdef CREW_PROBE
     ArcProbe::active = previousBatch;
-    RouteProbe::log(pending, "ARC_SUMMARY", "attempt=%u seen=%u sampled=%u",
-                    unsigned(g_segmentState.attempt), arcBatch.seen, arcBatch.sampled);
+    RouteProbe::log(pending, "ARC_SUMMARY", "attempt=%u seen=%u sampled=%u", unsigned(g_segmentState.attempt),
+                    arcBatch.seen, arcBatch.sampled);
 #endif
 #ifdef CREW_PROBE
     RouteProbe::log(pending, "SMOOTH_END", "attempt=%u direct=%d verified=%d ok=%d",

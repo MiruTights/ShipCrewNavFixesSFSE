@@ -1,4 +1,8 @@
 // Intentionally multi-included. Each ID has one required accessor and a PE section policy.
+CREW_ENTRY(Id35690, 35690, Code)
+CREW_ENTRY(Id63236, 63236, Code)
+CREW_ENTRY(Id63412, 63412, Code)
+CREW_ENTRY(Id63417, 63417, Code)
 CREW_ENTRY(Id35677, 35677, Code)
 CREW_ENTRY(Id36017, 36017, Code)
 CREW_ENTRY(Id36511, 36511, Code)

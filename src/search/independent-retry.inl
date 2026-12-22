@@ -20,7 +20,8 @@ if (RetryPolicy::independent && attempt == 2 && layout && !found && segment.firs
         return live && *live == witness.stamp && live->mesh == ev.mesh &&
                pending.request == segment.retryRequest && pending.serial == segment.serial &&
                FindPending(pending.request).serial == pending.serial &&
-               pending.task.matches(CurrentTask(pending)) && Read(pending.request + 0x60, confirmedGoal) &&
+               pending.task.matches(CurrentTask(pending)) &&
+               Read(pending.request + AL::abi.OffsetRequestGoal, confirmedGoal) &&
                RequestIdentity::Same(confirmedGoal, pending.goal) && Ptr(uintptr_t(start) + 16) == live->info &&
                Ptr(uintptr_t(goal) + 16) == live->info && Read(uintptr_t(start) + 32, a) &&
                Read(uintptr_t(goal) + 32, b) && a == ev.first && b == ev.last;
@@ -54,7 +55,7 @@ if (RetryPolicy::independent && attempt == 2 && layout && !found && segment.firs
             auto size = ev.copyWithout(alternate, i, reverse);
             alternate.input = {size, unsigned(alternate.keys.size()), nativeExclusions->arena,
                                uintptr_t(alternate.keys.data())};
-            alignas(16) std::array<std::byte, 0x340> tmp{};
+            alignas(16) std::array<std::byte, CrewABI::profile.SizeSearchController> tmp{};
             auto addr = uintptr_t(tmp.data());
 
             /** @brief Native initializer for an independent trial. */
@@ -73,8 +74,10 @@ if (RetryPolicy::independent && attempt == 2 && layout && !found && segment.firs
                     reinterpret_cast<void (*)(void *)>(g_base + AL::at<72276>)(ctl);
                 }
             } release{tmp.data()};
-            std::memcpy(tmp.data() + 0x90, reinterpret_cast<const void *>(ctl + 0x90), 0x11);
-            if (Ptr(addr) != Ptr(ctl) || Ptr(addr + 0x238) != uintptr_t(&alternate.input) ||
+            std::memcpy(tmp.data() + AL::abi.OffsetSearchControlLimits,
+                        reinterpret_cast<const void *>(ctl + AL::abi.OffsetSearchControlLimits), 0x11);
+            if (Ptr(addr) != Ptr(ctl) ||
+                Ptr(addr + AL::abi.OffsetSearchControlExclusions) != uintptr_t(&alternate.input) ||
                 !requestStillCurrent())
                 break;
             ++runs;

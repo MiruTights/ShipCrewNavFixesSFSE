@@ -13,15 +13,15 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
     const auto previous = std::exchange(g_segmentState, SegmentState{pending.serial, 0, -1.0F});
 
     // The width stubs use this thread's slot only during a ship NPC segment.
-    SegmentScope scope(pending.serial != 0 ||
-                       Furniture::preflight(Ptr(reinterpret_cast<uintptr_t>(context) + 0x38)));
+    SegmentScope scope(pending.serial != 0 || Furniture::preflight(Ptr(reinterpret_cast<uintptr_t>(context) +
+                                                                       AL::abi.OffsetSearchContextRequest)));
     if (first == 0 && last == 1 && pending.retry.ship && pending.retry.cabin)
     {
         g_segmentState.retryRequest = pending.request;
     }
 #ifdef CREW_PROBE
-    RouteProbe::log(pending, "BEGIN", "range=%u..%u cabin=%d start=%.3f,%.3f,%.3f goal=%.3f,%.3f,%.3f",
-                    first, last, int(bool(pending.retry.cabin)), pending.start.x, pending.start.y, pending.start.z,
+    RouteProbe::log(pending, "BEGIN", "range=%u..%u cabin=%d start=%.3f,%.3f,%.3f goal=%.3f,%.3f,%.3f", first,
+                    last, int(bool(pending.retry.cabin)), pending.start.x, pending.start.y, pending.start.z,
                     pending.goal.x, pending.goal.y, pending.goal.z);
 #endif
 #ifdef CREW_TRACE
@@ -32,21 +32,23 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
     const auto projected = g_segmentState.projectedSolution;
     if (projected)
     {
-        auto sol = Ptr(reinterpret_cast<uintptr_t>(context) + 0x40);
+        auto sol = Ptr(reinterpret_cast<uintptr_t>(context) + AL::abi.OffsetSearchContextOutput);
         unsigned char flag = 255;
         Location live{}, end{};
         unsigned n = 0;
-        auto data = Ptr(sol + 0x98);
-        bool same = sol == projected && g_segmentState.serial == pending.serial &&
-                    Ptr(reinterpret_cast<uintptr_t>(context) + 0x38) == pending.request &&
-                    Read(pending.request + 0x60, live) && RequestIdentity::Same(live, pending.goal) &&
-                    Read(sol + 0xA4, flag) && flag <= 1 && Read(sol + 0x90, n) && n >= 2 && n <= 256 && data &&
-                    Read(data + (n - 1) * kDetailedPointStride, end) && Valid(end) && end.origin == UINT32_MAX &&
-                    RouteGuard::Distance(XYZ(end), g_segmentState.projectedEnd) < .025f;
+        auto data = Ptr(sol + AL::abi.OffsetSolutionPoints);
+        bool same =
+            sol == projected && g_segmentState.serial == pending.serial &&
+            Ptr(reinterpret_cast<uintptr_t>(context) + AL::abi.OffsetSearchContextRequest) == pending.request &&
+            Read(pending.request + AL::abi.OffsetRequestGoal, live) && RequestIdentity::Same(live, pending.goal) &&
+            Read(sol + AL::abi.OffsetSolutionPartial, flag) && flag <= 1 &&
+            Read(sol + AL::abi.OffsetSolutionCount, n) && n >= 2 && n <= 256 && data &&
+            Read(data + (n - 1) * kDetailedPointStride, end) && Valid(end) && end.origin == UINT32_MAX &&
+            RouteGuard::Distance(XYZ(end), g_segmentState.projectedEnd) < .025f;
         bool partial = same && RouteGuard::Distance(XYZ(end), XYZ(pending.goal)) > .24f;
         if (partial)
         {
-            *reinterpret_cast<unsigned char *>(sol + 0xA4) = 1;
+            *reinterpret_cast<unsigned char *>(sol + AL::abi.OffsetSolutionPartial) = 1;
             found = false;
             g_segmentState.routeSmoothed = false;
         }
@@ -61,7 +63,7 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
         try
         {
             std::uintptr_t solution = 0;
-            if (Read(reinterpret_cast<std::uintptr_t>(context) + 0x40, solution))
+            if (Read(reinterpret_cast<std::uintptr_t>(context) + AL::abi.OffsetSearchContextOutput, solution))
                 RememberRoute(pending, solution, *g_segmentState.routeMesh);
         }
         catch (...)
@@ -74,24 +76,26 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
         Flight::log(pending.actorID, pending.serial, "SEGMENT", "range=%u..%u ok=%d attempts=%u smooth=%d ms=%llu",
                     first, last, int(found), unsigned(g_segmentState.attempt), int(g_segmentState.routeSmoothed),
                     GetTickCount64() - segmentStarted);
-        Flight::path(pending, Ptr(reinterpret_cast<uintptr_t>(context) + 0x40), "OUTPUT", pending.request);
+        Flight::path(pending, Ptr(reinterpret_cast<uintptr_t>(context) + AL::abi.OffsetSearchContextOutput),
+                     "OUTPUT", pending.request);
     }
 #endif
 #ifdef CREW_PROBE
     if (pending.serial && pending.retry.ship)
     {
         Autonomy::ErrorScope preserve;
-        const auto output = Ptr(reinterpret_cast<uintptr_t>(context) + 0x40);
+        const auto output = Ptr(reinterpret_cast<uintptr_t>(context) + AL::abi.OffsetSearchContextOutput);
         unsigned count = 0;
         unsigned char flag = 255;
         if (output)
         {
-            Read(output + 0x90, count);
-            Read(output + 0xA4, flag);
+            Read(output + AL::abi.OffsetSolutionCount, count);
+            Read(output + AL::abi.OffsetSolutionPartial, flag);
         }
-        RouteProbe::log(pending, "SEGMENT", "range=%u..%u ok=%d attempts=%u smooth=%d output=%llX count=%u flag=%u",
-                        first, last, int(found), unsigned(g_segmentState.attempt), int(g_segmentState.routeSmoothed),
-                        output, count, unsigned(flag));
+        RouteProbe::log(pending, "SEGMENT",
+                        "range=%u..%u ok=%d attempts=%u smooth=%d output=%llX count=%u flag=%u", first, last,
+                        int(found), unsigned(g_segmentState.attempt), int(g_segmentState.routeSmoothed), output,
+                        count, unsigned(flag));
         ReleaseProbe::flush();
     }
 #endif

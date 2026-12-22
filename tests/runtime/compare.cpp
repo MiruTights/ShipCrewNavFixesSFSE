@@ -1,4 +1,6 @@
 #include "runtime/runtime-provider.h"
+#include "runtime/inspection.h"
+#include "runtime/compatibility-report.h"
 #include <chrono>
 // Standalone shadow test. Map the customer's own game as non-executable data.
 // Neither SFSE nor any entry point from the mapped file is invoked.
@@ -168,6 +170,41 @@ int wmain(int argc, wchar_t **argv)
         fprintf(stderr, "FAIL section %s\n", error);
         return 1;
     }
+    // An unknown version must be inspectable without admission or patch publication.
+    {
+        auto input = env;
+        input.game = {9, 8, 7, 6};
+        AL::RuntimeAddresses report{};
+        const bool success = Inspect(input, report);
+        for (auto &f : report.findings)
+            if (f.matches != 1)
+                fprintf(stderr, "FAIL witness %u matches %u\n", f.id, f.matches);
+        assert(success);
+        const auto audit = CrewABI::summarize(report.findings);
+        assert(audit[unsigned(CrewABI::Key::OffsetReferenceParentCell)].matched == 3);
+        assert(audit[unsigned(CrewABI::Key::StrideGraphKey)].matched == 2);
+        assert(!audit[unsigned(CrewABI::Key::SizeSearchController)].rules);
+        auto broken = report.findings;
+        for (auto &f : broken)
+            if (f.id == 63412 && f.key == CrewABI::Key::OffsetReferenceParentCell)
+                f.value += 8;
+        assert(CrewABI::summarize(broken)[unsigned(CrewABI::Key::OffsetReferenceParentCell)].conflict);
+        auto saved = AL::fixture;
+        AL::fixture = report;
+        const std::string warnings;
+        CompatibilityReport writer{true, true, true, input.game, 0, "simulation", warnings};
+        assert(writer.write("build/tests/compatibility"));
+        AL::fixture = saved;
+        auto sparse = env.entries;
+        sparse[AL::at<133990>.slot] = 0;
+        sparse[AL::at<63417>.slot] = size;
+        assert(!Inspect({input.game, image, size, sparse}, report));
+        assert(!report.layout.triangles && !report.entries[AL::at<63417>.slot]);
+        assert(CrewABI::summarize(report.findings)[unsigned(CrewABI::Key::OffsetReferenceParentCell)].matched ==
+               2);
+        assert(report.sites[unsigned(AL::Key::Components)].rva);
+        printf("PASS read-only unknown runtime, partial library, independent evidence and report\n");
+    }
     for (auto mode : {Mode::Static, Mode::Dynamic})
     {
         auto start = std::chrono::steady_clock::now();
@@ -180,6 +217,9 @@ int wmain(int argc, wchar_t **argv)
             return 1;
         }
         provider.reset();
+        assert(snapshot.table(0, env.entries[AL::at<451618>.slot]));
+        assert(!snapshot.table(0, env.entries[AL::at<133990>.slot]));
+        assert(!snapshot.table(0, size));
         for (size_t j = 0; j < AL::count; ++j)
             if (!snapshot.sites[j].rva || snapshot.sites[j].rva != AL::registry[j].rva)
             {

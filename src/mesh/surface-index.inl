@@ -68,10 +68,10 @@ const char *extend(uintptr_t mesh, unsigned before, size_t openings)
         a.triangleCount - before > 64 || (a.triangleCount - before) % 2 ||
         (a.triangleCount - before) / 2 > openings)
         return "range";
-    const auto view = mesh + 0x40;
+    const auto view = mesh + AL::abi.OffsetBuilderMeshView;
     Grid grid{};
-    if (!Read(view + AL::runtime.layout.spatialGrid, grid) || !grid.side || grid.side > 12 || !grid.buckets || !std::isfinite(grid.stepX) ||
-        !std::isfinite(grid.stepY) || !(grid.stepX > 0 && grid.stepY > 0))
+    if (!Read(view + AL::abi.OffsetViewGrid, grid) || !grid.side || grid.side > 12 || !grid.buckets ||
+        !std::isfinite(grid.stepX) || !std::isfinite(grid.stepY) || !(grid.stepX > 0 && grid.stepY > 0))
         return "grid";
     uint64_t allocated{};
     if (!Read(grid.buckets - 8, allocated) || allocated != grid.side * grid.side ||
@@ -104,7 +104,7 @@ const char *extend(uintptr_t mesh, unsigned before, size_t openings)
         return "already_present";
     MeshArrays live{};
     Grid current{};
-    if (!ReadArrays(mesh, false, live) || live != a || !Read(view + AL::runtime.layout.spatialGrid, current) ||
+    if (!ReadArrays(mesh, false, live) || live != a || !Read(view + AL::abi.OffsetViewGrid, current) ||
         std::memcmp(&current, &grid, sizeof(grid)))
         return "stale";
     // ID 133988 initializes the grid and delegates [0, count-1] to ID 133989.
@@ -113,8 +113,8 @@ const char *extend(uintptr_t mesh, unsigned before, size_t openings)
     if (!reinterpret_cast<InsertRange>(g_image + AL::at<133989>)(view, uint16_t(before),
                                                                  uint16_t(a.triangleCount - 1)))
         return "native_failed";
-    if (!Read(view + AL::runtime.layout.spatialGrid, current) || current.buckets != grid.buckets || current.side != grid.side ||
-        !coverage(current, before, a.triangleCount, mask))
+    if (!Read(view + AL::abi.OffsetViewGrid, current) || current.buckets != grid.buckets ||
+        current.side != grid.side || !coverage(current, before, a.triangleCount, mask))
         return "unverified";
     // Never retry a partially filled batch. Duplicate IDs invalidate the native candidate list.
     return mask == (UINT64_MAX >> (64 - (a.triangleCount - before))) ? "indexed" : "incomplete";

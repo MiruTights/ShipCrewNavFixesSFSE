@@ -1,5 +1,6 @@
 
 #pragma once
+#include "runtime/addresses.h"
 #include "routes/route-guard.h"
 #include "mesh/seam-weld.h"
 #include <cstring>
@@ -211,10 +212,12 @@ inline bool Refresh(const Stamp &prior, std::span<const Point> path, const Keys 
     auto get = [&](std::uintptr_t address, auto &dst) { return read(address, &dst, sizeof(dst)); };
     auto header = [&](Stamp &s) {
         s.mesh = prior.mesh;
-        return get(s.mesh + 0x198, s.info) && s.info == prior.info && get(s.info + 0xB8, s.meshId) &&
-               s.meshId == prior.meshId && get(s.mesh + 0x10, s.vertexCount) && s.vertexCount &&
-               s.vertexCount <= 65535 && get(s.mesh + 0x20, s.faceCount) && s.faceCount && s.faceCount <= 65535 &&
-               get(s.mesh + 0x18, s.vertices) && s.vertices && get(s.mesh + 0x28, s.faces) && s.faces;
+        return get(s.mesh + AL::abi.OffsetViewInfo, s.info) && s.info == prior.info &&
+               get(s.info + AL::abi.OffsetMeshInfoIdentity, s.meshId) && s.meshId == prior.meshId &&
+               get(s.mesh + AL::abi.OffsetViewVertexCount, s.vertexCount) && s.vertexCount &&
+               s.vertexCount <= 65535 && get(s.mesh + AL::abi.OffsetViewFaceCount, s.faceCount) && s.faceCount &&
+               s.faceCount <= 65535 && get(s.mesh + AL::abi.OffsetViewVertices, s.vertices) && s.vertices &&
+               get(s.mesh + AL::abi.OffsetViewFaces, s.faces) && s.faces;
     };
     Stamp first{};
     if (!header(first))

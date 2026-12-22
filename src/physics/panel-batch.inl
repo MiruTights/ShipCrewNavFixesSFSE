@@ -12,7 +12,7 @@
 std::optional<float> PackFloor(std::uintptr_t view, const PackGeometry::Mesh &shape)
 {
     MeshArrays ar{};
-    if (!ReadArrays(view - 0x40, false, ar) || ar.triangleCount > 65535)
+    if (!ReadArrays(view - AL::abi.OffsetBuilderMeshView, false, ar) || ar.triangleCount > 65535)
         return {};
     std::vector<Vertex> v(ar.vertexCount);
     std::vector<Triangle> t(ar.triangleCount);
@@ -95,10 +95,11 @@ struct PanelBatch
             /** @brief Queue one summary while the native list is still owned by the batch. */
             ~BatchReport()
             {
-                ReleaseProbe::note("BATCH ctx=%p stage=%s records=%u present=%u expired=%u invalid=%u wrongView=%u "
-                                   "missing=%u noFloor=%u limit=%u failedBox=%u queued=%u packed=%u published=%u",
-                                   context, stage, records, present, expired, invalid, wrongView, missing, noFloor,
-                                   limit, failedBox, queued, packed, published);
+                ReleaseProbe::note(
+                    "BATCH ctx=%p stage=%s records=%u present=%u expired=%u invalid=%u wrongView=%u "
+                    "missing=%u noFloor=%u limit=%u failedBox=%u queued=%u packed=%u published=%u",
+                    context, stage, records, present, expired, invalid, wrongView, missing, noFloor, limit,
+                    failedBox, queued, packed, published);
             }
         } report{context};
 #endif
@@ -118,33 +119,36 @@ struct PanelBatch
             return;
         std::uintptr_t job = 0, components = 0, target = 0;
         unsigned count = 0;
-        if (!Read(reinterpret_cast<std::uintptr_t>(context) + 8, job) || !job || !Read(job + 8, count) ||
-            count > kMaxMeshCount || !Read(job + 0x10, components))
+        if (!Read(reinterpret_cast<std::uintptr_t>(context) + AL::abi.OffsetBuildContextJob, job) || !job ||
+            !Read(job + AL::abi.OffsetBuildJobCount, count) || count > kMaxMeshCount ||
+            !Read(job + AL::abi.OffsetBuildJobEntries, components))
             return;
         std::map<std::uintptr_t, bool> present;
         std::vector<CutVolume> activeVolumes;
         for (unsigned i = 0; i < count; ++i)
         {
-            auto component = components + i * 0x98;
+            auto component = components + i * AL::abi.StrideComponent;
             std::uintptr_t record = 0, mesh = 0, runs = 0;
             unsigned ready = 0, n = 0;
-            if (!Read(component + 0x60, record) || !record || !Read(record + 0x18, ready) || !ready ||
-                !Read(record + 0x30, mesh) || mesh + 0x40 != view)
+            if (!Read(component + AL::abi.OffsetComponentRecord, record) || !record ||
+                !Read(record + AL::abi.OffsetMeshRecordReady, ready) || !ready ||
+                !Read(record + AL::abi.OffsetMeshRecordMesh, mesh) || mesh + AL::abi.OffsetBuilderMeshView != view)
                 continue;
-            if (!Read(component, n) || n > 4096 || !Read(component + 8, runs))
+            if (!Read(component, n) || n > 4096 || !Read(component + AL::abi.OffsetComponentRuns, runs))
                 return;
             for (unsigned j = 0; j < n; ++j)
             {
-                const auto run = runs + j * 0xB0;
+                const auto run = runs + j * AL::abi.StrideRun;
                 std::uintptr_t deferred = 0;
                 NativeArrayHeader h{};
-                if (!Read(run + 0xA0, deferred) || !Read(run + 0x78, h) || h.count > 4096 || h.count > h.capacity)
+                if (!Read(run + AL::abi.OffsetRunDeferred, deferred) || !Read(run + AL::abi.OffsetRunPrimary, h) ||
+                    h.count > 4096 || h.count > h.capacity)
                     return;
                 if (!h.count)
                     continue;
                 if (!deferred)
                 {
-                    target = run + 0x78;
+                    target = run + AL::abi.OffsetRunPrimary;
                     saved = h;
                 }
                 for (unsigned k = 0; k < h.count; ++k)
@@ -319,8 +323,9 @@ struct PanelBatch
                     needsOther = false;
                 const auto other = needsOther ? create(r.second) : 0;
 #ifdef CREW_PROBE
-                ReleaseProbe::note("PAIR ctx=%p ref=%08X box=%llX active=%d replay=%d first=%llX needOther=%d second=%llX",
-                                   context, r.ref, id, int(active), int(replay), add, int(needsOther), other);
+                ReleaseProbe::note(
+                    "PAIR ctx=%p ref=%08X box=%llX active=%d replay=%d first=%llX needOther=%d second=%llX",
+                    context, r.ref, id, int(active), int(replay), add, int(needsOther), other);
 #endif
                 if (!add || (needsOther && !other))
                 {

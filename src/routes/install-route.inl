@@ -89,7 +89,8 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
             if (pending.serial)
             {
                 std::uintptr_t activeRequest = 0, activeSolution = 0;
-                const bool confirmed = Read(agent + 0x238, activeRequest) && Read(agent + 0x240, activeSolution) &&
+                const bool confirmed = Read(agent + AL::abi.OffsetFollowerActive, activeRequest) &&
+                                       Read(agent + AL::abi.OffsetFollowerSolution, activeSolution) &&
                                        activeRequest == request;
                 if (confirmed)
                     BindRequest(pending, agent);

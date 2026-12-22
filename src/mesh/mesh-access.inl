@@ -42,11 +42,12 @@ bool ReadArrays(std::uintptr_t mesh, bool published, MeshArrays &a) noexcept
     {
         return false;
     }
-    const auto &layout = AL::runtime.layout;
-    const auto view = mesh + (published ? 0 : 0x40);
+    const auto &layout = AL::abi;
+    const auto view = mesh + (published ? 0 : AL::abi.OffsetBuilderMeshView);
     if (published)
     {
-        if (!Read(mesh + 0x10, a.vertexCount) || !Read(view + layout.triangleCount, a.triangleCount))
+        if (!Read(mesh + AL::abi.OffsetViewVertexCount, a.vertexCount) ||
+            !Read(view + layout.OffsetViewFaceCount, a.triangleCount))
         {
             return false;
         }
@@ -54,15 +55,16 @@ bool ReadArrays(std::uintptr_t mesh, bool published, MeshArrays &a) noexcept
     else
     {
         std::uint16_t count = 0;
-        if (!Read(mesh + 0x50, count) || !Read(view + layout.triangleCount, a.triangleCount))
+        if (!Read(mesh + AL::abi.OffsetBuilderMeshVertexCount, count) ||
+            !Read(view + layout.OffsetViewFaceCount, a.triangleCount))
         {
             return false;
         }
         a.vertexCount = count;
     }
     return a.vertexCount >= 3 && a.vertexCount <= UINT16_MAX && a.triangleCount > 0 &&
-           a.triangleCount <= UINT16_MAX && Read(view + layout.vertices, a.vertices) && a.vertices &&
-           Read(view + layout.triangles, a.triangles) && a.triangles;
+           a.triangleCount <= UINT16_MAX && Read(view + layout.OffsetViewVertices, a.vertices) && a.vertices &&
+           Read(view + layout.OffsetViewFaces, a.triangles) && a.triangles;
 }
 
 /**
@@ -104,7 +106,8 @@ void CollectComponents(const void *array, WeldedBatch &batch)
     const auto header = reinterpret_cast<std::uintptr_t>(array);
     std::uint32_t count = 0;
     std::uintptr_t entries = 0;
-    if (!Read(header, count) || count > kMaxMeshCount || !Read(header + 0x10, entries) || !entries)
+    if (!Read(header, count) || count > kMaxMeshCount ||
+        !Read(header + AL::abi.OffsetBuildHeaderEntries, entries) || !entries)
     {
         return;
     }
@@ -115,7 +118,7 @@ void CollectComponents(const void *array, WeldedBatch &batch)
         {
             if (g_repairReciprocalLinks || g_filterCutHeight || g_includeStaticPanels)
             {
-                batch.views.push_back(mesh + 0x40);
+                batch.views.push_back(mesh + AL::abi.OffsetBuilderMeshView);
             }
         }
     }
@@ -131,16 +134,17 @@ template <class Predicate> bool FindBuildMesh(const void *context, Predicate &&m
 {
     std::uintptr_t job = 0, entries = 0;
     std::uint32_t count = 0;
-    if (!Read(reinterpret_cast<std::uintptr_t>(context) + 8, job) || !job || !Read(job + 8, count) ||
-        count > kMaxMeshCount || !Read(job + 0x10, entries) || !entries)
+    if (!Read(reinterpret_cast<std::uintptr_t>(context) + AL::abi.OffsetBuildContextJob, job) || !job ||
+        !Read(job + AL::abi.OffsetBuildJobCount, count) || count > kMaxMeshCount ||
+        !Read(job + AL::abi.OffsetBuildJobEntries, entries) || !entries)
     {
         return false;
     }
     for (std::uint32_t i = 0; i < count; ++i)
     {
         std::uintptr_t record = 0, mesh = 0;
-        if (Read(entries + 0x98 * i + 0x60, record) && record && Read(record + 0x30, mesh) && mesh &&
-            matches(mesh))
+        if (Read(entries + AL::abi.StrideComponent * i + AL::abi.OffsetComponentRecord, record) && record &&
+            Read(record + AL::abi.OffsetMeshRecordMesh, mesh) && mesh && matches(mesh))
         {
             return true;
         }

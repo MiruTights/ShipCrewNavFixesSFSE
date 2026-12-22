@@ -22,8 +22,9 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
     const auto actorAddress = reinterpret_cast<std::uintptr_t>(actor);
     Read(reinterpret_cast<std::uintptr_t>(requestSlot), request);
 
-    const bool selected = actorAddress && Read(actorAddress + 0x28, formId) && formId && formId != 0x14 &&
-                          MovementActor(actorAddress + 0xF0) == actorAddress;
+    const bool selected = actorAddress && Read(actorAddress + AL::abi.OffsetFormId, formId) && formId &&
+                          formId != 0x14 &&
+                          MovementActor(actorAddress + AL::abi.OffsetActorMovement) == actorAddress;
     Location inputStart{}, inputGoal{};
     const bool hasInput = selected && Read(reinterpret_cast<std::uintptr_t>(start), inputStart) &&
                           Read(reinterpret_cast<std::uintptr_t>(goal), inputGoal) && Valid(inputStart) &&
@@ -37,7 +38,8 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
     Pending pending{.request = request, .submitted = GetTickCount64()};
     pending.actor = actorAddress;
     Read(request, pending.vtable);
-    if (!request || !hasInput || !Read(request + 0x18, pending.start) || !Read(request + 0x60, pending.goal))
+    if (!request || !hasInput || !Read(request + AL::abi.OffsetRequestStart, pending.start) ||
+        !Read(request + AL::abi.OffsetRequestGoal, pending.goal))
     {
         return;
     }
@@ -50,26 +52,28 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
     }
     auto *player = RE::PlayerCharacter::GetSingleton();
     std::uintptr_t actorCell = 0;
-    if (!player || !Read(actorAddress + 0xB0, actorCell) || !actorCell ||
-        Ptr(reinterpret_cast<std::uintptr_t>(player) + 0xB0) != actorCell)
+    if (!player || !Read(actorAddress + AL::abi.OffsetReferenceParentCell, actorCell) || !actorCell ||
+        Ptr(reinterpret_cast<std::uintptr_t>(player) + AL::abi.OffsetReferenceParentCell) != actorCell)
     {
         return;
     }
     auto *ship = player->GetSpaceship(true);
-    if (!ship || !Read(actorCell + 0x28, pending.retry.cabin) || (pending.retry.cabin >> 24) != 0xFF)
+    if (!ship || !Read(actorCell + AL::abi.OffsetFormId, pending.retry.cabin) ||
+        (pending.retry.cabin >> 24) != 0xFF)
     {
         return;
     }
     std::uintptr_t interior = 0;
     std::uint8_t kind = 0;
-    if (!Read(actorCell + 0x58, interior) || !interior || !Read(interior + 0x68, kind) || kind != 1)
+    if (!Read(actorCell + AL::abi.OffsetCellDescriptor, interior) || !interior ||
+        !Read(interior + AL::abi.OffsetInteriorKind, kind) || kind != 1)
     {
         return;
     }
     pending.retry.ship = ship->GetFormID();
     pending.requestSlot = reinterpret_cast<uintptr_t>(requestSlot);
     pending.actorCell = actorCell;
-    pending.moveController = Ptr(actorAddress + 0x240);
+    pending.moveController = Ptr(actorAddress + AL::abi.OffsetActorController);
     pending.requestFlags = flags;
     pending.task = CurrentTask(pending);
     if (!pending.retry.ship)
@@ -98,7 +102,7 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
  */
 bool GameType(std::uintptr_t type)
 {
-    return type >= g_base && type - g_base < 0x7000000;
+    return AL::runtime.table(g_base, type);
 }
 
 /**
@@ -114,11 +118,13 @@ bool BoundActor(const Pending &pending, std::uintptr_t follower, const FollowerB
         return false;
     std::uintptr_t type = 0, interfaceType = 0, controller = 0, owner = 0, ownerType = 0;
     unsigned form = 0;
-    if (!Read(follower, type) || type != binding.type || !Read(follower + 0x30, interfaceType) ||
-        interfaceType != binding.interfaceType || !Read(pending.actor + 0x240, controller) ||
-        controller != binding.controller || !Read(pending.actor + 0x28, form) || form != pending.actorID ||
-        MovementActor(pending.actor + 0xF0) != pending.actor || !Read(follower + 0x10, owner) ||
-        !Read(owner, ownerType) || !GameType(ownerType))
+    if (!Read(follower, type) || type != binding.type ||
+        !Read(follower + AL::abi.OffsetFollowerInterface, interfaceType) ||
+        interfaceType != binding.interfaceType ||
+        !Read(pending.actor + AL::abi.OffsetActorController, controller) || controller != binding.controller ||
+        !Read(pending.actor + AL::abi.OffsetFormId, form) || form != pending.actorID ||
+        MovementActor(pending.actor + AL::abi.OffsetActorMovement) != pending.actor ||
+        !Read(follower + AL::abi.OffsetFollowerOwner, owner) || !Read(owner, ownerType) || !GameType(ownerType))
         return false;
     // A directly decoded different actor always invalidates the cached binding.
     const auto direct = MovementActor(owner);
@@ -138,14 +144,15 @@ RequestIdentity::Ownership RequestOwnership(const Pending &pending)
         return proof;
     std::uintptr_t owner = 0, active = 0, queued = 0, cell = 0;
     unsigned form = 0, cellId = 0;
-    Read(pending.follower + 0x10, owner);
-    Read(pending.follower + 0x238, active);
-    Read(pending.follower + 0x248, queued);
+    Read(pending.follower + AL::abi.OffsetFollowerOwner, owner);
+    Read(pending.follower + AL::abi.OffsetFollowerActive, active);
+    Read(pending.follower + AL::abi.OffsetFollowerPending, queued);
     proof.held = active == pending.request || queued == pending.request;
     proof.actor =
-        Read(pending.actor + 0x28, form) && form == pending.actorID &&
+        Read(pending.actor + AL::abi.OffsetFormId, form) && form == pending.actorID &&
         (MovementActor(owner) == pending.actor || BoundActor(pending, pending.follower, pending.binding));
-    proof.cell = Read(pending.actor + 0xB0, cell) && Read(cell + 0x28, cellId) && cellId == pending.retry.cabin;
+    proof.cell = Read(pending.actor + AL::abi.OffsetReferenceParentCell, cell) &&
+                 Read(cell + AL::abi.OffsetFormId, cellId) && cellId == pending.retry.cabin;
     return proof;
 }
 namespace WanderEndpoints
@@ -157,7 +164,7 @@ namespace WanderEndpoints
  * 1. Captured request and actor context.
  */
 bool ownsRequest(const Pending &) noexcept;
-}
+} // namespace WanderEndpoints
 
 /**
  * @brief Find the retained context for a native request.
@@ -177,7 +184,8 @@ Pending FindPending(std::uintptr_t request)
     }
     Location start{}, goal{};
     std::uintptr_t type = 0;
-    if (!pending.serial || !Read(request + 0x18, start) || !Read(request + 0x60, goal) || !Read(request, type))
+    if (!pending.serial || !Read(request + AL::abi.OffsetRequestStart, start) ||
+        !Read(request + AL::abi.OffsetRequestGoal, goal) || !Read(request, type))
         return {};
     const auto age = now >= pending.submitted ? now - pending.submitted : UINT64_MAX;
     const bool changed = !RequestIdentity::Same(start, pending.start) || age > 30000;
@@ -214,8 +222,9 @@ Pending FindPending(std::uintptr_t request)
     // Use the current descriptor for all floor/chain checks, not the creation snapshot.
     std::uintptr_t currentCell = 0;
     unsigned id = 0, form = 0;
-    if (!Read(pending.actor + 0x28, form) || form != pending.actorID || !Read(pending.actor + 0xB0, currentCell) ||
-        !Read(currentCell + 0x28, id) || id != pending.retry.cabin)
+    if (!Read(pending.actor + AL::abi.OffsetFormId, form) || form != pending.actorID ||
+        !Read(pending.actor + AL::abi.OffsetReferenceParentCell, currentCell) ||
+        !Read(currentCell + AL::abi.OffsetFormId, id) || id != pending.retry.cabin)
         return {};
     pending.start = start;
     return pending;
@@ -232,13 +241,13 @@ void BindRequest(const Pending &pending, std::uintptr_t follower)
     if (!pending.retry.ship || !pending.actor || !follower)
         return;
     std::uintptr_t owner = 0;
-    Read(follower + 0x10, owner);
+    Read(follower + AL::abi.OffsetFollowerOwner, owner);
     FollowerBinding binding{};
     if (MovementActor(owner) == pending.actor)
     {
         Read(follower, binding.type);
-        Read(follower + 0x30, binding.interfaceType);
-        Read(pending.actor + 0x240, binding.controller);
+        Read(follower + AL::abi.OffsetFollowerInterface, binding.interfaceType);
+        Read(pending.actor + AL::abi.OffsetActorController, binding.controller);
         if (!GameType(binding.type) || !GameType(binding.interfaceType))
             binding = {};
     }
@@ -279,7 +288,7 @@ void BindRequest(const Pending &pending, std::uintptr_t follower)
 Pending InheritOwnedRequest(std::uintptr_t follower, std::uintptr_t request)
 {
     std::uintptr_t previous = 0;
-    Read(follower + 0x238, previous);
+    Read(follower + AL::abi.OffsetFollowerActive, previous);
     if (!request || !previous || request == previous)
         return {};
     const auto parent = FindPending(previous);
@@ -296,7 +305,8 @@ Pending InheritOwnedRequest(std::uintptr_t follower, std::uintptr_t request)
     child.follower = follower;
     child.parentSerial = parent.serial;
     child.binding = parent.binding;
-    if (!Read(request, child.vtable) || !Read(request + 0x18, child.start) || !Read(request + 0x60, child.goal) ||
+    if (!Read(request, child.vtable) || !Read(request + AL::abi.OffsetRequestStart, child.start) ||
+        !Read(request + AL::abi.OffsetRequestGoal, child.goal) ||
         RequestIdentity::Check(child.start, parent.goal, child.start, child.goal, parent.vtable, child.vtable, 0,
                                {}) != RequestIdentity::Match::exact ||
         child.start.origin != UINT32_MAX || child.goal.origin != UINT32_MAX)
@@ -334,6 +344,6 @@ std::optional<CorridorMemory::Stamp> CaptureFeedbackMesh(const CorridorFeedback:
 Pending FindSearch(void *context)
 {
     std::uintptr_t request = 0;
-    Read(reinterpret_cast<std::uintptr_t>(context) + 0x38, request);
+    Read(reinterpret_cast<std::uintptr_t>(context) + AL::abi.OffsetSearchContextRequest, request);
     return FindPending(request);
 }

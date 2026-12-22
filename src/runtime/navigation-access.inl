@@ -89,15 +89,16 @@ constexpr AL::Location kActorMovementState = AL::at<451618>, kNpcMovementControl
  */
 std::uintptr_t MovementActor(std::uintptr_t owner) noexcept
 {
-    if (owner < 0xF0 || Ptr(owner) != g_base + kActorMovementState)
+    if (owner < AL::abi.OffsetActorMovement || Ptr(owner) != g_base + kActorMovementState)
     {
         return 0;
     }
-    const auto actor = owner - 0xF0;
-    const auto controller = Ptr(actor + 0x240);
+    const auto actor = owner - AL::abi.OffsetActorMovement;
+    const auto controller = Ptr(actor + AL::abi.OffsetActorController);
     std::uint8_t type = 0;
-    return Ptr(controller) == g_base + kNpcMovementController && Ptr(controller + 0xB8) == actor &&
-                   Read(actor + 0x2E, type) && type == 0x4B
+    return Ptr(controller) == g_base + kNpcMovementController &&
+                   Ptr(controller + AL::abi.OffsetControllerActor) == actor &&
+                   Read(actor + AL::abi.OffsetFormType, type) && type == 0x4B
                ? actor
                : 0;
 }
@@ -131,7 +132,7 @@ using Addr = std::uintptr_t;
  */
 Addr Rva(Addr p) noexcept
 {
-    return p >= g_base && p - g_base < 0x10000000 ? p - g_base : 0;
+    return AL::runtime.table(g_base, p) ? p - g_base : 0;
 }
 
 /**
@@ -143,7 +144,7 @@ unsigned Form(Addr p) noexcept
 {
     unsigned id = 0;
     if (p)
-        Read(p + 0x28, id);
+        Read(p + AL::abi.OffsetFormId, id);
     return id;
 }
 } // namespace Autonomy
@@ -157,15 +158,16 @@ TaskRoute::Key CurrentTask(const Pending &p) noexcept
     TaskRoute::Key key{};
     if (!p.actor || !p.actorID || !p.retry.ship || !p.retry.cabin)
         return {};
-    const auto process = Ptr(p.actor + 0x228);
+    const auto process = Ptr(p.actor + AL::abi.OffsetActorProcess);
     if (!process)
         return {};
-    const auto mid = Ptr(process + 8);
-    const auto once = mid ? Ptr(mid + 0x40) : 0;
-    const auto slot = once ? mid + 0x38 : process + 0x18;
-    key.package = once ? once : Ptr(process + 0x20);
+    const auto mid = Ptr(process + AL::abi.OffsetProcessMid);
+    const auto once = mid ? Ptr(mid + AL::abi.OffsetMidOncePackage) : 0;
+    const auto slot = once ? mid + AL::abi.OffsetMidOnceSlot : process + AL::abi.OffsetProcessPackageSlot;
+    key.package = once ? once : Ptr(process + AL::abi.OffsetProcessPackage);
     key.packageId = Autonomy::Form(key.package);
-    if (!key.packageId || !Read(slot + 0x18, key.target) || !Read(slot + 0x1C, key.procedure))
+    if (!key.packageId || !Read(slot + AL::abi.OffsetTaskSlotTarget, key.target) ||
+        !Read(slot + AL::abi.OffsetTaskSlotProcedure, key.procedure))
         return {};
     key.actor = p.actor;
     key.type = p.vtable;

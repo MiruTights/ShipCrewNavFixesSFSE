@@ -72,9 +72,10 @@ bool ReadRoute(std::uintptr_t solution, std::vector<Point> &points)
     unsigned count = 0, capacity = 0;
     std::uintptr_t data = 0;
     std::uint8_t flag = 1;
-    if (!solution || !Read(solution + 0xA4, flag) || flag || !Read(solution + 0x90, count) || count < 2 ||
-        count > 256 || !Read(solution + 0x94, capacity) || capacity < count || !Read(solution + 0x98, data) ||
-        !data)
+    if (!solution || !Read(solution + AL::abi.OffsetSolutionPartial, flag) || flag ||
+        !Read(solution + AL::abi.OffsetSolutionCount, count) || count < 2 || count > 256 ||
+        !Read(solution + AL::abi.OffsetSolutionCapacity, capacity) || capacity < count ||
+        !Read(solution + AL::abi.OffsetSolutionPoints, data) || !data)
         return false;
     points.reserve(count);
     for (unsigned i = 0; i < count; ++i)
@@ -123,9 +124,10 @@ bool ReadPartialPath(std::uintptr_t solution, std::vector<Point> &points)
     unsigned count = 0, capacity = 0;
     std::uintptr_t data = 0;
     std::uint8_t flag = 1;
-    if (!solution || !Read(solution + 0xA4, flag) || flag > 1 || !Read(solution + 0x90, count) || count < 2 ||
-        count > 256 || !Read(solution + 0x94, capacity) || capacity < count || !Read(solution + 0x98, data) ||
-        !data)
+    if (!solution || !Read(solution + AL::abi.OffsetSolutionPartial, flag) || flag > 1 ||
+        !Read(solution + AL::abi.OffsetSolutionCount, count) || count < 2 || count > 256 ||
+        !Read(solution + AL::abi.OffsetSolutionCapacity, capacity) || capacity < count ||
+        !Read(solution + AL::abi.OffsetSolutionPoints, data) || !data)
         return false;
     points.reserve(count);
     for (unsigned i = 0; i < count; ++i)

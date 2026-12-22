@@ -1,6 +1,6 @@
 includes(os.getenv("COMMONLIBSF_ROOT") or "lib/commonlibsf")
 set_project("Mosher_ShipCrewNavFixes")
-local patch = 0
+local patch = 1
 set_version("0.6." .. patch)
 set_languages("c++23")
 set_warnings("allextra")
@@ -47,6 +47,19 @@ target("Mosher_ShipCrewNavFixes")
     add_files("src/**.cpp")
     add_shflags("/PDBALTPATH:%_PDB%", {force = true})
 
+target_end()
+
+-- This target cannot install the mod. Deliberately exclude plugin.cpp, gameplay and startup patching.
+target("Mosher_ShipCrewNavFixes_CompatibilityProbe")
+    set_default(false)
+    set_kind("shared")
+    add_deps("commonlibsf", "crew-decoder")
+    add_defines("NOMINMAX", "WIN32_LEAN_AND_MEAN", "CREW_COMPAT", "CREW_DEV", "CREW_TRACE", "CREW_PROBE",
+                "CREW_BUILD_PATCH=" .. patch)
+    add_includedirs("src")
+    add_files("diagnostics/compatibility-probe.cpp", "src/runtime/library.cpp", "src/runtime/resolver.cpp",
+              "src/runtime/address-validator.cpp")
+    add_shflags("/PDBALTPATH:%_PDB%", {force = true})
 target_end()
 
 -- Prepare the real release patch batch in a separate process without publishing it.

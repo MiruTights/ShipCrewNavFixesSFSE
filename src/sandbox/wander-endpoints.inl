@@ -144,10 +144,10 @@ void Register(const Pending &p) noexcept
         e.form = p.actorID;
         e.state = it->state;
         e.request = p.request;
-        e.cell = Ptr(p.actor + 0xB0);
+        e.cell = Ptr(p.actor + AL::abi.OffsetReferenceParentCell);
         e.pkg = Package(p.actor);
         e.id = p.serial;
-        e.controller = Ptr(p.actor + 0x240);
+        e.controller = Ptr(p.actor + AL::abi.OffsetActorController);
         e.born = GetTickCount64();
     }
     Exclusive lock;
@@ -165,8 +165,9 @@ void Register(const Pending &p) noexcept
 bool Same(const Entry &e, Addr actor) noexcept
 {
     return actor && e.actor == actor && e.form == Autonomy::Form(actor) && e.pkg && Package(actor) == e.pkg &&
-           e.controller && Ptr(actor + 0x240) == e.controller && MovementActor(actor + 0xF0) == actor &&
-           ShipWander::Ship(actor) && Ptr(actor + 0xB0) == e.cell;
+           e.controller && Ptr(actor + AL::abi.OffsetActorController) == e.controller &&
+           MovementActor(actor + AL::abi.OffsetActorMovement) == actor && ShipWander::Ship(actor) &&
+           Ptr(actor + AL::abi.OffsetReferenceParentCell) == e.cell;
 }
 
 /**
@@ -182,9 +183,9 @@ bool ownsRequest(const Pending &p) noexcept
         e = Key(p.request);
     }
     return e.id == p.serial && e.request == p.request && e.actor == p.actor && e.form == p.actorID && e.state &&
-           Ptr(e.state + 0x20) == p.request && e.cell == Ptr(p.actor + 0xB0) && e.controller &&
-           Ptr(p.actor + 0x240) == e.controller && e.pkg && Package(p.actor) == e.pkg &&
-           MovementActor(p.actor + 0xF0) == p.actor;
+           Ptr(e.state + 0x20) == p.request && e.cell == Ptr(p.actor + AL::abi.OffsetReferenceParentCell) &&
+           e.controller && Ptr(p.actor + AL::abi.OffsetActorController) == e.controller && e.pkg &&
+           Package(p.actor) == e.pkg && MovementActor(p.actor + AL::abi.OffsetActorMovement) == p.actor;
 }
 // Hold a private copy, never borrow engine vertex/triangle storage across callbacks.
 /** @brief Captured mesh data used to evaluate a destination. */
@@ -236,7 +237,8 @@ void Capture(const Entry &e, Addr mesh, Addr vp, Addr tp, unsigned nv, unsigned 
                                      &n) &&
                    n == bytes;
         };
-        if (!copy(vp, s->verts) || !copy(tp, s->faces) || Ptr(mesh + 0x18) != vp || Ptr(mesh + 0x28) != tp)
+        if (!copy(vp, s->verts) || !copy(tp, s->faces) || Ptr(mesh + AL::abi.OffsetViewVertices) != vp ||
+            Ptr(mesh + AL::abi.OffsetViewFaces) != tp)
             return;
         Exclusive lock;
         auto &live = Key(e.request);
@@ -279,11 +281,11 @@ bool Reject(Addr agent, const SwapSnapshot &x) noexcept
         return false;
     if (!WanderCenter::Supported(Autonomy::Form(e.pkg)) || !Same(e, e.actor))
         return false;
-    if (MovementActor(Ptr(agent + 0x10)) != e.actor)
+    if (MovementActor(Ptr(agent + AL::abi.OffsetFollowerOwner)) != e.actor)
         return false;
     if (Ptr(e.state + 0x20) != x.request)
         return false;
-    if (Ptr(agent + 0x238) == x.request || Ptr(agent + 0x248))
+    if (Ptr(agent + AL::abi.OffsetFollowerActive) == x.request || Ptr(agent + AL::abi.OffsetFollowerPending))
         return false;
     WalkSurface::Result r;
     if (s && s->mesh == e.mesh && s->cell == e.cell && now - s->sampled < 2500)
@@ -387,10 +389,11 @@ void Slope(void *context, const void *goal, const void *triangles) noexcept
     if (!data)
         return;
     auto mesh = Ptr(data), info = Ptr(g + 0x10);
-    if (!mesh || !info || Ptr(mesh + 0x198) != info || !Read(mesh + 0x10, nv) || nv > 65535 ||
-        !Read(mesh + 0x20, nt) || nt > 65535 || face >= nt)
+    if (!mesh || !info || Ptr(mesh + AL::abi.OffsetViewInfo) != info ||
+        !Read(mesh + AL::abi.OffsetViewVertexCount, nv) || nv > 65535 ||
+        !Read(mesh + AL::abi.OffsetViewFaceCount, nt) || nt > 65535 || face >= nt)
         return;
-    auto vp = Ptr(mesh + 0x18), tp = Ptr(mesh + 0x28);
+    auto vp = Ptr(mesh + AL::abi.OffsetViewVertices), tp = Ptr(mesh + AL::abi.OffsetViewFaces);
     SeamWeld::Triangle tri{};
     SeamWeld::Vertex v[3]{};
     if (!vp || !tp || !Read(tp + sizeof(tri) * face, tri))
@@ -433,7 +436,7 @@ void Installed(Addr agent, const SwapSnapshot &path) noexcept
     Autonomy::ErrorScope save;
     if (!path.requestKnown || path.vtable != g_base + AL::at<428716> || !path.pathKnown)
         return;
-    auto direct = MovementActor(Ptr(agent + 0x10));
+    auto direct = MovementActor(Ptr(agent + AL::abi.OffsetFollowerOwner));
     Exclusive lock;
     auto &e = Key(path.request);
     if (!e.id || e.request != path.request || (direct && direct != e.actor))
@@ -492,12 +495,12 @@ bool Keep(Addr agent, const void *rs, const void *ss)
     if (!e.id || e.request != old.request || e.agent != agent || e.solution != old.solution ||
         now - e.installed > 5000 || !Same(e, e.actor) || D2(e.goal, next.goal) > .015f * .015f)
         return false;
-    auto direct = MovementActor(Ptr(agent + 0x10));
+    auto direct = MovementActor(Ptr(agent + AL::abi.OffsetFollowerOwner));
     if (direct && direct != e.actor)
         return false;
     Point here{};
     std::vector<Point> path;
-    if (!Read(e.actor + 0x8C, here) || !ReadRoute(old.solution, path))
+    if (!Read(e.actor + AL::abi.OffsetReferencePosition, here) || !ReadRoute(old.solution, path))
         return false;
     auto decision = RouteGuard::Check(path, here, XYZ(next.goal), XYZ(e.goal), XYZ(next.last), e.progress, now);
     if (!decision.keep || (now - e.progress.tick > 1000))
@@ -551,9 +554,10 @@ void OnIdle(Addr actor, Addr state, Addr req, float timer) noexcept
         return;
     Location pos{}, goal{};
     unsigned step = ~0u;
-    if (!Read(actor + 0x8C, pos) || !Valid(pos) || !Read(req + 0x60, goal) || !Valid(goal) ||
-        D2(goal, e.candidate) > .35f * .35f || D2(pos, goal) > .45f * .45f || Ptr(state + 0x20) != req ||
-        Ptr(req) != g_base + AL::at<428716> || !Read(state + 0x30, step) || step != 0)
+    if (!Read(actor + AL::abi.OffsetReferencePosition, pos) || !Valid(pos) ||
+        !Read(req + AL::abi.OffsetRequestGoal, goal) || !Valid(goal) || D2(goal, e.candidate) > .35f * .35f ||
+        D2(pos, goal) > .45f * .45f || Ptr(state + 0x20) != req || Ptr(req) != g_base + AL::at<428716> ||
+        !Read(state + 0x30, step) || step != 0)
         return;
 
     /** @brief Cooldown state for repeated endpoint selection. */

@@ -46,8 +46,8 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
         auto mesh = stamp.mesh;
         auto stable = [&]() {
             auto live = CaptureFeedbackMesh(tr.routeMesh->portal);
-            return live && *live == stamp && Ptr(ctx + 0x38) == p.request && Ptr(ctx + 0x40) == initial &&
-                   Ptr(p.request) == p.vtable;
+            return live && *live == stamp && Ptr(ctx + AL::abi.OffsetSearchContextRequest) == p.request &&
+                   Ptr(ctx + AL::abi.OffsetSearchContextOutput) == initial && Ptr(p.request) == p.vtable;
         };
         if (!stable())
             return stop("stale");
@@ -62,8 +62,8 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
             return stop("endpoints");
         auto current = [&]() {
             Location live{};
-            return Valid(b) && Valid(p.goal) && p.goal.origin == UINT32_MAX && Read(p.request + 0x60, live) &&
-                   RequestIdentity::Same(live, p.goal);
+            return Valid(b) && Valid(p.goal) && p.goal.origin == UINT32_MAX &&
+                   Read(p.request + AL::abi.OffsetRequestGoal, live) && RequestIdentity::Same(live, p.goal);
         };
         Array list{}, bad{}, extra{};
         if (!Read(reinterpret_cast<uintptr_t>(triangles), list) ||
@@ -227,8 +227,8 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
 
         const auto nativeFrontier = reach.last(chain);
 #ifdef CREW_PROBE
-        RouteProbe::log(p, "BOUNDARY", "attempt=%u count=%zu high=%u from=%u to=%u added=%u",
-                        unsigned(tr.attempt), chain.size(), nativeFrontier,
+        RouteProbe::log(p, "BOUNDARY", "attempt=%u count=%zu high=%u from=%u to=%u added=%u", unsigned(tr.attempt),
+                        chain.size(), nativeFrontier,
                         nativeFrontier < chain.size() ? chain[nativeFrontier] : UINT32_MAX,
                         nativeFrontier < chain.size() - 1 ? chain[nativeFrontier + 1] : UINT32_MAX,
                         unsigned(bad.size - before));
@@ -356,10 +356,9 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
                         plan.reason ? plan.reason : "ok");
 #endif
 #ifdef CREW_PROBE
-            RouteProbe::log(p, "FRONTIER",
-                        "attempt=%u trial=%u high=%u face=%u next=%u plan=%zu reason=%s", unsigned(tr.attempt),
-                        unsigned(trial), unsigned(high), unsigned(face), unsigned(next), plan.path.size(),
-                        plan.reason ? plan.reason : "ok");
+            RouteProbe::log(p, "FRONTIER", "attempt=%u trial=%u high=%u face=%u next=%u plan=%zu reason=%s",
+                            unsigned(tr.attempt), unsigned(trial), unsigned(high), unsigned(face), unsigned(next),
+                            plan.path.size(), plan.reason ? plan.reason : "ok");
 #endif
             if (plan.path.empty())
                 return finishDetour(plan.reason);
@@ -492,10 +491,12 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
                 return stop("partial");
             Detailed old{}, fresh{};
             unsigned char x = 1, y = 1;
-            if (!Read(initial + 0x90, old) || !Read(addr + 0x90, fresh) || !Read(initial + 0xa4, x) ||
-                !Read(addr + 0xa4, y) || x || y || old.size > old.capacity || old.capacity > 65536 ||
-                (old.capacity && !old.data) || fresh.size != points.size() || fresh.capacity < fresh.size ||
-                !fresh.data || old.data == fresh.data)
+            if (!Read(initial + AL::abi.OffsetSolutionCount, old) ||
+                !Read(addr + AL::abi.OffsetSolutionCount, fresh) ||
+                !Read(initial + AL::abi.OffsetSolutionPartial, x) ||
+                !Read(addr + AL::abi.OffsetSolutionPartial, y) || x || y || old.size > old.capacity ||
+                old.capacity > 65536 || (old.capacity && !old.data) || fresh.size != points.size() ||
+                fresh.capacity < fresh.size || !fresh.data || old.data == fresh.data)
                 return stop("ownership");
             Array now{};
             if (!Read(reinterpret_cast<uintptr_t>(badNodes), now) || now.data != bad.data ||
@@ -504,7 +505,7 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
             if ((shifted || sameDeck) && !registered())
                 return stop("registration_changed");
             Point actual{};
-            const bool readable = p.actor && Read(p.actor + 0x8c, actual);
+            const bool readable = p.actor && Read(p.actor + AL::abi.OffsetReferencePosition, actual);
             const float offset = readable ? RouteGuard::Distance(actual, points.front()) : -1.f;
             const bool taskOK = readable && p.task.matches(CurrentTask(p));
             const bool goalOK = current();
@@ -522,7 +523,8 @@ inline bool direct(const Pending &p, void *context, const void *from, const void
             }
             // The original output was empty before this call. Transfer only the detailed vector.
             // Scratch destroys the displaced partial vector. No temporary strip pointers escape.
-            std::swap(*reinterpret_cast<Detailed *>(initial + 0x90), *reinterpret_cast<Detailed *>(addr + 0x90));
+            std::swap(*reinterpret_cast<Detailed *>(initial + AL::abi.OffsetSolutionCount),
+                      *reinterpret_cast<Detailed *>(addr + AL::abi.OffsetSolutionCount));
             static_cast<Array *>(badNodes)->size = before;
             return true;
         }

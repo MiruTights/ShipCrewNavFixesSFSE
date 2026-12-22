@@ -73,6 +73,17 @@ class Runtime_1_16_244 final : public IRuntimeProvider
                fixedSite(env, bounds + 22, 0, "448b99a0000000", 0, 7).rva &&
                fixedSite(env, bounds + 56, 0, "4d8b4218488b4928", 0, 4).rva;
     }
+    CrewABI::Findings Observations() const noexcept override
+    {
+        return {};
+    }
+#define ABI_FIELD(kind, name, expected, group)                                                                    \
+    unsigned Get##kind##name() const noexcept override                                                            \
+    {                                                                                                             \
+        return CrewABI::profile.kind##name;                                                                       \
+    }
+#include "../abi-fields.inc"
+#undef ABI_FIELD
 #define APPROVED_ENTRY(name, id, rva)                                                                             \
     std::uintptr_t Get##name() const noexcept override                                                            \
     {                                                                                                             \
@@ -112,6 +123,8 @@ class DynamicRuntime final : public IRuntimeProvider
     Environment env;
     AL::Registry hits{};
     AL::Layout layout{};
+    CrewABI::Findings findings{};
+    CrewABI::Audit audit{};
 
   public:
     /** @brief Bind a dynamic scan.
@@ -120,8 +133,24 @@ class DynamicRuntime final : public IRuntimeProvider
     explicit DynamicRuntime(const Environment &input) : env(input) {}
     bool Initialize() override
     {
-        return AL::resolve(env.base, env.size, hits, env.entries, &layout);
+        if (!AL::resolve(env.base, env.size, hits, env.entries, &layout, &findings))
+            return false;
+        audit = CrewABI::summarize(findings);
+        return true;
     }
+    CrewABI::Findings Observations() const noexcept override
+    {
+        return findings;
+    }
+    // Profile-only values stay visible as such. An incomplete witness set cannot vote for a new layout.
+#define ABI_FIELD(kind, name, expected, group)                                                                    \
+    unsigned Get##kind##name() const noexcept override                                                            \
+    {                                                                                                             \
+        const auto &a = audit[static_cast<unsigned>(CrewABI::Key::kind##name)];                                   \
+        return a.matched && !a.conflict && a.matched == a.rules ? a.value : CrewABI::profile.kind##name;          \
+    }
+#include "../abi-fields.inc"
+#undef ABI_FIELD
 #define DISCOVERED_ENTRY(name, id)                                                                                \
     std::uintptr_t Get##name() const noexcept override                                                            \
     {                                                                                                             \

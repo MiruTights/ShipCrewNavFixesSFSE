@@ -112,7 +112,8 @@ struct NativeArrayHeader
     std::uint32_t capacity;
     std::uintptr_t entries;
 };
-static_assert(offsetof(NativeArrayHeader, entries) == 8 && sizeof(NativeArrayHeader) == 16);
+static_assert(offsetof(NativeArrayHeader, entries) == 8 &&
+              sizeof(NativeArrayHeader) == CrewABI::profile.StrideNativeHeader);
 
 /** @brief Projected outline used to test overlap with a walkable face. */
 struct CutFootprint
@@ -122,8 +123,9 @@ struct CutFootprint
     std::array<double, 2> min{}, max{};
     double top = 0;
 };
-static_assert(sizeof(Vertex) == 16);
-static_assert(sizeof(Triangle) == 24 && offsetof(Triangle, neighbors) == 6);
+static_assert(sizeof(Vertex) == CrewABI::profile.StrideVertex);
+static_assert(sizeof(Triangle) == CrewABI::profile.StrideTriangle &&
+              offsetof(Triangle, neighbors) == CrewABI::profile.OffsetTriangleNeighbors);
 
 /** @brief Addresses and counts identifying one live navigation mesh. */
 struct MeshArrays

@@ -63,8 +63,8 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
                     old.request, next.request, int(partial), reason ? reason : "unknown");
 #endif
 #ifdef CREW_PROBE
-        RouteProbe::log(p, "GUARD", "keep=%d old=%llX next=%llX partial=%d reason=%s", int(keep),
-                    old.request, next.request, int(partial), reason ? reason : "unknown");
+        RouteProbe::log(p, "GUARD", "keep=%d old=%llX next=%llX partial=%d reason=%s", int(keep), old.request,
+                        next.request, int(partial), reason ? reason : "unknown");
 #endif
         return keep;
     };
@@ -77,7 +77,8 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
         return reportDecision(false, "task_changed");
     auto owned = RequestOwnership(p);
     Point here{};
-    if (!owned.held || !owned.actor || !owned.cell || !owned.shipLocal || !Read(p.actor + 0x8C, here))
+    if (!owned.held || !owned.actor || !owned.cell || !owned.shipLocal ||
+        !Read(p.actor + AL::abi.OffsetReferencePosition, here))
         return reportDecision(false, "owner");
     std::vector<Point> active;
     auto readPath = partial ? ReadPartialPath : ReadRoute;

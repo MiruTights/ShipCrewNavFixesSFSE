@@ -44,6 +44,19 @@ bool contains(const Environment &env, size_t rva, size_t length, Section kind) n
     return false;
 }
 } // namespace
+void FilterEntries(const Environment &env, AL::Offsets &clean) noexcept
+{
+    clean = env.entries;
+#define CREW_ENTRY(name, id, section)                                                                             \
+    if (!contains(env, clean[AL::at<id>.slot], 1, Section::section))                                              \
+        clean[AL::at<id>.slot] = 0;
+#define CREW_SITE(...)
+#define CREW_LAYOUT(...)
+#include "runtime-fields.inc"
+#undef CREW_ENTRY
+#undef CREW_SITE
+#undef CREW_LAYOUT
+}
 const char *ValidateEntries(const Environment &env) noexcept
 {
 #define CREW_ENTRY(name, id, section)                                                                             \
@@ -62,6 +75,31 @@ const char *Populate(const IRuntimeProvider &provider, const Environment &env,
                      AL::RuntimeAddresses &result) noexcept
 {
     result = {};
+    if (auto why = ValidateEntries(env))
+        return why;
+    result.imageSize = env.size;
+    // Cache PE bounds once. Object validation must not walk the PE on every movement callback.
+    auto dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(env.base);
+    auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64 *>(env.base + dos->e_lfanew);
+    auto section = reinterpret_cast<const IMAGE_SECTION_HEADER *>(nt + 1);
+    size_t nr = 0;
+    for (unsigned i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++section)
+    {
+        auto flags = section->Characteristics;
+        if (!(flags & IMAGE_SCN_MEM_READ) ||
+            (flags & (IMAGE_SCN_MEM_WRITE | IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_MEM_DISCARDABLE)))
+            continue;
+        const size_t start = section->VirtualAddress, length = section->Misc.VirtualSize;
+        if (!length || start >= env.size || length > env.size - start)
+            continue;
+        if (nr == result.readOnly.size())
+            return "PE section capacity";
+        result.readOnly[nr++] = {start, start + length};
+    }
+    result.findings = provider.Observations();
+#define ABI_FIELD(kind, name, value, group) result.abi.kind##name = provider.Get##kind##name();
+#include "abi-fields.inc"
+#undef ABI_FIELD
 #define CREW_ENTRY(name, id, section) result.entries[AL::at<id>.slot] = provider.Get##name();
 #define CREW_SITE(name, parent, target, role)                                                                     \
     result.sites[static_cast<unsigned>(AL::Key::name)] = provider.Get##name();
@@ -82,6 +120,18 @@ const char *Populate(const IRuntimeProvider &provider, const Environment &env,
 #undef CREW_ENTRY
 #undef CREW_SITE
 #undef CREW_LAYOUT
+    const auto evidence = CrewABI::summarize(result.findings);
+    for (unsigned i = 0; i < CrewABI::count; ++i)
+    {
+        const auto &f = evidence[i];
+        if (f.rules && (f.conflict || f.matched != f.rules || f.value != CrewABI::fields[i].expected))
+            return CrewABI::fields[i].name;
+    }
+#define ABI_FIELD(kind, name, value, group)                                                                       \
+    if (result.abi.kind##name != value)                                                                           \
+        return #name;
+#include "abi-fields.inc"
+#undef ABI_FIELD
     for (size_t i = 0; i < AL::count; ++i)
     {
         const auto &m = result.sites[i];

@@ -1,4 +1,5 @@
 #pragma once
+#include "runtime/abi.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -70,6 +71,32 @@ struct RuntimeAddresses
     Offsets entries{};
     Registry sites{};
     Layout layout{};
+    CrewABI::Values abi{};
+    CrewABI::Findings findings{};
+    std::size_t imageSize{};
+    struct Range
+    {
+        std::size_t begin{}, end{};
+    };
+    std::array<Range, 32> readOnly{};
+    /** @brief Check a table pointer against the actual read-only PE sections.
+     * @param base Loaded executable address.
+     * @param pointer Candidate virtual table address.
+     */
+    bool table(std::uintptr_t base, std::uintptr_t pointer) const noexcept
+    {
+        if (pointer < base || pointer - base >= imageSize)
+            return false;
+        const auto rva = pointer - base;
+        for (auto range : readOnly)
+        {
+            if (!range.end)
+                break;
+            if (rva >= range.begin && rva < range.end && range.end - rva >= sizeof(void *))
+                return true;
+        }
+        return false;
+    }
 };
 #ifdef CREW_OFFLINE_TEST
 inline RuntimeAddresses fixture{};
@@ -83,6 +110,8 @@ inline const RuntimeAddresses &runtime = snapshot();
 inline const auto &offsets = runtime.entries;
 inline const auto &registry = runtime.sites;
 #endif
+
+inline const auto &abi = runtime.abi;
 
 /** @brief Resolve to the entry point or the uniquely verified instruction. Missing sites have RVA zero. */
 inline Location::operator std::uintptr_t() const noexcept
@@ -113,10 +142,12 @@ namespace Sites
  * @param size PE SizeOfImage.
  * @param[out] result Cleared on entry. Unconfirmed locations remain unavailable.
  * @param entries Runtime-specific Address Library RVAs.
+ * @param[out] findings Optional independent operand observations.
+ * @param partial Permit missing parents in an isolated diagnostic scan only.
  * @param[out] layout Optional destination for independently decoded mesh operands.
  */
 bool resolve(const std::uint8_t *base, std::size_t size, Registry &result, const Offsets &entries = offsets,
-             Layout *layout = nullptr);
+             Layout *layout = nullptr, CrewABI::Findings *findings = nullptr, bool partial = false);
 
 /** @brief Confirm staged bytes still belong to the exact instruction found at startup.
  * @param rva Patch start relative to the game image.

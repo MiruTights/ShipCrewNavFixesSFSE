@@ -2,7 +2,7 @@
 // its target before patching.
 constexpr AL::Location kSetup = AL::at<103441>;
 constexpr AL::Location kInstall = AL::at<134935>;
-constexpr std::size_t kDetailedPointStride = 0x58;
+constexpr std::size_t kDetailedPointStride = CrewABI::profile.StridePathPoint;
 constexpr AL::Location kEdgeWidthCompare = AL::Sites::EdgeWidth;
 constexpr std::array<std::uint8_t, 8> kOriginalWidthCompare{
     0xC5, 0xD2, 0x59, 0xCD, // vmulss xmm1, xmm5, xmm5

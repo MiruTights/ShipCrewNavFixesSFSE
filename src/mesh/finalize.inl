@@ -60,13 +60,14 @@ void HookFinalize(void *context)
     bool collectPhysics = PhysicalSupport::enabled && embedded && pass.batch.views.size() == 1;
     auto previousPhysicsBatch = std::exchange(ShipPhysics::active, collectPhysics ? &physicsBatch : nullptr);
     if (collectPhysics)
-        ShipPhysics::begin(physicsBatch, context, pass.batch.views.front() - 0x40, pass.buildGeneration);
+        ShipPhysics::begin(physicsBatch, context, pass.batch.views.front() - AL::abi.OffsetBuilderMeshView,
+                           pass.buildGeneration);
     if (collectPhysics && g_weldSeamEdges && Geometry::repairSurfaces && !physicsBatch.approved.empty())
     {
         BuildContext::ErrorScope protectError;
         try
         {
-            const auto mesh = pass.batch.views.front() - 0x40;
+            const auto mesh = pass.batch.views.front() - AL::abi.OffsetBuilderMeshView;
             MeshArrays prior{};
             const bool known = ReadArrays(mesh, false, prior);
             WeldCombinedMesh(mesh, context, true, &physicsBatch.approved);
@@ -121,11 +122,12 @@ void HookFinalize(void *context)
     ShipPhysics::active = previousPhysicsBatch;
 #ifdef CREW_PROBE
     ReleaseProbe::note("GLASS_FINAL pass=%llu collect=%d cell=%llX early=%zu late=%zu sameContext=%d",
-                       pass.buildGeneration, int(collectPhysics), physicsBatch.physicsCell, earlyRepair.proofs.size(),
-                       physicsBatch.approved.size(), int(earlyRepair.context == context));
+                       pass.buildGeneration, int(collectPhysics), physicsBatch.physicsCell,
+                       earlyRepair.proofs.size(), physicsBatch.approved.size(),
+                       int(earlyRepair.context == context));
     auto approvedSurfaces = std::move(physicsBatch.approved);
-    if (collectPhysics && earlyRepair.context == context && earlyRepair.mesh == pass.batch.views.front() - 0x40 &&
-        approvedSurfaces.empty())
+    if (collectPhysics && earlyRepair.context == context &&
+        earlyRepair.mesh == pass.batch.views.front() - AL::abi.OffsetBuilderMeshView && approvedSurfaces.empty())
         approvedSurfaces = std::move(earlyRepair.proofs);
     earlyRepair = {};
 #endif
@@ -146,8 +148,8 @@ void HookFinalize(void *context)
         try
         {
             MeshArrays a{};
-            if (ReadArrays(pass.batch.views.front() - 0x40, false, a) && a.triangleCount <= 65535 &&
-                a.vertexCount <= 65535)
+            if (ReadArrays(pass.batch.views.front() - AL::abi.OffsetBuilderMeshView, false, a) &&
+                a.triangleCount <= 65535 && a.vertexCount <= 65535)
             {
                 std::vector<Vertex> v(a.vertexCount);
                 std::vector<Triangle> f(a.triangleCount);
@@ -196,9 +198,9 @@ void HookFinalize(void *context)
             for (auto view : pass.batch.views)
             {
                 MeshArrays a{};
-                if (ReadArrays(view - 0x40, false, a))
-                    ReleaseProbe::snapshot(pass.buildGeneration, view - 0x40, a.vertices, a.triangles,
-                                           a.vertexCount, a.triangleCount);
+                if (ReadArrays(view - AL::abi.OffsetBuilderMeshView, false, a))
+                    ReleaseProbe::snapshot(pass.buildGeneration, view - AL::abi.OffsetBuilderMeshView, a.vertices,
+                                           a.triangles, a.vertexCount, a.triangleCount);
                 else
                     ReleaseProbe::note("ARRAYS_FAILED view=%llX", view);
             }

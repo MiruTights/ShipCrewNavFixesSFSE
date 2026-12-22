@@ -38,7 +38,7 @@ uintptr_t ptr(uintptr_t p, size_t off = 0)
 uintptr_t tag(uintptr_t p)
 {
     auto v = ptr(p);
-    return v > g_image && v - g_image < 0x6000000 ? v - g_image : 0;
+    return AL::runtime.table(g_image, v) ? v - g_image : 0;
 }
 
 /** @brief Opening that needs physical support evidence. */

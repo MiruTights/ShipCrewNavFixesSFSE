@@ -62,9 +62,10 @@ void SampleProgress(unsigned form, std::uintptr_t actor, std::uintptr_t agent, s
 {
     if (!partialEnabled || !agent)
         return;
-    auto request = Ptr(agent + 0x238), solution = Ptr(agent + 0x240);
+    auto request = Ptr(agent + AL::abi.OffsetFollowerActive),
+         solution = Ptr(agent + AL::abi.OffsetFollowerSolution);
     Point here{};
-    if (!request || !solution || !Read(actor + 0x8C, here))
+    if (!request || !solution || !Read(actor + AL::abi.OffsetReferencePosition, here))
         return;
     std::lock_guard lock(g_guardLock);
     for (auto &r : progressPaths.For(form))

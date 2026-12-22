@@ -267,19 +267,25 @@ bool matches(const Function &fn, size_t index, const Rule &rule)
     }
     return edges.empty();
 }
+#include "abi-witnesses.inl"
 } // namespace
 
-bool resolve(const uint8_t *base, size_t size, Registry &result, const Offsets &entries, Layout *layout)
+bool resolve(const uint8_t *base, size_t size, Registry &result, const Offsets &entries, Layout *layout,
+             CrewABI::Findings *findings, bool partial)
 {
     result = {};
     Image image{base, size, {}, {}};
     Decoder decoder;
     if (!base || !decoder.current || !image.initialize())
         return false;
+    if (findings)
+        inspectFields(image, decoder, entries, *findings);
     for (auto rva : entries)
-        if (!rva || rva >= size)
+        if (!partial && (!rva || rva >= size))
             return false;
     if (layout)
+        *layout = {};
+    if (layout && entries[at<133990>.slot] && image.inside(entries[at<133990>.slot], 64, true))
     {
         *layout = {};
         // Read the bounds helper at instruction boundaries. Unknown register or operand forms
@@ -321,6 +327,8 @@ bool resolve(const uint8_t *base, size_t size, Registry &result, const Offsets &
         const auto &rule = rules[k];
         auto [it, created] = parents.try_emplace(rule.site.slot);
         auto &fn = it->second;
+        if (!entries[rule.site.slot])
+            continue;
         if (created && !fn.decode(image, decoder, rule.site.slot, entries))
             fn.code.clear();
         if (fn.code.empty())
@@ -352,11 +360,12 @@ bool resolve(const uint8_t *base, size_t size, Registry &result, const Offsets &
     // The adapter is a four-byte MOV followed immediately by its tail jump.
     if (result[static_cast<unsigned>(Key::AllocatorJump)].rva != entries[at<36017>.slot] + 4)
         result[static_cast<unsigned>(Key::AllocatorJump)] = {};
+    bool distinct = true;
     for (size_t i = 0; i < count; ++i)
         for (size_t j = 0; j < i; ++j)
             if (result[i].rva && result[i].rva == result[j].rva)
-                return false;
-    return true;
+                distinct = false;
+    return distinct;
 }
 
 bool verified(std::uintptr_t rva, const void *bytes, size_t length) noexcept

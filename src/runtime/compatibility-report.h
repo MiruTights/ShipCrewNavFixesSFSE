@@ -17,6 +17,87 @@ struct CompatibilityReport
     const std::string &warnings;
     std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 
+    /** @brief Keep profile assumptions distinct from observations and installation decisions.
+     * @param out Destination for aggregate coverage and per-source evidence.
+     */
+    void writeCoverage(std::ostream &out) const
+    {
+        auto audit = CrewABI::summarize(AL::runtime.findings);
+        size_t profile = 0, multi = 0, single = 0, missing = 0, rejected = 0;
+        for (unsigned i = 0; i < CrewABI::count; ++i)
+        {
+            auto &item = audit[i];
+            std::string_view state = item.status(CrewABI::fields[i].expected);
+            if (state == "ProfileOnly")
+                ++profile;
+            else if (state == "DynamicVerified")
+                ++multi;
+            else if (state == "OperandMatched")
+                ++single;
+            else if (state == "Rejected")
+                ++rejected;
+            else
+                ++missing;
+        }
+        out << "[StructureCoverage]\nTotal=" << CrewABI::count << "\nDynamicVerified=" << multi
+            << "\nOperandMatched=" << single << "\nProfileOnly=" << profile << "\nUnverified=" << missing
+            << "\nRejected=" << rejected << "\n[MemorySafety]\nNativeExtents=Unverified\nOwnership=Unverified\n";
+        // A field access proves a minimum extent, never the complete native allocation size.
+        auto extent = [&](const char *label, CrewABI::Key key, unsigned capacity) {
+            auto &sample = audit[static_cast<unsigned>(key)];
+            out << label << "Capacity=" << capacity << "\n" << label << "ObservedMinimum=";
+            if (sample.matched == 1 && !sample.ambiguous)
+                out << sample.value + 4;
+            else
+                out << "Unknown";
+            out << '\n';
+        };
+        extent("SearchController", CrewABI::Key::OffsetSearchControllerLastObservedFloat,
+               CrewABI::profile.SizeSearchController);
+        extent("SmoothingContext", CrewABI::Key::OffsetSmoothingLastObservedWord,
+               CrewABI::profile.SizeSmoothingContext);
+        extent("ArcDescriptor", CrewABI::Key::OffsetArcDescriptorRadius, CrewABI::profile.SizeArcDescriptor);
+        out << "[GroupChecks]\n";
+        for (std::string_view group :
+             {"Mesh", "Search", "Routes", "Smoothing", "Physics", "Recovery", "Runtime", "Sandbox", "Requests"})
+        {
+            unsigned total = 0, checked = 0, errors = 0;
+            for (unsigned i = 0; i < CrewABI::count; ++i)
+            {
+                const auto &f = CrewABI::fields[i];
+                if (f.group != group)
+                    continue;
+                ++total;
+                const auto &a = audit[i];
+                if (!a.rules)
+                    continue;
+                if (a.conflict || a.matched != a.rules || a.value != f.expected)
+                    ++errors;
+                else
+                    ++checked;
+            }
+            if (total)
+                out << group << "=" << checked << "/" << total << " verified, " << errors << " failed\n";
+        }
+        out << "[Fields]\nKind Name Group Expected Observed Sources Status\n";
+        for (unsigned i = 0; i < CrewABI::count; ++i)
+        {
+            auto &item = audit[i];
+            auto &f = CrewABI::fields[i];
+            out << f.kind << ' ' << f.name << ' ' << f.group << ' ' << f.expected << ' ';
+            if (item.conflict || !item.matched)
+                out << "-";
+            else
+                out << item.value;
+            out << ' ' << item.matched << '/' << item.rules << ' ' << item.status(f.expected) << '\n';
+        }
+        out << "[Witnesses]\nID Field Matches Value\n";
+        for (auto &f : AL::runtime.findings)
+            if (f.id)
+                out << f.id << ' ' << CrewABI::fields[static_cast<unsigned>(f.key)].name << ' ' << f.matches << ' '
+                    << (f.matches == 1 ? std::to_string(f.value) : "-") << '\n';
+    }
+
     /** @brief Write relative addresses only. Missing matches are classified before optional groups are skipped.
      * @param dir Directory for this diagnostic run.
      * @return False on any file error. Reporting never changes the load outcome.
@@ -26,7 +107,12 @@ struct CompatibilityReport
         try
         {
             std::filesystem::create_directories(dir);
-            std::ofstream out(dir / L"Mosher_ShipCrewNavFixes_Compatibility.log", std::ios::trunc);
+#ifdef CREW_COMPAT
+            constexpr auto file = L"Mosher_ShipCrewNavFixes_CompatibilityProbe.log";
+#else
+            constexpr auto file = L"Mosher_ShipCrewNavFixes_Compatibility.log";
+#endif
+            std::ofstream out(dir / file, std::ios::trunc);
             if (!out)
                 return false;
             out << "[Environment]\nPluginVersion=" << CrewVersion::release << "\nGameVersion=" << game[0] << '.'
@@ -34,7 +120,9 @@ struct CompatibilityReport
                 << ((sfse >> 16) & 255) << '.' << ((sfse >> 4) & 4095)
                 << "\nCrossVersionMode=1\nDatabase=" << std::filesystem::path(CrewVersion::database(game)).string()
                 << "\nBuild="
-#ifdef CREW_PROBE
+#ifdef CREW_COMPAT
+                << "CompatibilityProbe\nHooks=NotInstalled\nGameplayCompatibility=NotCertified"
+#elif defined(CREW_PROBE)
                 << "ReleaseProbe"
 #elif defined(CREW_DEV)
                 << "Dev"
@@ -45,6 +133,9 @@ struct CompatibilityReport
                 << "\nElapsedMs="
                 << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count()
                 << "\nWarnings=" << warnings << "\n";
+#ifdef CREW_COMPAT
+            out << "ScanOutcome=" << (success ? "AllChecksMatched" : "Incomplete") << '\n';
+#endif
             if (!success)
                 out << "Error=" << LoadError::lastFailure << "\n";
             if (resolved)
@@ -60,11 +151,16 @@ struct CompatibilityReport
                     << "\n[Layout]\nOtherNativeStructures=Unverified\n";
 #define CREW_ENTRY(...)
 #define CREW_SITE(...)
-#define CREW_LAYOUT(name, field, expected) out << #name << "=" << AL::runtime.layout.field << " Validated\n";
+#define CREW_LAYOUT(name, field, expected)                                                                        \
+    out << #name << "=" << AL::runtime.layout.field                                                               \
+        << (AL::runtime.layout.field == expected ? " Validated\n" : " Unverified\n");
 #include "runtime-fields.inc"
 #undef CREW_ENTRY
 #undef CREW_SITE
 #undef CREW_LAYOUT
+                writeCoverage(out);
+                out << "[Relocations]\nRequired=" << AL::ids.size()
+                    << "\nUnavailable=" << std::count(AL::offsets.begin(), AL::offsets.end(), 0) << "\n";
                 out << "[Library]\nID RVA\n";
                 for (size_t i = 0; i < AL::ids.size(); ++i)
                     out << AL::ids[i] << " 0x" << std::hex << AL::offsets[i] << std::dec << '\n';
@@ -98,7 +194,7 @@ struct CompatibilityReport
     /** @brief Flush on success and early returns, with a temporary directory fallback. */
     ~CompatibilityReport() noexcept
     {
-#ifndef CREW_OFFLINE_TEST
+#if !defined(CREW_OFFLINE_TEST) || defined(CREW_COMPAT)
         if (!enabled)
             return;
         try
@@ -107,8 +203,12 @@ struct CompatibilityReport
             if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, SHGFP_TYPE_CURRENT, path)) &&
                 write(std::filesystem::path(path) / L"My Games/Starfield/SFSE/Logs"))
                 return;
+#ifdef CREW_COMPAT
+            (void)write(std::filesystem::temp_directory_path());
+#else
             if (!write(std::filesystem::temp_directory_path()))
                 LoadError::warning("Cannot write compatibility report.", false);
+#endif
         }
         catch (...)
         {

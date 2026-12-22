@@ -55,7 +55,7 @@ void remember(const Pending &p, Addr cell, Addr player) noexcept
     const auto id = Autonomy::Form(home);
     if (home)
         reinterpret_cast<Release>(releaseRef)(home);
-    Entry e{p, cell, player, Ptr(p.actor + 0x240), id};
+    Entry e{p, cell, player, Ptr(p.actor + AL::abi.OffsetActorController), id};
     auto it = ShipWander::current;
     e.wander = it && it->actor == p.actor && p.vtable == g_base + AL::at<428716> &&
                WanderCenter::Supported(p.task.packageId);
@@ -128,24 +128,25 @@ const char *scope(Addr agent, Addr actor, unsigned form, Addr request, Entry &e)
         return "other_ship";
     if (GetTickCount64() - p.submitted > 180000)
         return "stale";
-    if (!e.controller || Ptr(actor + 0x240) != e.controller || MovementActor(actor + 0xF0) != actor)
+    if (!e.controller || Ptr(actor + AL::abi.OffsetActorController) != e.controller ||
+        MovementActor(actor + AL::abi.OffsetActorMovement) != actor)
         return "controller";
-    if (!e.cell || Ptr(actor + 0xB0) != e.cell || Ptr(e.player + 0xB0) != e.cell ||
-        Autonomy::Form(e.cell) != p.retry.cabin ||
+    if (!e.cell || Ptr(actor + AL::abi.OffsetReferenceParentCell) != e.cell ||
+        Ptr(e.player + AL::abi.OffsetReferenceParentCell) != e.cell || Autonomy::Form(e.cell) != p.retry.cabin ||
         reinterpret_cast<Addr>(RE::PlayerCharacter::GetSingleton()) != e.player)
         return "cell";
     Location goal{};
     const bool sameRequest = request && request == p.request;
     const Addr type = sameRequest ? Ptr(request) : 0;
-    const bool goalOK =
-        sameRequest && Read(request + 0x60, goal) && goal.origin == p.goal.origin && RequestIdentity::Finite(goal);
+    const bool goalOK = sameRequest && Read(request + AL::abi.OffsetRequestGoal, goal) &&
+                        goal.origin == p.goal.origin && RequestIdentity::Finite(goal);
     const auto delta = goalOK ? std::hypot(goal.x - p.goal.x, goal.y - p.goal.y, goal.z - p.goal.z) : -1.f;
     const bool sameGoal = goalOK && delta <= .015f;
     Location start{};
     auto age = GetTickCount64() - p.submitted;
     const RecoveryPolicy::Evidence ev{e.wander,
                                       RequestIdentity::Same(p.start, p.goal),
-                                      sameRequest && Read(request + 0x18, start) &&
+                                      sameRequest && Read(request + AL::abi.OffsetRequestStart, start) &&
                                           RequestIdentity::Same(p.start, start),
                                       goal.origin == p.goal.origin,
                                       goalOK,
@@ -154,7 +155,8 @@ const char *scope(Addr agent, Addr actor, unsigned form, Addr request, Entry &e)
     const auto live = CurrentTask(p);
     Location pos{};
     bool shifted = e.wander && sameRequest && type == p.vtable && goalOK && !ev.sameStart &&
-                   Read(request + 0x18, start) && Valid(start) && Read(actor + 0x8c, pos) && Valid(pos) &&
+                   Read(request + AL::abi.OffsetRequestStart, start) && Valid(start) &&
+                   Read(actor + AL::abi.OffsetReferencePosition, pos) && Valid(pos) &&
                    RecoveryPolicy::shifted(p.task.matches(live) && !live.once && !live.target, ev.seeded,
                                            start.origin == UINT32_MAX && goal.origin == UINT32_MAX, age,
                                            std::sqrt(ShipWander::Restart::D2(p.start, start)),
@@ -185,10 +187,10 @@ bool decide(Addr agent, Addr input) noexcept
 {
     Autonomy::ErrorScope save;
     // These are the same live fields the replaced instructions read.
-    const auto n = *reinterpret_cast<const unsigned *>(agent + 0x9c);
+    const auto n = *reinterpret_cast<const unsigned *>(agent + AL::abi.OffsetWarpAgentFailures);
     const auto stock = *reinterpret_cast<const unsigned *>(threshold);
-    const bool forced = *reinterpret_cast<const unsigned char *>(agent + 0xa8) != 0;
-    auto actor = Ptr(agent + 0x70);
+    const bool forced = *reinterpret_cast<const unsigned char *>(agent + AL::abi.OffsetWarpAgentForced) != 0;
+    auto actor = Ptr(agent + AL::abi.OffsetWarpAgentActor);
     unsigned form = Autonomy::Form(actor);
     Entry e{};
     const Addr request = Ptr(input);
@@ -201,9 +203,9 @@ bool decide(Addr agent, Addr input) noexcept
     const bool checkFloor = !reason && !forced && (native != pass || (native && Rescue::localEnabled));
 #ifdef CREW_TRACE
     // The recorder also samples requests that keep the native warp decision.
-    const bool valid = actor && Read(actor + 0x8c, xyz);
+    const bool valid = actor && Read(actor + AL::abi.OffsetReferencePosition, xyz);
 #else
-    const bool valid = checkFloor && actor && Read(actor + 0x8c, xyz);
+    const bool valid = checkFloor && actor && Read(actor + AL::abi.OffsetReferencePosition, xyz);
 #endif
     ShipFloor::SupportCheck floorCheck;
     if (checkFloor)
@@ -265,8 +267,8 @@ bool install(Startup::Plan &tramp, int failureLimit)
     unsigned char enabled{};
     int disp{};
     if (!Read(site + 2, disp) || site + 6 + disp != threshold || !Read(threshold, stock) ||
-        !Read((g_base + AL::at<829762>), enabled) || Ptr(table + 8) != fn ||
-        Ptr(table + 0x38) != (g_base + AL::at<103716>) ||
+        !Read((g_base + AL::at<829762>), enabled) || Ptr(table + AL::abi.VtableSlotWarpVtableFunction) != fn ||
+        Ptr(table + AL::abi.VtableSlotWarpVtableCallback) != (g_base + AL::at<103716>) ||
         !Matches(site - g_base - 12,
                  std::array<uint8_t, 12>{0xff, 0x83, 0x9c, 0, 0, 0, 0x8b, 0x83, 0x9c, 0, 0, 0}) ||
         !Matches(site - g_base, original) ||
