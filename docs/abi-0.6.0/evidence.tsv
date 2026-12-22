@@ -1,0 +1,1553 @@
+File	Line	Reason	Source excerpt
+src/config/settings.inl	26	read	float ReadWidthCap(const std::filesystem::path &ini)
+src/config/settings.inl	39	displacement	if (count >= setting.size() - 1 ||
+src/config/settings.inl	122	displacement	if (n && n < raw.size() - 1)
+src/config/settings.inl	135	read	double ReadSeamOverlap(const std::filesystem::path &ini)
+src/config/settings.inl	155	displacement	int limit = -1;
+src/config/settings.inl	172	read	result.width = ReadWidthCap(ini);
+src/config/settings.inl	173	read	result.seamOverlap = ReadSeamOverlap(ini);
+src/config/settings.inl	175	displacement	"auto len = GetPrivateProfileStringW(L""Navigation"", L""WarpFailureLimit"", L""-1"", raw, 32, ini.c_str());"
+src/config/settings.inl	179	displacement	result.limit = len < 31 ? WarpPolicy::parse({value, len}) : -1;
+src/mesh/assembly-state.inl	11	native	constexpr Site kComponents{AL::Sites::Components, AL::at<39626>};
+src/mesh/assembly-state.inl	12	native	constexpr Site kNativeTriangleAppend{AL::Sites::TriangleAppend, AL::at<123859>};
+src/mesh/assembly-state.inl	13	native	constexpr AL::Location kTriangleArrayAllocator = AL::at<392794>;
+src/mesh/assembly-state.inl	14	native	constexpr AL::Location kGrowTriangleArray = AL::at<123851>;
+src/mesh/assembly-state.inl	15	displacement,ABI	constexpr std::array<std::uint8_t, 10> kTriangleArrayGrowLayout{0x8B, 0x41, 0x04, 0x8B, 0xF2,
+src/mesh/assembly-state.inl	17	native	constexpr Site kFinalize{AL::Sites::Finalize, AL::at<39627>};
+src/mesh/assembly-state.inl	18	native	constexpr Site kFinalCut{AL::Sites::FinalCut, AL::at<134503>};
+src/mesh/assembly-state.inl	19	native	constexpr Site kCutCandidates{AL::Sites::CutCandidates, AL::at<134034>};
+src/mesh/assembly-state.inl	20	native	constexpr std::array<Site, 5> kObstacleRequests{{{AL::Sites::RequestPrimary, AL::at<49578>},
+src/mesh/assembly-state.inl	21	native	{AL::Sites::RequestSecondary, AL::at<49578>},
+src/mesh/assembly-state.inl	22	native	{AL::Sites::RequestRefresh, AL::at<49578>},
+src/mesh/assembly-state.inl	23	native	{AL::Sites::RequestUpdate, AL::at<49578>},
+src/mesh/assembly-state.inl	24	native	{AL::Sites::RequestCreate, AL::at<49578>}}};
+src/mesh/assembly-state.inl	25	native	constexpr Site kObstacleEligibility{AL::Sites::ObstacleEligibility, AL::at<49589>},
+src/mesh/assembly-state.inl	26	native	kObstacleCellGate{AL::Sites::CellGate, AL::at<49574>},
+src/mesh/assembly-state.inl	27	native	kObstacleObjectGate{AL::Sites::ObjectGate, AL::at<49590>};
+src/mesh/assembly-state.inl	28	native	constexpr Site kObstacleSource{AL::Sites::ObstacleSource, AL::at<49594>};
+src/mesh/assembly-state.inl	29	native	constexpr Site kCollisionCollector{AL::Sites::CollectCollision, AL::at<71809>},
+src/mesh/assembly-state.inl	30	native	kCollisionCollectorChild{AL::Sites::CollectChild, AL::at<71809>};
+src/mesh/assembly-state.inl	31	native	constexpr AL::Location kCollisionPredicate = AL::at<71745>, kCollisionAlwaysPredicate = AL::at<35677>;
+src/mesh/assembly-state.inl	32	native	constexpr AL::Location kBodyFilterGetter = AL::at<125373>, kCollisionLayerLookup = AL::at<64706>;
+src/mesh/assembly-state.inl	33	native	constexpr Site kClearCoveredNeighbor{AL::Sites::ClearNeighbor, AL::at<134499>};
+src/mesh/assembly-state.inl	35	native	constexpr Site kTransferNeighbor1{AL::Sites::TransferFirst, kNeighborSetter};
+src/mesh/assembly-state.inl	36	native	constexpr Site kTransferNeighbor2{AL::Sites::TransferSecond, kNeighborSetter};
+src/mesh/assembly-state.inl	37	native	constexpr AL::Location kUpperCandidateAllowance = AL::at<500084>;
+src/mesh/assembly-state.inl	40	native	constexpr AL::Location kNeighborWrite = AL::Sites::NeighborStore;
+src/mesh/assembly-state.inl	46	displacement,ABI	constexpr std::array<std::uint8_t, 27> kNeighborSetterFrame{0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x6C, 0x24,
+src/mesh/assembly-state.inl	49	displacement,ABI	constexpr std::array<std::uint8_t, 3> kBeforeNeighborWrites{0x48, 0x63, 0xC7};
+src/mesh/assembly-state.inl	50	displacement,ABI	constexpr std::array<std::uint8_t, 2> kAfterNeighborWrites{0xEB, 0x19};
+src/mesh/assembly-state.inl	51	displacement,ABI	constexpr std::array<std::uint8_t, 8> kPlaneFrameLoad{0x48, 0x8D, 0x94, 0x24, 0xE8, 0x01, 0x00, 0x00};
+src/mesh/assembly-state.inl	52	displacement,ABI	constexpr std::array<std::uint8_t, 8> kSourceSideSave{0x48, 0x89, 0x8C, 0x24, 0xA0, 0x00, 0x00, 0x00};
+src/mesh/assembly-state.inl	53	native	constexpr AL::Location kObstacleVtable = AL::at<395134>;
+src/mesh/assembly-state.inl	115	ABI	static_assert(offsetof(NativeArrayHeader, entries) == 8 && sizeof(NativeArrayHeader) == 16);
+src/mesh/assembly-state.inl	125	ABI	static_assert(sizeof(Vertex) == 16);
+src/mesh/assembly-state.inl	126	ABI	static_assert(sizeof(Triangle) == 24 && offsetof(Triangle, neighbors) == 6);
+src/mesh/assembly-state.inl	246	read	bool ReadBytes(std::uintptr_t address, void *out, std::size_t size) noexcept
+src/mesh/assembly-state.inl	250	ABI,read	ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), out, size, &read) &&
+src/mesh/assembly-state.inl	260	read	template <class T> bool Read(std::uintptr_t address, T &out) noexcept
+src/mesh/assembly-state.inl	262	ABI,read	return ReadBytes(address, &out, sizeof(T));
+src/mesh/build-components.inl	57	read	const bool hasMesh = Read(reinterpret_cast<std::uintptr_t>(meshSlot), mesh) && mesh;
+src/mesh/finalize.inl	17	read	if (matched && ReadArrays(mesh, false, pre))
+src/mesh/finalize.inl	30	read	if (ReadArrays(mesh, false, post) && post.triangleCount > pre.triangleCount)
+src/mesh/finalize.inl	63	displacement	ShipPhysics::begin(physicsBatch, context, pass.batch.views.front() - 0x40, pass.buildGeneration);
+src/mesh/finalize.inl	69	displacement	const auto mesh = pass.batch.views.front() - 0x40;
+src/mesh/finalize.inl	71	read	const bool known = ReadArrays(mesh, false, prior);
+src/mesh/finalize.inl	94	displacement,read	if (ReadArrays(tracedView - 64, false, a))
+src/mesh/finalize.inl	95	displacement	TraceMesh(stage, tracedView - 64, a.vertices, a.triangles, a.vertexCount, a.triangleCount);
+src/mesh/finalize.inl	127	displacement	if (collectPhysics && earlyRepair.context == context && earlyRepair.mesh == pass.batch.views.front() - 0x40 &&
+src/mesh/finalize.inl	149	displacement,read	if (ReadArrays(pass.batch.views.front() - 0x40, false, a) && a.triangleCount <= 65535 &&
+src/mesh/finalize.inl	154	ABI,read	if (ReadBytes(a.vertices, v.data(), v.size() * sizeof(Vertex)) &&
+src/mesh/finalize.inl	155	ABI,read	ReadBytes(a.triangles, f.data(), f.size() * sizeof(Triangle)))
+src/mesh/finalize.inl	192	ABI	static_assert(sizeof(Vertex) == 16 && sizeof(Triangle) == 24);
+src/mesh/finalize.inl	199	displacement,read	if (ReadArrays(view - 0x40, false, a))
+src/mesh/finalize.inl	200	displacement	ReleaseProbe::snapshot(pass.buildGeneration, view - 0x40, a.vertices, a.triangles,
+src/mesh/finalize.inl	247	read	if (embedded && Read(uintptr_t(cutEntry), tracedBox) && ReadCutVolume(tracedBox, tracedVolume))
+src/mesh/floor-openings.h	51	displacement	auto a = t.vertices[j], b = t.vertices[(j + 1) % 3];
+src/mesh/floor-openings.h	90	displacement	auto k = t.vertices[(e.side + 2) % 3];
+src/mesh/floor-openings.h	126	displacement	if (std::max({a.z, b.z, c.z}) < h.center[2] - .12f || std::min({a.z, b.z, c.z}) > h.center[2] + 1.95f)
+src/mesh/floor-openings.h	148	displacement	if (f.size() + 2 >= 65535)
+src/mesh/floor-openings.h	154	displacement	std::abs(v[t.vertices[(e.side + 2) % 3]].z - h.center[2]) > .04)
+src/mesh/floor-openings.h	179	displacement	f.reserve(f.size() + 2);
+src/mesh/floor-openings.h	182	displacement	auto a = h.edge[j], b = h.edge[j + 1];
+src/mesh/mesh-access.inl	10	read	if (!Read(g_image + site.call, instruction) || instruction[0] != 0xE8)
+src/mesh/mesh-access.inl	15	displacement,transfer,ABI	std::memcpy(&displacement, instruction.data() + 1, sizeof(displacement));
+src/mesh/mesh-access.inl	29	read	return Read(g_image + rva, actual) && actual == expected;
+src/mesh/mesh-access.inl	39	read	bool ReadArrays(std::uintptr_t mesh, bool published, MeshArrays &a) noexcept
+src/mesh/mesh-access.inl	45	native	const auto &layout = AL::runtime.layout;
+src/mesh/mesh-access.inl	49	displacement,read	if (!Read(mesh + 0x10, a.vertexCount) || !Read(view + layout.triangleCount, a.triangleCount))
+src/mesh/mesh-access.inl	57	displacement,read	if (!Read(mesh + 0x50, count) || !Read(view + layout.triangleCount, a.triangleCount))
+src/mesh/mesh-access.inl	64	read	a.triangleCount <= UINT16_MAX && Read(view + layout.vertices, a.vertices) && a.vertices &&
+src/mesh/mesh-access.inl	65	read	Read(view + layout.triangles, a.triangles) && a.triangles;
+src/mesh/mesh-access.inl	88	displacement	if (std::min({u, v, 1.0F - u - v}) < -0.0001F)
+src/mesh/mesh-access.inl	107	displacement,read	if (!Read(header, count) || count > kMaxMeshCount || !Read(header + 0x10, entries) || !entries)
+src/mesh/mesh-access.inl	114	ABI,read	if (Read(entries + i * sizeof(mesh), mesh) && mesh)
+src/mesh/mesh-access.inl	118	displacement	batch.views.push_back(mesh + 0x40);
+src/mesh/mesh-access.inl	134	displacement,read	if (!Read(reinterpret_cast<std::uintptr_t>(context) + 8, job) || !job || !Read(job + 8, count) ||
+src/mesh/mesh-access.inl	135	displacement,read	count > kMaxMeshCount || !Read(job + 0x10, entries) || !entries)
+src/mesh/mesh-access.inl	142	displacement,read	if (Read(entries + 0x98 * i + 0x60, record) && record && Read(record + 0x30, mesh) && mesh &&
+src/mesh/mesh-fingerprint.h	36	displacement	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+src/mesh/mesh-fingerprint.h	37	displacement	x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+src/mesh/mesh-fingerprint.h	83	displacement	xyz[i][j] = {int(std::round(p.x * 1000)), int(std::round(p.y * 1000)), int(std::round(p.z * 1000))};
+src/mesh/mesh-fingerprint.h	109	displacement	auto u = a[j], w = a[(j + 1) % 3];
+src/mesh/mesh-fingerprint.h	111	transfer	std::swap(u, w);
+src/mesh/reciprocal-links.inl	20	ABI	index = offset / sizeof(Triangle);
+src/mesh/reciprocal-links.inl	21	ABI	const auto field = offset % sizeof(Triangle);
+src/mesh/reciprocal-links.inl	22	ABI	constexpr auto neighbors = offsetof(Triangle, neighbors);
+src/mesh/reciprocal-links.inl	23	read	if (index >= count || index >= kNoNeighbor || field < neighbors ||
+src/mesh/reciprocal-links.inl	24	displacement,ABI	field >= neighbors + 3 * sizeof(std::uint16_t) || (field & 1))
+src/mesh/reciprocal-links.inl	28	ABI	side = (field - neighbors) / sizeof(std::uint16_t);
+src/mesh/reciprocal-links.inl	43	read	if (!ReadVertex(arrays, repair.edge.firstVertex, first) || !ReadVertex(arrays, repair.edge.lastVertex, last) ||
+src/mesh/reciprocal-links.inl	44	displacement,read	!ReadVertex(arrays, a.vertices[(repair.edge.side + 2) % 3], thirdA) ||
+src/mesh/reciprocal-links.inl	45	displacement,read	!ReadVertex(arrays, b.vertices[(repair.replacement.side + 2) % 3], thirdB))
+src/mesh/reciprocal-links.inl	69	displacement	const auto mesh = repair.edge.view - 0x40;
+src/mesh/reciprocal-links.inl	76	read	if (!ReadArrays(mesh, false, arrays) || !ReadFace(arrays, repair.edge.triangle, edge) ||
+src/mesh/reciprocal-links.inl	77	read	!ReadFace(arrays, repair.replacement.triangle, replacement))
+src/mesh/reciprocal-links.inl	92	read	if (!ReadArrays(mesh, false, current) || arrays != current)
+src/mesh/reciprocal-links.inl	96	ABI	const auto address = arrays.triangles + repair.edge.triangle * sizeof(Triangle) +
+src/mesh/reciprocal-links.inl	97	ABI	offsetof(Triangle, neighbors) + repair.edge.side * sizeof(std::uint16_t);
+src/mesh/reciprocal-links.inl	99	ABI	if (address % alignof(SHORT) || !VirtualQuery(reinterpret_cast<const void *>(address), &page, sizeof(page)) ||
+src/mesh/reciprocal-links.inl	105	ABI	auto *slot = reinterpret_cast<volatile SHORT *>(address);
+src/mesh/reciprocal-links.inl	106	displacement,transfer	const auto prior = InterlockedCompareExchange16(slot, static_cast<SHORT>(repair.replacement.triangle), -1);
+src/mesh/reciprocal-links.inl	107	displacement	"return prior == -1 ? ""restored"" : ""changed_before_write"";"
+src/mesh/seam-weld.cpp	85	displacement	return {triangle, side, v[side], v[(side + 1) % 3], v[(side + 2) % 3]};
+src/mesh/seam-weld.cpp	156	displacement	return left(a, b) >= -1.e-8 && left(b, c) >= -1.e-8 && left(c, a) >= -1.e-8;
+src/mesh/seam-weld.cpp	176	displacement	auto spoke = Side(faces, left.triangle, (left.side + 2) % 3);
+src/mesh/seam-weld.cpp	185	displacement	return *reverse == (right.side + 1) % 3;
+src/mesh/seam-weld.cpp	196	displacement	if (std::abs(u.z - a.z) > .003 || std::abs(v.z - a.z) > .003 || n[2] <= 1.e-5 ||
+src/mesh/seam-weld.cpp	197	displacement	n[2] < .995 * std::sqrt(Dot(n, n)) || Cross(axis, Delta(u, a))[2] >= -1.e-8 ||
+src/mesh/seam-weld.cpp	198	displacement	Cross(axis, Delta(v, a))[2] >= -1.e-8)
+src/mesh/seam-weld.cpp	202	displacement	spoke = Side(faces, id, (*reverse + 2) % 3);
+src/mesh/seam-weld.cpp	240	displacement	Cross(Delta(v, u), Delta(c, u))[2] <= 1.e-8)
+src/mesh/seam-weld.cpp	242	displacement	if (Cross(axis, Delta(vertices[part.third], a))[2] >= -1.e-8)
+src/mesh/seam-weld.cpp	258	displacement	const auto &v = vertices[face.vertices[(side + 1) % 3]];
+src/mesh/seam-weld.cpp	262	displacement	if (std::abs(d) < 1.e-14)
+src/mesh/seam-weld.cpp	264	displacement	if (c0 < -1.e-8)
+src/mesh/seam-weld.cpp	265	displacement	hi = -1;
+src/mesh/seam-weld.cpp	279	displacement	if (lo > through + 1.e-8)
+src/mesh/seam-weld.cpp	283	displacement	return through >= 1. - 1.e-8;
+src/mesh/seam-weld.cpp	307	displacement	if (longNormal[2] < 1e-5)
+src/mesh/seam-weld.cpp	339	displacement	if (normal[2] < 1e-5 ||
+src/mesh/seam-weld.cpp	374	displacement	const auto last = face.neighbors[(longEdge.side + 1) % 3];
+src/mesh/seam-weld.cpp	465	displacement	const auto finalNeighbor = original.neighbors[(edge.side + 1) % 3];
+src/mesh/seam-weld.cpp	466	displacement	const auto firstNeighbor = original.neighbors[(edge.side + 2) % 3];
+src/mesh/seam-weld.cpp	469	displacement	return i + 1 == parts ? edge.triangle : static_cast<std::uint16_t>(nextId + i);
+src/mesh/seam-weld.cpp	470	displacement	return i == 0 ? edge.triangle : static_cast<std::uint16_t>(nextId + i - 1);
+src/mesh/seam-weld.cpp	477	displacement	face.neighbors = {shortEdge.triangle, i + 1 == parts ? finalNeighbor : idAt(i + 1),
+src/mesh/seam-weld.cpp	478	displacement	i == 0 ? original.neighbors[(edge.side + 2) % 3] : idAt(i - 1)};
+src/mesh/seam-weld.cpp	492	displacement	triangles[movedNeighbor].neighbors[*plan.outerReverseSide] = idAt(plan.keepLast ? 0 : parts - 1);
+src/mesh/seam-weld.cpp	529	displacement	const auto pass = result.passes + 1;
+src/mesh/seam-weld.cpp	535	displacement	if (count + parts - 1 >= kNoNeighbor)
+src/mesh/surface-index.inl	14	ABI	static_assert(offsetof(Grid, buckets) == 0x28);
+src/mesh/surface-index.inl	30	ABI,read	if (!Read(grid.buckets + i * sizeof(bucket), bucket) || bucket.count > bucket.capacity ||
+src/mesh/surface-index.inl	32	transfer,ABI	(bucket.capacity && !WritableSpan(bucket.entries, size_t(bucket.capacity) * sizeof(uint16_t))) ||
+src/mesh/surface-index.inl	41	ABI,read	if (!ReadBytes(bucket.entries, ids.data(), ids.size() * sizeof(uint16_t)))
+src/mesh/surface-index.inl	62	native	if (!AL::Sites::IndexRange || !AL::Sites::IndexBounds ||
+src/mesh/surface-index.inl	63	native	!Matches(Site{AL::Sites::IndexRange, AL::at<133989>}) ||
+src/mesh/surface-index.inl	64	native	!Matches(Site{AL::Sites::IndexBounds, AL::at<133990>}))
+src/mesh/surface-index.inl	67	read	if (!before || !ReadArrays(mesh, false, a) || a.triangleCount > UINT16_MAX || a.triangleCount <= before ||
+src/mesh/surface-index.inl	71	displacement	const auto view = mesh + 0x40;
+src/mesh/surface-index.inl	73	native,read	if (!Read(view + AL::runtime.layout.spatialGrid, grid) || !grid.side || grid.side > 12 || !grid.buckets || !std::isfinite(grid.stepX) ||
+src/mesh/surface-index.inl	77	displacement,read	if (!Read(grid.buckets - 8, allocated) || allocated != grid.side * grid.side ||
+src/mesh/surface-index.inl	78	transfer,ABI	!WritableSpan(grid.buckets, allocated * sizeof(NativeArrayHeader)))
+src/mesh/surface-index.inl	90	ABI,read	if (!Read(a.triangles + i * sizeof(Triangle), face) || (face.flags & 0x28))
+src/mesh/surface-index.inl	95	ABI,read	if (id >= a.vertexCount || !Read(a.vertices + id * sizeof(Vertex), v) ||
+src/mesh/surface-index.inl	107	native,read	if (!ReadArrays(mesh, false, live) || live != a || !Read(view + AL::runtime.layout.spatialGrid, current) ||
+src/mesh/surface-index.inl	108	ABI	std::memcmp(&current, &grid, sizeof(grid)))
+src/mesh/surface-index.inl	113	native	if (!reinterpret_cast<InsertRange>(g_image + AL::at<133989>)(view, uint16_t(before),
+src/mesh/surface-index.inl	114	displacement	uint16_t(a.triangleCount - 1)))
+src/mesh/surface-index.inl	116	native,read	if (!Read(view + AL::runtime.layout.spatialGrid, current) || current.buckets != grid.buckets || current.side != grid.side ||
+src/mesh/track-neighbors.inl	10	read	bool ReadClearSource(std::uintptr_t frame, std::uint16_t &index, std::size_t &side) noexcept
+src/mesh/track-neighbors.inl	14	displacement,read	if (!Read(frame + 0x88, savedRbx) || !Read(frame + 0x80 + 0xA0, sideOffset) || sideOffset < 6 ||
+src/mesh/track-neighbors.inl	20	displacement	side = (sideOffset - 6) / 2;
+src/mesh/track-neighbors.inl	46	displacement,read	if (!Read(cut.view + 0x20, count) || !Read(cut.view + 0x28, triangles) ||
+src/mesh/track-neighbors.inl	51	displacement	const auto slot = index * 3 + side;
+src/mesh/track-neighbors.inl	57	ABI,read	if (before == value || !Read(triangles + index * sizeof(Triangle), dest) || dest.neighbors[side] != value ||
+src/mesh/track-neighbors.inl	76	read	if (!ReadClearSource(frame, sourceIndex, sourceSide) || sourceIndex != before || sourceIndex >= count ||
+src/mesh/track-neighbors.inl	77	ABI,read	!Read(triangles + sourceIndex * sizeof(Triangle), source) || !InternalSide(source, sourceSide) ||
+src/mesh/track-neighbors.inl	107	displacement,read	Read(frame + 0x78, returnAddress);
+src/mesh/track-neighbors.inl	108	displacement	const auto returnRva = returnAddress >= g_image + 5 ? returnAddress - g_image : 0;
+src/mesh/track-neighbors.inl	109	displacement	auto caller = returnRva ? returnRva - 5 : 0;
+src/mesh/weld-pass.inl	8	transfer	bool WritableSpan(std::uintptr_t address, std::size_t size) noexcept
+src/mesh/weld-pass.inl	11	ABI	if (!address || !size || !VirtualQuery(reinterpret_cast<const void *>(address), &page, sizeof(page)) ||
+src/mesh/weld-pass.inl	32	read	if (!ReadArrays(mesh, false, arrays))
+src/mesh/weld-pass.inl	38	ABI,read	if (!ReadBytes(arrays.vertices, vertices.data(), vertices.size() * sizeof(Vertex)) ||
+src/mesh/weld-pass.inl	39	ABI,read	!ReadBytes(arrays.triangles, triangles.data(), triangles.size() * sizeof(Triangle)) ||
+src/mesh/weld-pass.inl	40	read	!ReadArrays(mesh, false, checked) || checked != arrays)
+src/mesh/weld-pass.inl	80	displacement	if (b.high[2] > z + .035f && b.low[2] < z + 1.95f)
+src/mesh/weld-pass.inl	104	read	if (!ReadArrays(mesh, false, checked) || checked != arrays)
+src/mesh/weld-pass.inl	108	displacement	const auto storage = mesh + 0x60;
+src/mesh/weld-pass.inl	111	read	if (!Read(storage, header) || header.count != arrays.triangleCount || header.entries != arrays.triangles ||
+src/mesh/weld-pass.inl	112	transfer,ABI	header.capacity < header.count || header.capacity > 0x20000 || !WritableSpan(storage, sizeof(header)))
+src/mesh/weld-pass.inl	121	ABI	if (!reserve(reinterpret_cast<void *>(storage), needed, header.count, 0, 0, sizeof(Triangle)))
+src/mesh/weld-pass.inl	126	read	if (!Read(storage, header) || header.count != arrays.triangleCount || header.capacity < needed ||
+src/mesh/weld-pass.inl	127	transfer,ABI	!WritableSpan(header.entries, needed * sizeof(Triangle)))
+src/mesh/weld-pass.inl	139	transfer,ABI	std::memcpy(reinterpret_cast<void *>(header.entries), result.triangles.data(), needed * sizeof(Triangle));
+src/mesh/weld-pass.inl	140	transfer,ABI	*reinterpret_cast<std::uint32_t *>(storage) = needed;
+src/physics/collect-obstacles.inl	18	native	const auto original = reinterpret_cast<Fn>(g_image + AL::at<49578>);
+src/physics/collect-obstacles.inl	23	read	[](auto p, auto &x) { return Read(p, x); }))
+src/physics/collect-obstacles.inl	155	displacement,read	const bool layerRead = layerRecord && Read(layerRecord + 0x40, layerFlags);
+src/physics/collect-obstacles.inl	158	displacement,read	if ((r.cellFlags & 1) && Read(r.cell + 0x58, descriptor) && descriptor)
+src/physics/collect-obstacles.inl	159	displacement,read	Read(descriptor + 0x68, interiorKind);
+src/physics/collect-obstacles.inl	166	displacement,read	Read(r.base + 0x130, embedded) && Read(context.node + 0xB0, origin) &&
+src/physics/collect-obstacles.inl	167	displacement,read	Read(context.node + 0xBC, scale))
+src/physics/collect-obstacles.inl	171	displacement,read	Read(r.base + 0x50, bounds.minimum) && Read(r.base + 0x5C, bounds.maximum) &&
+src/physics/collect-obstacles.inl	172	displacement,read	Read(r.address + 0x80, bounds.angles) && Read(r.address + 0x8C, bounds.position) &&
+src/physics/collect-obstacles.inl	241	read	Read(reinterpret_cast<std::uintptr_t>(nodeSlot), context.node);
+src/physics/collect-obstacles.inl	251	native	constexpr Site kPanelBoxMaker{AL::Sites::PanelMaker, AL::at<49599>};
+src/physics/cut-boxes.inl	7	read	bool ReadCutVolume(std::uintptr_t obstacle, CutVolume &volume) noexcept;
+src/physics/cut-boxes.inl	22	displacement,read	if (!Read(uintptr_t(ctx) + 8, job) || !job || !Read(job + 8, count) || !count || count > kMaxMeshCount ||
+src/physics/cut-boxes.inl	23	displacement,read	!Read(job + 0x10, components) || !components)
+src/physics/cut-boxes.inl	27	displacement	auto component = components + i * 0x98;
+src/physics/cut-boxes.inl	30	displacement,read	if (!Read(component + 0x60, record) || !record || !Read(record + 0x30, current) || current != mesh)
+src/physics/cut-boxes.inl	33	displacement,read	if (!Read(component, n) || n > 4096 || !Read(component + 8, runs) || (!runs && n))
+src/physics/cut-boxes.inl	37	displacement	auto run = runs + j * 0xB0;
+src/physics/cut-boxes.inl	40	displacement,read	if (!Read(run + 0xA0, deferred) || !Read(run + 0x78, list) || list.count > 4096 ||
+src/physics/cut-boxes.inl	50	displacement,read	if (boxes.size() >= 32768 || !Read(list.entries + k * 8, id) || !ReadCutVolume(id, b))
+src/physics/cut-boxes.inl	56	displacement,read	bool upright = Read(id + 0x90, x) && Read(id + 0xA0, y) &&
+src/physics/cut-boxes.inl	58	displacement	std::abs(x[0] * y[1] - x[1] * y[0] - 1) < .001f &&
+src/physics/cut-footprint.inl	21	read	bool ReadFace(const MeshArrays &arrays, std::size_t index, Triangle &face) noexcept
+src/physics/cut-footprint.inl	23	ABI,read	return index < arrays.triangleCount && Read(arrays.triangles + index * sizeof(Triangle), face);
+src/physics/cut-footprint.inl	36	displacement	return {view, index, side, face.vertices[side], face.vertices[(side + 1) % 3]};
+src/physics/cut-footprint.inl	57	read	bool ReadVertex(const MeshArrays &arrays, std::uint16_t index, Vertex &vertex) noexcept
+src/physics/cut-footprint.inl	59	ABI,read	return index < arrays.vertexCount && Read(arrays.vertices + index * sizeof(Vertex), vertex);
+src/physics/cut-footprint.inl	68	read	bool ReadCutVolume(std::uintptr_t obstacle, CutVolume &volume) noexcept
+src/physics/cut-footprint.inl	71	displacement,read	return Read(obstacle, vtable) && vtable == g_image + kObstacleVtable && Read(obstacle + 0x40, volume.origin) &&
+src/physics/cut-footprint.inl	72	displacement,read	Read(obstacle + 0xE0, volume.localMin) && Read(obstacle + 0xF0, volume.localMax) &&
+src/physics/cut-footprint.inl	73	displacement,read	Read(obstacle + 0x100, volume.meshMin) && Read(obstacle + 0x110, volume.meshMax);
+src/physics/cut-footprint.inl	98	read	bool ReadFootprint(std::uintptr_t obstacle, const CutVolume &volume, const Position &padding,
+src/physics/cut-footprint.inl	102	displacement,read	if (!Read(obstacle + 0x90, footprint.axes[0]) || !Read(obstacle + 0xA0, footprint.axes[1]))
+src/physics/cut-footprint.inl	122	displacement	if (!std::isfinite(lengthSquared) || std::abs(lengthSquared - 1.0) > 0.01)
+src/physics/cut-footprint.inl	164	displacement	auto from = polygon[count - 1];
+src/physics/cut-footprint.inl	170	displacement	if (size > next.size() - 2)
+src/physics/cut-footprint.inl	210	read	if (!ReadFace(arrays, index, triangle))
+src/physics/cut-footprint.inl	218	read	if (!ReadVertex(arrays, triangle.vertices[i], vertex) || !std::isfinite(vertex.x) ||
+src/physics/dynamic-panel.h	52	displacement	const auto &b = face[(i + 1) % 3];
+src/physics/dynamic-panel.h	70	displacement	if (!count || s.start > bands[count - 1].end + .003f)
+src/physics/dynamic-panel.h	78	displacement	auto &last = bands[count - 1];
+src/physics/filter-cuts.inl	37	read	if (!Read(reinterpret_cast<std::uintptr_t>(cutEntry), obstacle) || !ReadCutVolume(obstacle, volume) ||
+src/physics/filter-cuts.inl	38	read	!Read(reinterpret_cast<std::uintptr_t>(padding), nativePadding) || !Read(listAddress, candidates) ||
+src/physics/filter-cuts.inl	39	displacement,read	candidates.count > candidates.capacity || !ReadArrays(cut.view - 0x40, false, arrays) ||
+src/physics/filter-cuts.inl	45	read	if (!ReadFootprint(obstacle, volume, nativePadding, footprint))
+src/physics/filter-cuts.inl	54	ABI,read	if (!ReadBytes(candidates.entries, kept.data(), kept.size() * sizeof(kept.front())))
+src/physics/filter-cuts.inl	80	ABI,read	if (ReadBytes(arrays.vertices, floorVertices.data(), floorVertices.size() * sizeof(Vertex)) &&
+src/physics/filter-cuts.inl	81	ABI,read	ReadBytes(arrays.triangles, floorFaces.data(), floorFaces.size() * sizeof(Triangle)))
+src/physics/filter-cuts.inl	90	displacement,read	if (ShipPhysics::isBodyCurrent(id) && ReadArrays(cut.view - 0x40, false, live) &&
+src/physics/filter-cuts.inl	91	read	live == arrays && Read(listAddress, check) && check.entries == candidates.entries &&
+src/physics/filter-cuts.inl	93	transfer,ABI	WritableSpan(listAddress, sizeof(check)) &&
+src/physics/filter-cuts.inl	96	transfer	list->count = 0;
+src/physics/filter-cuts.inl	114	transfer,ABI	if (!WritableSpan(candidates.entries, candidates.count * sizeof(kept.front())) ||
+src/physics/filter-cuts.inl	115	transfer,ABI	!WritableSpan(listAddress, sizeof(NativeArrayHeader)))
+src/physics/filter-cuts.inl	123	transfer,ABI	std::memcpy(reinterpret_cast<void *>(candidates.entries), kept.data(),
+src/physics/filter-cuts.inl	124	ABI	kept.size() * sizeof(kept.front()));
+src/physics/filter-cuts.inl	126	transfer	list->count = static_cast<std::uint32_t>(kept.size());
+src/physics/floor-overlap.h	83	displacement	if (std::abs(d) < 1.e-8)
+src/physics/floor-overlap.h	86	read	std::copy(shape.begin(), shape.end(), buf.begin());
+src/physics/floor-overlap.h	91	displacement	auto dist = [&](P p) { return det(floor[i], floor[(i + 1) % 3], p) * (d > 0 ? 1. : -1.); };
+src/physics/floor-overlap.h	94	displacement	auto a = buf[j], b = buf[(j + 1) % n];
+src/physics/floor-overlap.h	96	displacement	if (k + 2 > tmp.size())
+src/physics/floor-overlap.h	119	displacement	height += floor[i][2] * det(floor[(i + 1) % 3], floor[(i + 2) % 3], buf[j]) / d;
+src/physics/floor-overlap.h	122	displacement	area += std::abs(det(buf[0], buf[j - 1], buf[j])) * .5;
+src/physics/floor-overlap.h	130	displacement	double peak = -100., covered = 0;
+src/physics/floor-overlap.h	153	displacement	if (!(std::abs(dot(x, x) - 1) < .002 && std::abs(dot(y, y) - 1) < .002 && std::abs(dot(x, y)) < .002))
+src/physics/floor-overlap.h	160	displacement	P low{1.e6f, 1.e6f, 1.e6f}, high{-1.e6f, -1.e6f, -1.e6f};
+src/physics/floor-overlap.h	200	displacement	double here = -100., area = 0;
+src/physics/floor-overlap.h	203	displacement	if (here <= -99.)
+src/physics/geometry-query.inl	29	displacement	auto row = bytes.data() + size_t(i) * 0xb0;
+src/physics/geometry-query.inl	30	displacement,read	if (!(row[0x54] & 3) || (copy<unsigned>(row + 0x8c) & 127) != 1)
+src/physics/geometry-query.inl	32	displacement,read	Body b{copy<HavokTransform::Matrix>(row), copy<unsigned>(row + 0x50), copy<unsigned>(row + 0x8c),
+src/physics/geometry-query.inl	33	displacement,read	copy<uintptr_t>(row + 0x78), copy<uintptr_t>(row + 0x98)};
+src/physics/geometry-query.inl	59	displacement	for (int i = x - 1; i <= x + 1; i++)
+src/physics/geometry-query.inl	60	displacement	for (int j = y - 1; j <= y + 1; j++)
+src/physics/geometry-query.inl	73	displacement	auto address = table + size_t(b.id & 0xffffff) * 0xb0;
+src/physics/geometry-query.inl	75	ABI	std::array<unsigned char, 0xb0> r{};
+src/physics/geometry-query.inl	76	displacement,read	return ptr(iface, 0x18) == table && field<unsigned>(iface, 0x20) == count &&
+src/physics/geometry-query.inl	77	read	Read(address, r) && !memcmp(r.data(), bytes.data() + (address - table), 60) &&
+src/physics/geometry-query.inl	78	displacement,read	copy<unsigned>(r.data() + 0x50) == b.id && (r[0x54] & 3) &&
+src/physics/geometry-query.inl	79	displacement,read	copy<uintptr_t>(r.data() + 0x78) == b.shape &&
+src/physics/geometry-query.inl	80	displacement,read	copy<unsigned>(r.data() + 0x8c) == b.flags;
+src/physics/geometry-query.inl	148	native	supported = tag(b.shape) == AL::at<299459> && g.hulls.size() == 1 &&
+src/physics/geometry-query.inl	192	displacement,read	int(ptr(iface, 0x18) == table && field<unsigned>(iface, 0x20) == count));
+src/physics/geometry-query.inl	194	displacement,read	if (ptr(iface, 0x18) == table && field<unsigned>(iface, 0x20) == count)
+src/physics/geometry-query.inl	208	displacement,read	auto head = ptr(ptr(cell, 0x50), 8);
+src/physics/geometry-query.inl	209	read	for (unsigned i = 0; head && i < 128; i++, head = ptr(head, 8))
+src/physics/geometry-query.inl	211	native	if (tag(head) != AL::at<398628>)
+src/physics/geometry-query.inl	213	displacement	for (auto off : {0x18, 0x20, 0x28})
+src/physics/geometry-query.inl	215	read	auto w = ptr(head, off);
+src/physics/geometry-query.inl	216	native	if (tag(w) == AL::at<471072>)
+src/physics/geometry-query.inl	233	displacement,read	if (!b || !b->physicsCell || !id.shape || ptr(b->physicsActor, 0xb0) != b->physicsCell ||
+src/physics/geometry-query.inl	235	displacement,read	ptr(b->physicsWorld, 0x50) + 0x20 != b->bodyInterface || ptr(b->bodyInterface, 0x18) != b->bodyTable ||
+src/physics/geometry-query.inl	236	displacement,read	field<unsigned>(b->bodyInterface, 0x20) != b->bodyCount)
+src/physics/geometry-query.inl	239	ABI	std::array<unsigned char, 0xb0> r{};
+src/physics/geometry-query.inl	240	displacement,read	return i < b->bodyCount && Read(b->bodyTable + size_t(i) * 0xb0, r) &&
+src/physics/geometry-query.inl	241	displacement,read	copy<unsigned>(r.data() + 0x50) == id.id && (r[0x54] & 3) &&
+src/physics/geometry-query.inl	242	displacement,read	copy<unsigned>(r.data() + 0x8c) == id.flags && copy<uintptr_t>(r.data() + 0x78) == id.shape &&
+src/physics/geometry-query.inl	255	native	if (!isBodyCurrent(b, batch) || tag(b.shape) != AL::at<299459>)
+src/physics/havok-transform.h	22	displacement	return {m[4 * i], m[4 * i + 1], m[4 * i + 2]};
+src/physics/havok-transform.h	51	displacement	return m[15] >= .1f && m[15] <= 5.f && std::abs(FloorOverlap::dot(x, x) - 1) < .002 &&
+src/physics/havok-transform.h	52	displacement	std::abs(FloorOverlap::dot(y, y) - 1) < .002 && std::abs(FloorOverlap::dot(x, y)) < .002 &&
+src/physics/havok-transform.h	74	displacement	if (!(d > 1.e-6))
+src/physics/havok-transform.h	103	displacement	auto a = f[i], b = f[(i + 1) % 3];
+src/physics/havok-transform.h	107	transfer	std::swap(a, b);
+src/physics/obstacle-adapter.h	27	displacement,read	if (!read(address + 0x2E, r.type) || r.type != 0x4A || !read(address + 0x28, r.id) || !r.id ||
+src/physics/obstacle-adapter.h	28	displacement,read	!read(address + 0x98, r.base) || !r.base || !read(r.base + 0x2E, r.baseType) || r.baseType < 0x1E ||
+src/physics/obstacle-adapter.h	29	displacement,read	r.baseType > 0x2F || !read(r.base + 0x28, r.baseId) || !r.baseId || !read(address + 0xB0, r.cell) ||
+src/physics/obstacle-adapter.h	30	displacement,read	!r.cell || !read(r.cell + 0x2E, cellType) || cellType != 0x49 || !read(r.cell + 0x28, r.cellId) ||
+src/physics/obstacle-adapter.h	33	displacement,read	read(address + 0x20, r.flags);
+src/physics/obstacle-adapter.h	34	displacement,read	read(r.base + 0x20, r.baseFlags);
+src/physics/obstacle-adapter.h	35	displacement,read	read(r.cell + 0x48, r.cellFlags);
+src/physics/obstacle-adapter.h	36	displacement,read	read(address + 0x8C, r.position);
+src/physics/obstacle-adapter.h	37	displacement,read	read(address + 0x80, r.angles);
+src/physics/obstacle-adapter.h	38	displacement,read	read(r.base + 0x50, r.minimum);
+src/physics/obstacle-adapter.h	39	displacement,read	read(r.base + 0x5C, r.maximum);
+src/physics/pack-geometry.h	49	ABI	static_assert(sizeof(Section) == 96);
+src/physics/pack-geometry.h	72	displacement	if (std::abs(m[0] * m[5] - m[1] * m[4] - 1.f) > .002f || std::abs(m[0] * m[0] + m[1] * m[1] - 1.f) > .002f ||
+src/physics/pack-geometry.h	97	ABI,read	auto get = [&](auto addr, auto &v) { return addr > 65535 && read(addr, &v, sizeof(v)); };
+src/physics/pack-geometry.h	102	native,read	if (!rawGeometry || !localPanel || !get(shapeAddress, vt) || vt != image + AL::at<294615>)
+src/physics/pack-geometry.h	108	displacement,read	if (!get(body + 0x20, sys) || !get(body + 0x28, index) || !get(sys + 0x18, data))
+src/physics/pack-geometry.h	110	displacement,read	if (!data && !get(sys + 0x10, data))
+src/physics/pack-geometry.h	112	displacement,read	if (!get(data + 0x40, count) || count > 4096 || index >= count || !get(data + 0x38, rows) || !rows ||
+src/physics/pack-geometry.h	113	displacement,native,read	!get(rows + index * 0xC0, out.shape) || !get(out.shape, vt) || vt != image + AL::at<294615>)
+src/physics/pack-geometry.h	116	displacement,read	if (!get(out.shape + 0x40, out.tree) || !out.tree)
+src/physics/pack-geometry.h	121	displacement,read	if (!get(tree + 48, lo) || !get(tree + 64, hi) || (!shapeAddress && !get(node + 0x80, mat)))
+src/physics/pack-geometry.h	134	displacement	if (!rawGeometry && (std::abs(mat[15] - 1) > .001f || std::abs(mat[10] - 1) > .001f))
+src/physics/pack-geometry.h	148	displacement	if (!localPanel && (std::abs(std::abs(mat[0]) - 1) > .001f || std::abs(mat[5] - mat[0]) > .001f ||
+src/physics/pack-geometry.h	167	read	if (!get(tree + offset, h) || h.count > cap)
+src/physics/pack-geometry.h	170	ABI,read	return !h.count || (h.data > 65535 && read(h.data, dst.data(), dst.size() * sizeof(dst[0])));
+src/physics/pack-geometry.h	172	read	if (!copy(96, sections, 256) || sections.empty() || !copy(112, prim, 16384) || prim.empty() ||
+src/physics/pack-geometry.h	173	read	!copy(128, indices, 65535) || !copy(144, packed, 65535) || !copy(160, shared, 65535))
+src/physics/pack-geometry.h	185	displacement,ABI	if (shapeAddress && ids == std::array<unsigned char, 4>{0xde, 0xad, 0xde, 0xad})
+src/physics/pack-geometry.h	239	displacement,read	if (!get(node + 0x80, live) || live != mat)
+src/physics/pack-geometry.h	243	displacement,read	"return total == prim.size() && get(out.shape + 0x40, check) && check == tree ? ""ok"" : ""incomplete"";"
+src/physics/pack-geometry.h	257	displacement	if (b.lo[2] < floor - .30f || b.lo[2] > floor + .55f || b.hi[2] < floor + .38f || b.hi[2] > floor + 2.05f)
+src/physics/pack-geometry.h	290	displacement	auto poly = clip(clip(Poly(t.begin(), t.end()), 2, floor + .25f, 1), 2, floor + 1.65f, -1);
+src/physics/pack-geometry.h	299	displacement	for (int y = std::clamp(int((low - b.lo[1]) / step), 0, ny - 1);
+src/physics/pack-geometry.h	300	displacement	y <= std::clamp(int((high - b.lo[1]) / step), 0, ny - 1); ++y)
+src/physics/pack-geometry.h	303	displacement	auto row = clip(clip(poly, 1, edge, 1), 1, edge + step, -1);
+src/physics/pack-geometry.h	312	displacement	for (int x = std::clamp(int((l - b.lo[0]) / step), 0, nx - 1);
+src/physics/pack-geometry.h	313	displacement	x <= std::clamp(int((r - b.lo[0]) / step), 0, nx - 1); ++x)
+src/physics/pack-geometry.h	322	displacement	int end = x + 1;
+src/physics/pack-geometry.h	333	displacement	std::min(b.hi[2], floor + 1.65f)}};
+src/physics/panel-batch.inl	15	displacement,read	if (!ReadArrays(view - 0x40, false, ar) || ar.triangleCount > 65535)
+src/physics/panel-batch.inl	19	ABI,read	if (!ReadBytes(ar.vertices, v.data(), v.size() * sizeof(Vertex)) ||
+src/physics/panel-batch.inl	20	ABI,read	!ReadBytes(ar.triangles, t.data(), t.size() * sizeof(Triangle)))
+src/physics/panel-batch.inl	71	read	if (Read(list, now) && now.entries == reinterpret_cast<std::uintptr_t>(entries.data()))
+src/physics/panel-batch.inl	72	transfer,ABI	std::memcpy(reinterpret_cast<void *>(list), &saved, sizeof(saved));
+src/physics/panel-batch.inl	121	displacement,read	if (!Read(reinterpret_cast<std::uintptr_t>(context) + 8, job) || !job || !Read(job + 8, count) ||
+src/physics/panel-batch.inl	122	displacement,read	count > kMaxMeshCount || !Read(job + 0x10, components))
+src/physics/panel-batch.inl	128	displacement	auto component = components + i * 0x98;
+src/physics/panel-batch.inl	131	displacement,read	if (!Read(component + 0x60, record) || !record || !Read(record + 0x18, ready) || !ready ||
+src/physics/panel-batch.inl	132	displacement,read	!Read(record + 0x30, mesh) || mesh + 0x40 != view)
+src/physics/panel-batch.inl	134	displacement,read	if (!Read(component, n) || n > 4096 || !Read(component + 8, runs))
+src/physics/panel-batch.inl	138	displacement	const auto run = runs + j * 0xB0;
+src/physics/panel-batch.inl	141	displacement,read	if (!Read(run + 0xA0, deferred) || !Read(run + 0x78, h) || h.count > 4096 || h.count > h.capacity)
+src/physics/panel-batch.inl	147	displacement	target = run + 0x78;
+src/physics/panel-batch.inl	153	displacement,read	if (!Read(h.entries + k * 8, id))
+src/physics/panel-batch.inl	156	read	if (!deferred && ReadCutVolume(id, current))
+src/physics/panel-batch.inl	161	read	if (ReadCutVolume(id, v) && SamePanel(v, it->second.bounds))
+src/physics/panel-batch.inl	171	transfer,ABI	if (!target || !WritableSpan(target, sizeof(saved)))
+src/physics/panel-batch.inl	174	displacement,read	if (!ReadBytes(saved.entries, entries.data(), saved.count * 8))
+src/physics/panel-batch.inl	225	ABI	alignas(16) std::array<float, 16> matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+src/physics/panel-batch.inl	242	read	return add && ReadCutVolume(add, verified) && SamePanel(verified, bounds) ? add : 0;
+src/physics/panel-batch.inl	255	displacement,read	if (!shape.hasTransform || !shape.probeNode || !Read(shape.probeNode + 0x80, m) ||
+src/physics/panel-batch.inl	365	ABI,read	if (entries.size() == saved.count || !Read(target, now) || std::memcmp(&now, &saved, sizeof(now)))
+src/physics/panel-batch.inl	370	transfer,ABI	std::memcpy(reinterpret_cast<void *>(list), &updated, sizeof(updated));
+src/physics/panel-boxes.inl	33	displacement,read	if (object && Read(object, vt) && vt == g_image + kObstacleVtable && Read(vt + 8, destroy) && destroy &&
+src/physics/panel-boxes.inl	34	displacement,transfer,ABI	InterlockedDecrement(reinterpret_cast<volatile LONG *>(object + 8)) == 0)
+src/physics/panel-boxes.inl	35	ABI	reinterpret_cast<void (*)(void *)>(destroy)(reinterpret_cast<void *>(object));
+src/physics/panel-boxes.inl	56	read	obstacle.decision.added0 != 1 || !Read(list, h) || h.count != 1 || !h.entries || !Read(h.entries, old) ||
+src/physics/panel-boxes.inl	57	read	!ReadCutVolume(old, v))
+src/physics/panel-boxes.inl	64	displacement,read	if (!Read(old + 0x28, body) || !body || body != obstacle.panelBody)
+src/physics/panel-boxes.inl	66	displacement,transfer,ABI,read	if (!Read(old + 8, owners) || owners != 1 || !WritableSpan(h.entries, sizeof(old)))
+src/physics/panel-boxes.inl	68	ABI	alignas(16) std::array<float, 16> transform{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+src/physics/panel-boxes.inl	84	displacement,read	bool ok = box && ReadCutVolume(box, check) && Read(box + 8, owners) && owners == 1;
+src/physics/panel-boxes.inl	87	displacement,read	if (!ok || !Read(list, now) || now.entries != h.entries || now.count != 1 || !Read(old + 8, owners) ||
+src/physics/panel-boxes.inl	89	transfer,ABI	InterlockedCompareExchangePointer(reinterpret_cast<void *volatile *>(h.entries),
+src/physics/panel-boxes.inl	90	ABI	reinterpret_cast<void *>(box),
+src/physics/panel-boxes.inl	91	ABI	reinterpret_cast<void *>(old)) != reinterpret_cast<void *>(old))
+src/physics/panel-boxes.inl	117	displacement	constexpr std::array lists{0x78, 0x88};
+src/physics/panel-boxes.inl	122	read	Read(output + lists[i], before[i]);
+src/physics/panel-boxes.inl	130	read	if (Read(output + lists[0], after0) && before[0] != UINT32_MAX && after0 >= before[0])
+src/physics/panel-boxes.inl	139	read	if (Read(output + lists[0], h) && h.count == 1 && Read(h.entries, record.box) &&
+src/physics/panel-boxes.inl	140	read	ReadCutVolume(record.box, record.bounds))
+src/physics/panel-parts.h	33	displacement	const float sign = (axis == 0 ? std::sin(yaw) : std::cos(yaw)) > 0 ? 1.f : -1.f;
+src/physics/panel-parts.h	114	displacement	std::vector<unsigned> witness(groups + 1, UINT32_MAX);
+src/physics/panel-parts.h	123	displacement	else if (first != UINT32_MAX - 1 && after.label[first] != after.label[i])
+src/physics/panel-parts.h	128	displacement	first = UINT32_MAX - 1;
+src/physics/panel-registry.inl	55	read	if (Read(list, h) && h.count == 1 && h.entries && Read(h.entries, r.sibling) &&
+src/physics/panel-registry.inl	56	read	!ReadCutVolume(r.sibling, r.authored))
+src/physics/panel-registry.inl	86	read	auto b = ObstacleAdapter::Capture(a.address, [](auto p, auto &v) { return Read(p, v); });
+src/physics/panel-registry.inl	91	displacement,read	if (!Read(a.address + 0x8C, pos) || !Read(a.address + 0x80, angles))
+src/physics/panel-registry.inl	108	read	if (!Read(reinterpret_cast<std::uintptr_t>(entry), id) || !id)
+src/physics/panel-registry.inl	115	read	if (ReadCutVolume(id, v) && SamePanel(v, r.authored))
+src/physics/physical-support.h	37	displacement	for (int i = -2; i <= 2; i++)
+src/physics/physical-support.h	38	displacement	for (int j = -2; j <= 2; j++)
+src/physics/physical-support.h	46	displacement	if (!(std::abs(d) > 1e-9))
+src/physics/physical-support.h	49	displacement	if (u < -1e-6 || v < -1e-6 || u + v > 1.000001)
+src/physics/physical-support.h	99	displacement	while (hull.size() >= start + 2)
+src/physics/physical-support.h	101	displacement	auto a = hull[hull.size() - 2], b = hull.back();
+src/physics/physical-support.h	110	displacement	auto split = hull.size() - 1;
+src/physics/physical-support.h	111	displacement	for (size_t i = face.size() - 1; i > 0; i--)
+src/physics/physical-support.h	112	displacement	append(face[i - 1], split);
+src/physics/physical-support.h	114	displacement	for (size_t i = 2; i + 1 < hull.size(); i++)
+src/physics/physical-support.h	115	displacement	fan.push_back({hull[0], hull[i - 1], hull[i]});
+src/physics/physics-world.inl	16	read	template <class T> T field(uintptr_t p, size_t offset = 0)
+src/physics/physics-world.inl	19	read	return p > 65535 && p < 0x7ffffffff000ULL && Read(p + offset, v) ? v : T{};
+src/physics/physics-world.inl	28	read	uintptr_t ptr(uintptr_t p, size_t off = 0)
+src/physics/physics-world.inl	30	read	return field<uintptr_t>(p, off);
+src/physics/physics-world.inl	40	read	auto v = ptr(p);
+src/physics/physics-world.inl	76	read	if (!ReadArrays(mesh, false, a) || a.vertexCount > 65535 || a.triangleCount > 65535)
+src/physics/physics-world.inl	80	ABI,read	if (!ReadBytes(a.vertices, v.data(), v.size() * sizeof(Vertex)) ||
+src/physics/physics-world.inl	81	ABI,read	!ReadBytes(a.triangles, f.data(), f.size() * sizeof(Triangle)) || !ReadArrays(mesh, false, b) || a != b)
+src/physics/physics-world.inl	99	displacement,read	if (!Read(ids[i] + 0x90, x) || !Read(ids[i] + 0xa0, y))
+src/physics/physics-world.inl	101	displacement	if (std::abs(FloorOverlap::dot(x, x) - 1) < .002 && std::abs(FloorOverlap::dot(y, y) - 1) < .002 &&
+src/physics/physics-world.inl	133	read	template <class T> T copy(const unsigned char *p)
+src/physics/physics-world.inl	136	transfer,ABI	std::memcpy(&value, p, sizeof(value));
+src/physics/physics-world.inl	149	displacement,read	auto cell = ptr(actor, 0xb0);
+src/physics/physics-world.inl	150	displacement,read	auto ctrl = ptr(ptr(ptr(actor, 0x228), 8), 0x458);
+src/physics/physics-world.inl	151	displacement,native,read	auto rigid = tag(ctrl) == AL::at<471551> ? ptr(ctrl, 0x4e8) : 0;
+src/physics/physics-world.inl	152	displacement,read	auto world = ptr(ptr(rigid, 0xb0), 0x9b0);
+src/physics/physics-world.inl	155	displacement,native,read	auto part = tag(ctrl) == AL::at<471419> ? ptr(ptr(ctrl, 0x4d0), 0x40) : 0;
+src/physics/physics-world.inl	156	native	if ((tag(part) == AL::at<299530> || tag(part) == AL::at<471048>) && part > 0x20)
+src/physics/physics-world.inl	157	displacement,read	world = ptr(part - 0x20, 0x9b0);
+src/physics/physics-world.inl	163	native	if (byCell && tag(world) == AL::at<471072> && byCell != world)
+src/physics/physics-world.inl	168	displacement,native,read	auto phys = tag(world) == AL::at<471072> ? ptr(world, 0x50) : 0;
+src/physics/physics-world.inl	169	displacement	auto iface = phys ? phys + 0x20 : 0;
+src/physics/physics-world.inl	171	displacement,read	auto table = ptr(iface, 0x18);
+src/physics/physics-world.inl	172	displacement,read	auto count = field<unsigned>(iface, 0x20);
+src/physics/physics-world.inl	173	native	bool known = (vt == AL::at<299530> || vt == AL::at<471048>) && table && count && count <= 131072;
+src/physics/physics-world.inl	180	displacement	std::vector<unsigned char> bytes(size_t(count) * 0xb0);
+src/physics/physics-world.inl	181	displacement,read	if (!ReadBytes(table, bytes.data(), bytes.size()) || ptr(iface, 0x18) != table ||
+src/physics/physics-world.inl	182	displacement,read	field<unsigned>(iface, 0x20) != count || ptr(actor, 0xb0) != cell || ptr(world, 0x50) != phys)
+src/physics/physics-world.inl	189	displacement,read	"std::string_view(stage) == ""before"" && cell && field<unsigned>(cell, 0x28) >> 24 == 0xff &&"
+src/physics/physics-world.inl	190	displacement,read	lookupPhysicsWorld(cell) == world && ptr(actor, 0xb0) == cell;
+src/physics/shape-geometry.h	64	displacement	for (float sign : {-1.f, 1.f})
+src/physics/shape-geometry.h	84	ABI	static_assert(sizeof(Child) == 64 && offsetof(Child, shape) == 48);
+src/physics/shape-geometry.h	95	displacement	if (!(std::abs(x * x + y * y + z * z + w * w - 1) < .002f))
+src/physics/shape-geometry.h	147	ABI,read	auto get = [&](uintptr_t addr, auto &x) { return addr > 65535 && read(addr, &x, sizeof(x)); };
+src/physics/shape-geometry.h	149	read	if (!get(shape, vt))
+src/physics/shape-geometry.h	151	native	if (vt == image + AL::at<294615>)
+src/physics/shape-geometry.h	163	displacement,read	if (!get(m.tree + 48, lo) || !get(m.tree + 64, hi) || !get(shape + 0x40, again) || again != m.tree)
+src/physics/shape-geometry.h	166	displacement	if (!(lo[k] <= hi[k] && lo[k] > -64 && hi[k] < 64))
+src/physics/shape-geometry.h	183	native	else if (vt == image + AL::at<299459> || vt == image + AL::at<299465>)
+src/physics/shape-geometry.h	188	displacement,read	if (!get(shape + 0x3c, block) || !get(shape + 0x20, h.radius) || !(h.radius >= 0 && h.radius < 1) ||
+src/physics/shape-geometry.h	192	displacement,read	if (!read(shape + 0x3c + block[0], h.points.data(), block[1] * 12) || !get(shape + 0x3c, after) ||
+src/physics/shape-geometry.h	201	native	else if (vt == image + AL::at<296814>)
+src/physics/shape-geometry.h	205	displacement,read	if (!get(shape + 0x38, child) || !child || !get(shape + 0x40, scale) || !get(shape + 0x50, bias))
+src/physics/shape-geometry.h	208	displacement	auto r = decode(g, read, image, child, depth + 1);
+src/physics/shape-geometry.h	217	displacement,read	if (!get(shape + 0x20, hull.radius) || !(hull.radius >= 0 && hull.radius < 1))
+src/physics/shape-geometry.h	227	displacement,read	if (!get(shape + 0x38, again) || again != child)
+src/physics/shape-geometry.h	230	native	else if (vt == image + AL::at<295172>)
+src/physics/shape-geometry.h	235	displacement,read	if (!get(shape + 0x40, slots))
+src/physics/shape-geometry.h	240	displacement	auto r = decode(g, read, image, *it, depth + 1);
+src/physics/shape-geometry.h	243	displacement,read	if (!get(shape + 0x40, again) || again != slots)
+src/physics/shape-geometry.h	246	native	else if (vt == image + AL::at<299268>)
+src/physics/shape-geometry.h	249	displacement,read	if (!get(shape + 0x40, a) || !a.count || a.count > 64 || a.count > (a.capacity & 0x3fffffff) ||
+src/physics/shape-geometry.h	253	ABI,read	if (!read(a.data, children.data(), a.count * sizeof(Child)))
+src/physics/shape-geometry.h	264	read	if (get(c.shape, t))
+src/physics/shape-geometry.h	269	displacement	auto reason = decode(g, read, image, c.shape, depth + 1);
+src/physics/shape-geometry.h	289	displacement,read	if (!get(shape + 0x40, after) || a.data != after.data || a.count != after.count)
+src/physics/shape-geometry.h	292	ABI,read	if (!read(a.data, verify.data(), a.count * sizeof(Child)) ||
+src/physics/shape-geometry.h	293	ABI	memcmp(verify.data(), children.data(), a.count * sizeof(Child)))
+src/physics/shape-geometry.h	299	read	"return get(shape, check) && check == vt ? ""ok"" : ""changed"";"
+src/physics/static-panel.h	23	displacement	flags != 0 || embedded || !(std::abs(scale - 1.f) < .001f))
+src/plugin.cpp	28	native	return reinterpret_cast<uintptr_t>(RE::PlayerCharacter::GetSingleton());
+src/plugin.cpp	239	read	const auto mode = CrewRuntime::ReadMode(ini);
+src/recovery/embedded-policy.h	27	displacement	shape.lo.z > pos.z + 1.78f)
+src/recovery/embedded-policy.h	109	transfer,ABI	std::memcpy(out, xyz, sizeof(xyz));
+src/recovery/embedded-policy.h	111	displacement,transfer,ABI	std::memcpy(static_cast<unsigned char *>(out) + 0x20, &face, sizeof(face));
+src/recovery/embedded-recovery.inl	34	displacement	if (!empty && (!s.last.actor || (now > s.last.tick + 30000 && now > s.cooldown)))
+src/recovery/embedded-recovery.inl	68	displacement,read	if (!Read(p.request + 0x60, goal) || !Valid(goal) || goal.origin != UINT32_MAX ||
+src/recovery/embedded-recovery.inl	82	ABI	auto size = out.size() * sizeof(out[0]);
+src/recovery/embedded-recovery.inl	83	ABI,read	return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void *>(address), out.data(), size,
+src/recovery/embedded-recovery.inl	87	read	if (!copy(m.vp, vertices) || !copy(m.tp, faces) || !m.live())
+src/recovery/embedded-recovery.inl	150	displacement,read	if (!unchanged(r) || !Read(p.actor + 0x8c, live) || !(dist(live, pos) <= .05f) ||
+src/recovery/embedded-recovery.inl	151	displacement,read	!Read(agent + 0xa8, forced) || forced || Ptr(agent + 0x70) != p.actor || Ptr(p.actor + 0xb0) != cell ||
+src/recovery/embedded-recovery.inl	152	displacement,read	!Read(agent + 0x9c, counter) || counter != failures || !Read(p.request + 0x60, liveGoal) ||
+src/recovery/embedded-recovery.inl	167	displacement	s->cooldown = r.tick + 10000;
+src/recovery/embedded-recovery.inl	211	displacement,read	if (age > 5000 || !Read(agent + 0xa8, forced) || forced || r.cell != Ptr(actor + 0xb0) ||
+src/recovery/embedded-recovery.inl	212	displacement,read	dest.origin != UINT32_MAX || !Read(actor + 0x8c, live) || !std::isfinite(live.sq()))
+src/recovery/embedded-recovery.inl	223	displacement,read	const auto info = Ptr(out + 0x10);
+src/recovery/embedded-recovery.inl	233	ABI	Embedded::writeTarget(reinterpret_cast<void *>(out), q, face != UINT16_MAX, finalFace);
+src/recovery/local-recovery.inl	76	displacement,read	if (!Read(p.request + 0x60, goal) || !Valid(goal) || goal.origin != UINT32_MAX)
+src/recovery/local-recovery.inl	93	ABI	auto sz = out.size() * sizeof(out[0]);
+src/recovery/local-recovery.inl	94	ABI,read	return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void *>(ptr), out.data(), sz, &n) &&
+src/recovery/local-recovery.inl	97	read	if (!copy(m.vp, v) || !copy(m.tp, t) || !m.live())
+src/recovery/local-recovery.inl	145	ABI,read	if (!Read(s.mesh.tp + s.face * sizeof(f), f) || std::memcmp(&f, &s.faceData, sizeof(f)))
+src/recovery/local-recovery.inl	150	ABI,read	if (f.vertices[i] >= s.mesh.nv || !Read(s.mesh.vp + f.vertices[i] * sizeof(v), v) ||
+src/recovery/local-recovery.inl	151	ABI	std::memcmp(&v, &s.vertices[i], sizeof(v)))
+src/recovery/local-recovery.inl	179	displacement,read	Read(s.request + 0x60, goal) && Valid(goal) && goal.origin == UINT32_MAX &&
+src/recovery/local-recovery.inl	181	displacement,read	bool valid = same && Read(s.actor + 0x8c, pos) && Read(s.agent + 0xa8, forced) && unchanged(s);
+src/recovery/local-recovery.inl	200	transfer,ABI	std::memcpy(reinterpret_cast<void *>(out), xyz, sizeof(xyz));
+src/recovery/local-recovery.inl	216	displacement	auto agent = out - 0x38;
+src/recovery/local-recovery.inl	217	read	if (!out || Ptr(agent) != Warp::table)
+src/recovery/local-recovery.inl	219	displacement,read	auto actor = Ptr(agent + 0x70);
+src/recovery/local-recovery.inl	224	read	if (!actor || !form || !Read(out, dest) || !Valid(dest))
+src/recovery/local-recovery.inl	226	displacement,read	if (!Read(out + 0x20, face) || !Read(agent + 0x98, state))
+src/recovery/local-recovery.inl	234	displacement,read	auto cell = Ptr(actor + 0xb0);
+src/recovery/local-recovery.inl	256	native	auto value = reinterpret_cast<Addr (*)(Addr, Addr)>(g_base + AL::at<133604>)(out, source);
+src/recovery/local-recovery.inl	272	native	constexpr CallSite site{AL::Sites::RecoveryTarget, AL::at<133604>};
+src/recovery/rescue-mesh.h	212	displacement	auto x = vertex(v[f.vertices[side]]), y = vertex(v[f.vertices[(side + 1) % 3]]);
+src/recovery/rescue-mesh.h	219	displacement	auto a = vertex(v[other.vertices[k]]), b = vertex(v[other.vertices[(k + 1) % 3]]);
+src/recovery/rescue-mesh.h	376	displacement	auto x = vertex(v[f.vertices[k]]), y = vertex(v[f.vertices[(k + 1) % 3]]);
+src/recovery/rescue-mesh.h	377	displacement	if ((line(actor, x, y) - actor).sq() < (radiusMeters + 1) * (radiusMeters + 1))
+src/recovery/rescue-physics.h	75	displacement	for (int j = i + 1; j < count; j++)
+src/recovery/rescue-physics.h	92	displacement	for (int j = i + 1; j < count; j++)
+src/recovery/rescue-physics.h	93	displacement	for (int k = j + 1; k < count; k++)
+src/recovery/rescue-physics.h	101	transfer	std::copy_n(kept, count, simplex);
+src/recovery/rescue-physics.h	154	displacement	s.hi.z < std::min(actor.z, q.z) - .3f - s.radius || s.lo.z > std::max(actor.z, q.z) + 1.85f + s.radius)
+src/recovery/rescue-world.inl	25	displacement,read	auto head = Ptr(Ptr(cell + 0x50) + 8);
+src/recovery/rescue-world.inl	26	displacement,read	for (unsigned i = 0; head && i < 128; i++, head = Ptr(head + 8))
+src/recovery/rescue-world.inl	28	native,read	if (Ptr(head) != g_base + AL::at<398628>)
+src/recovery/rescue-world.inl	30	displacement	for (auto off : {0x18, 0x20, 0x28})
+src/recovery/rescue-world.inl	32	read	auto w = Ptr(head + off);
+src/recovery/rescue-world.inl	33	native,read	if (w && Ptr(w) == g_base + AL::at<471072>)
+src/recovery/rescue-world.inl	53	displacement,read	auto phys = Ptr(world + 0x50), iface = phys + 0x20;
+src/recovery/rescue-world.inl	54	native,read	if (!phys || (Ptr(iface) != g_base + AL::at<299530> && Ptr(iface) != g_base + AL::at<471048>))
+src/recovery/rescue-world.inl	56	displacement,read	auto table = Ptr(iface + 0x18);
+src/recovery/rescue-world.inl	58	displacement,read	if (!table || !Read(iface + 0x20, count) || !count || count > 131072)
+src/recovery/rescue-world.inl	62	ABI,read	return ptr && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void *>(ptr), out, size, &got) &&
+src/recovery/rescue-world.inl	67	transfer,ABI	std::memcpy(&value, src, sizeof(value));
+src/recovery/rescue-world.inl	70	displacement	std::vector<unsigned char> data(size_t(count) * 0xb0);
+src/recovery/rescue-world.inl	71	read	if (!copy(table, data.data(), data.size()))
+src/recovery/rescue-world.inl	76	displacement	auto r = data.data() + size_t(i) * 0xb0;
+src/recovery/rescue-world.inl	77	displacement	if (!(r[0x54] & 3))
+src/recovery/rescue-world.inl	79	displacement,read	auto layer = field(r + 0x8c, 0u) & 127;
+src/recovery/rescue-world.inl	83	read	auto m = field(r, HavokTransform::Matrix{});
+src/recovery/rescue-world.inl	104	displacement	auto row = data.data() + size_t(i) * 0xb0;
+src/recovery/rescue-world.inl	105	read	auto m = field(row, HavokTransform::Matrix{});
+src/recovery/rescue-world.inl	107	displacement,read	auto body = field(row + 0x50, 0u), layer = field(row + 0x8c, 0u) & 127;
+src/recovery/rescue-world.inl	108	displacement,read	auto shape = field(row + 0x78, Addr{});
+src/recovery/rescue-world.inl	124	ABI	std::array<unsigned char, 0xb0> after{};
+src/recovery/rescue-world.inl	125	displacement,read	if (!copy(table + size_t(i) * 0xb0, after.data(), after.size()) || std::memcmp(row, after.data(), 60) ||
+src/recovery/rescue-world.inl	126	displacement,read	!(after[0x54] & 3) || field(after.data() + 0x50, 0u) != body ||
+src/recovery/rescue-world.inl	127	displacement,read	field(after.data() + 0x78, Addr{}) != shape || field(after.data() + 0x8c, 0u) != field(row + 0x8c, 0u))
+src/recovery/rescue-world.inl	161	displacement	s.lo.y > actor.y + bound || s.hi.z < actor.z - 1.75f - radius || s.lo.z > actor.z + 3.4f + radius)
+src/recovery/rescue-world.inl	172	displacement,read	w.valid = cell && worldOf(cell) == world && Ptr(world + 0x50) == phys && Ptr(iface + 0x18) == table &&
+src/recovery/rescue-world.inl	173	displacement,read	Read(iface + 0x20, current) && current == count;
+src/recovery/ship-floor.inl	19	displacement,read	return mesh && info && vp && tp && nv && nt && nv <= 65535 && nt <= 65535 && Ptr(mesh + 0x198) == info &&
+src/recovery/ship-floor.inl	20	displacement,read	Ptr(mesh + 0x18) == vp && Ptr(mesh + 0x28) == tp && Read(mesh + 0x10, a) && Read(mesh + 0x20, b) &&
+src/recovery/ship-floor.inl	39	displacement,read	Mesh m{cell, mesh, info, Ptr(mesh + 0x18), Ptr(mesh + 0x28)};
+src/recovery/ship-floor.inl	40	displacement,read	if (!Read(mesh + 0x10, m.nv) || !Read(mesh + 0x20, m.nt) || !m.live())
+src/recovery/ship-floor.inl	101	ABI	auto sz = out.size() * sizeof(out[0]);
+src/recovery/ship-floor.inl	102	ABI,read	return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void *>(ptr), out.data(), sz, &n) &&
+src/recovery/ship-floor.inl	105	read	if (!copy(m.vp, v) || !copy(m.tp, t) || !m.live())
+src/recovery/warp-decision.inl	9	displacement	inline int limit = -1;
+src/recovery/warp-decision.inl	58	displacement,read	Entry e{p, cell, player, Ptr(p.actor + 0x240), id};
+src/recovery/warp-decision.inl	60	native	e.wander = it && it->actor == p.actor && p.vtable == g_base + AL::at<428716> &&
+src/recovery/warp-decision.inl	99	read	if (!actor || !form || form == 0x14 || Ptr(agent) != table)
+src/recovery/warp-decision.inl	112	displacement	const auto &prev = v.recent[(v.used - 1 - n) % v.recent.size()];
+src/recovery/warp-decision.inl	131	displacement,read	if (!e.controller || Ptr(actor + 0x240) != e.controller || MovementActor(actor + 0xF0) != actor)
+src/recovery/warp-decision.inl	133	displacement,read	if (!e.cell || Ptr(actor + 0xB0) != e.cell || Ptr(e.player + 0xB0) != e.cell ||
+src/recovery/warp-decision.inl	135	native	reinterpret_cast<Addr>(RE::PlayerCharacter::GetSingleton()) != e.player)
+src/recovery/warp-decision.inl	139	read	const Addr type = sameRequest ? Ptr(request) : 0;
+src/recovery/warp-decision.inl	141	displacement,read	sameRequest && Read(request + 0x60, goal) && goal.origin == p.goal.origin && RequestIdentity::Finite(goal);
+src/recovery/warp-decision.inl	142	displacement	const auto delta = goalOK ? std::hypot(goal.x - p.goal.x, goal.y - p.goal.y, goal.z - p.goal.z) : -1.f;
+src/recovery/warp-decision.inl	148	displacement,read	sameRequest && Read(request + 0x18, start) &&
+src/recovery/warp-decision.inl	157	displacement,read	Read(request + 0x18, start) && Valid(start) && Read(actor + 0x8c, pos) && Valid(pos) &&
+src/recovery/warp-decision.inl	188	displacement,ABI	const auto n = *reinterpret_cast<const unsigned *>(agent + 0x9c);
+src/recovery/warp-decision.inl	189	ABI	const auto stock = *reinterpret_cast<const unsigned *>(threshold);
+src/recovery/warp-decision.inl	190	displacement,ABI	const bool forced = *reinterpret_cast<const unsigned char *>(agent + 0xa8) != 0;
+src/recovery/warp-decision.inl	191	displacement,read	auto actor = Ptr(agent + 0x70);
+src/recovery/warp-decision.inl	194	read	const Addr request = Ptr(input);
+src/recovery/warp-decision.inl	197	displacement	bool native = WarpPolicy::allow(-1, false, n, stock, forced);
+src/recovery/warp-decision.inl	204	displacement,read	const bool valid = actor && Read(actor + 0x8c, xyz);
+src/recovery/warp-decision.inl	206	displacement,read	const bool valid = checkFloor && actor && Read(actor + 0x8c, xyz);
+src/recovery/warp-decision.inl	248	native	auto fn = (g_base + AL::at<103712>);
+src/recovery/warp-decision.inl	249	native	table = (g_base + AL::at<452816>);
+src/recovery/warp-decision.inl	250	native	threshold = (g_base + AL::at<829766>);
+src/recovery/warp-decision.inl	251	native	homeLookup = (g_base + AL::at<102957>);
+src/recovery/warp-decision.inl	252	native	releaseRef = (g_base + AL::at<38742>);
+src/recovery/warp-decision.inl	254	native	if (!AL::Sites::WarpDecision)
+src/recovery/warp-decision.inl	256	native	const auto site = g_base + AL::Sites::WarpDecision;
+src/recovery/warp-decision.inl	258	read	if (!Read(site, original) || !AL::verified(site - g_base, original.data(), original.size()))
+src/recovery/warp-decision.inl	261	displacement,ABI	constexpr std::array<uint8_t, 11> exits{0x73, 9, 0x80, 0xbb, 0xa8, 0, 0, 0, 0, 0x74, 0x54};
+src/recovery/warp-decision.inl	262	displacement	if (!std::equal(exits.begin(), exits.end(), original.begin() + 6))
+src/recovery/warp-decision.inl	267	displacement,read	if (!Read(site + 2, disp) || site + 6 + disp != threshold || !Read(threshold, stock) ||
+src/recovery/warp-decision.inl	268	displacement,native,read	!Read((g_base + AL::at<829762>), enabled) || Ptr(table + 8) != fn ||
+src/recovery/warp-decision.inl	269	displacement,native,read	Ptr(table + 0x38) != (g_base + AL::at<103716>) ||
+src/recovery/warp-decision.inl	270	displacement	!Matches(site - g_base - 12,
+src/recovery/warp-decision.inl	271	displacement,ABI	std::array<uint8_t, 12>{0xff, 0x83, 0x9c, 0, 0, 0, 0x8b, 0x83, 0x9c, 0, 0, 0}) ||
+src/recovery/warp-decision.inl	273	displacement,ABI	!Matches(site - g_base + 17, std::array<uint8_t, 4>{0xc5, 0xf8, 0x10, 0x0d}) ||
+src/recovery/warp-decision.inl	274	displacement,ABI	!Matches(site - g_base + 0x61, std::array<uint8_t, 8>{0xff, 0x50, 0x38, 0x90, 0x48, 0x8b, 0x4d, 0xe8}) ||
+src/recovery/warp-decision.inl	276	displacement,ABI	std::array<uint8_t, 10>{0x48, 0x89, 0x5c, 0x24, 0x20, 0x48, 0x89, 0x54, 0x24, 0x10}) ||
+src/recovery/warp-decision.inl	278	displacement,ABI	std::array<uint8_t, 10>{0x48, 0x89, 0x5c, 0x24, 8, 0x48, 0x89, 0x74, 0x24, 0x10}) ||
+src/recovery/warp-decision.inl	284	displacement	cell = (cell + 7) & ~Addr(7);
+src/recovery/warp-decision.inl	289	transfer,ABI	std::memcpy(reinterpret_cast<void *>(cell), &callback, sizeof(callback));
+src/recovery/warp-policy.h	17	displacement	int value = -1;
+src/recovery/warp-policy.h	19	displacement	return -1;
+src/recovery/warp-policy.h	22	displacement	return err == std::errc{} && p == end && value >= -1 ? value : -1;
+src/recovery/warp-policy.h	75	displacement	auto delta = std::int64_t(cell) - std::int64_t(site + 12);
+src/recovery/warp-policy.h	78	displacement	bytes = {0x48, 0x89, 0xd9, 0x48, 0x89, 0xf2, 0xff, 0x15, 0, 0, 0, 0, 0x84, 0xc0, 0x74, 0x55, 0x90};
+src/recovery/warp-policy.h	80	displacement,transfer	std::memcpy(bytes.data() + 8, &disp, 4);
+src/requests/navigation-state.inl	11	ABI	static_assert(sizeof(Location) == 16);
+src/requests/request-binding.inl	23	read	Read(reinterpret_cast<std::uintptr_t>(requestSlot), request);
+src/requests/request-binding.inl	25	displacement,read	const bool selected = actorAddress && Read(actorAddress + 0x28, formId) && formId && formId != 0x14 &&
+src/requests/request-binding.inl	26	displacement	MovementActor(actorAddress + 0xF0) == actorAddress;
+src/requests/request-binding.inl	28	read	const bool hasInput = selected && Read(reinterpret_cast<std::uintptr_t>(start), inputStart) &&
+src/requests/request-binding.inl	29	read	Read(reinterpret_cast<std::uintptr_t>(goal), inputGoal) && Valid(inputStart) &&
+src/requests/request-binding.inl	39	read	Read(request, pending.vtable);
+src/requests/request-binding.inl	40	displacement,read	if (!request || !hasInput || !Read(request + 0x18, pending.start) || !Read(request + 0x60, pending.goal))
+src/requests/request-binding.inl	51	native	auto *player = RE::PlayerCharacter::GetSingleton();
+src/requests/request-binding.inl	53	displacement,read	if (!player || !Read(actorAddress + 0xB0, actorCell) || !actorCell ||
+src/requests/request-binding.inl	54	displacement,read	Ptr(reinterpret_cast<std::uintptr_t>(player) + 0xB0) != actorCell)
+src/requests/request-binding.inl	58	native	auto *ship = player->GetSpaceship(true);
+src/requests/request-binding.inl	59	displacement,read	if (!ship || !Read(actorCell + 0x28, pending.retry.cabin) || (pending.retry.cabin >> 24) != 0xFF)
+src/requests/request-binding.inl	65	displacement,read	if (!Read(actorCell + 0x58, interior) || !interior || !Read(interior + 0x68, kind) || kind != 1)
+src/requests/request-binding.inl	72	displacement,read	pending.moveController = Ptr(actorAddress + 0x240);
+src/requests/request-binding.inl	117	displacement,read	if (!Read(follower, type) || type != binding.type || !Read(follower + 0x30, interfaceType) ||
+src/requests/request-binding.inl	118	displacement,read	interfaceType != binding.interfaceType || !Read(pending.actor + 0x240, controller) ||
+src/requests/request-binding.inl	119	displacement,read	controller != binding.controller || !Read(pending.actor + 0x28, form) || form != pending.actorID ||
+src/requests/request-binding.inl	120	displacement,read	MovementActor(pending.actor + 0xF0) != pending.actor || !Read(follower + 0x10, owner) ||
+src/requests/request-binding.inl	121	read	!Read(owner, ownerType) || !GameType(ownerType))
+src/requests/request-binding.inl	141	displacement,read	Read(pending.follower + 0x10, owner);
+src/requests/request-binding.inl	142	displacement,read	Read(pending.follower + 0x238, active);
+src/requests/request-binding.inl	143	displacement,read	Read(pending.follower + 0x248, queued);
+src/requests/request-binding.inl	146	displacement,read	Read(pending.actor + 0x28, form) && form == pending.actorID &&
+src/requests/request-binding.inl	148	displacement,read	proof.cell = Read(pending.actor + 0xB0, cell) && Read(cell + 0x28, cellId) && cellId == pending.retry.cabin;
+src/requests/request-binding.inl	180	displacement,read	if (!pending.serial || !Read(request + 0x18, start) || !Read(request + 0x60, goal) || !Read(request, type))
+src/requests/request-binding.inl	191	native	const bool wander = type == g_base + AL::at<428716>;
+src/requests/request-binding.inl	194	native	: (type == g_base + AL::at<429184> && proof.held && proof.actor && proof.cell);
+src/requests/request-binding.inl	217	displacement,read	if (!Read(pending.actor + 0x28, form) || form != pending.actorID || !Read(pending.actor + 0xB0, currentCell) ||
+src/requests/request-binding.inl	218	displacement,read	!Read(currentCell + 0x28, id) || id != pending.retry.cabin)
+src/requests/request-binding.inl	235	displacement,read	Read(follower + 0x10, owner);
+src/requests/request-binding.inl	239	read	Read(follower, binding.type);
+src/requests/request-binding.inl	240	displacement,read	Read(follower + 0x30, binding.interfaceType);
+src/requests/request-binding.inl	241	displacement,read	Read(pending.actor + 0x240, binding.controller);
+src/requests/request-binding.inl	251	read	std::ranges::copy(g_pending.For(pending.actorID), candidates.begin());
+src/requests/request-binding.inl	282	displacement,read	Read(follower + 0x238, previous);
+src/requests/request-binding.inl	299	displacement,read	if (!Read(request, child.vtable) || !Read(request + 0x18, child.start) || !Read(request + 0x60, child.goal) ||
+src/requests/request-binding.inl	324	ABI,read	ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), data, size, &n) &&
+src/requests/request-binding.inl	337	displacement,read	Read(reinterpret_cast<std::uintptr_t>(context) + 0x38, request);
+src/requests/request-identity.h	44	ABI	static_assert(sizeof(Point) == 16);
+src/requests/request-identity.h	45	ABI	return std::memcmp(&a, &b, sizeof(Point)) == 0;
+src/requests/request-identity.h	94	displacement	return x * x + y * y + z * z <= 1.e-6;
+src/routes/controller-snapshot.inl	23	read	Read(request, x.vtable);
+src/routes/controller-snapshot.inl	24	displacement,read	x.requestKnown = request && Read(request + 0x18, x.start) && Read(request + 0x60, x.goal) && Valid(x.start) &&
+src/routes/controller-snapshot.inl	28	displacement,read	x.pathKnown = solution && Read(solution + 0x90, x.count) && x.count && x.count <= 16384 &&
+src/routes/controller-snapshot.inl	29	displacement,read	Read(solution + 0x94, capacity) && x.count <= capacity && Read(solution + 0x98, data) && data &&
+src/routes/controller-snapshot.inl	30	displacement,read	Read(solution + 0xA4, x.flag) && Read(data, x.first) &&
+src/routes/controller-snapshot.inl	31	displacement,read	Read(data + 0x58 * (x.count - 1), x.last) && Valid(x.first) && Valid(x.last);
+src/routes/controller-snapshot.inl	44	read	Read(reinterpret_cast<std::uintptr_t>(requestSlot), request);
+src/routes/controller-snapshot.inl	45	read	Read(reinterpret_cast<std::uintptr_t>(solutionSlot), solution);
+src/routes/controller-snapshot.inl	57	displacement,read	Read(follower + 0x238, request);
+src/routes/controller-snapshot.inl	58	displacement,read	Read(follower + 0x240, solution);
+src/routes/early-plan.inl	64	native	if (x.flag == 1 && x.count >= 2 && x.vtable == g_base + AL::at<429184> && x.last.origin == UINT32_MAX &&
+src/routes/early-plan.inl	120	native	const auto same = reinterpret_cast<bool (*)(Addr, Addr)>(g_base + AL::at<70873>)(travel, actor);
+src/routes/early-plan.inl	122	displacement,read	if (!same || !actor || !travel || !Ptr(travel + 0x30))
+src/routes/early-plan.inl	147	displacement,read	if (!Read(actor + 0x8C, here) || !Adaptive::nearEnd(here, r.start, r.end, r.key.goal, r.risk))
+src/routes/early-plan.inl	160	displacement,read	Ptr(r.agent + 0x248))
+src/routes/early-plan.inl	169	read	if (!ReadPartialPath(r.solution, path) || path.size() < 2)
+src/routes/early-plan.inl	191	displacement	attempt = x.retry.count + 1;
+src/routes/install-route.inl	20	native	if (caller == AL::Sites::InstallSecondary)
+src/routes/install-route.inl	60	read	Read(reinterpret_cast<std::uintptr_t>(requestSlot), request);
+src/routes/install-route.inl	61	read	Read(reinterpret_cast<std::uintptr_t>(solutionSlot), incoming);
+src/routes/install-route.inl	80	native	if (caller == AL::Sites::InstallSecondary)
+src/routes/install-route.inl	84	displacement	double gap = -1;
+src/routes/install-route.inl	92	displacement,read	const bool confirmed = Read(agent + 0x238, activeRequest) && Read(agent + 0x240, activeSolution) &&
+src/routes/partial-progress.h	53	displacement	if (!(std::isfinite(newGap) && newGap >= oldGap + 1.5f && Distance(here, goal) > oldGap))
+src/routes/progress-install.inl	17	native	if (x.vtable != g_base + AL::at<429184> || x.vtable != p.vtable || !p.task.matches(CurrentTask(p)) ||
+src/routes/progress-install.inl	65	displacement,read	auto request = Ptr(agent + 0x238), solution = Ptr(agent + 0x240);
+src/routes/progress-install.inl	67	displacement,read	if (!request || !solution || !Read(actor + 0x8C, here))
+src/routes/revalidate-tail.inl	41	ABI,read	return a && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(a), dst, bytes, &n) &&
+src/routes/route-area.h	32	displacement	std::vector<Box> boxes(path.size() - 1);
+src/routes/route-area.h	37	displacement	boxes[i].lo[j] = std::min(path[i][j], path[i + 1][j]) - margin;
+src/routes/route-area.h	38	displacement	boxes[i].hi[j] = std::max(path[i][j], path[i + 1][j]) + margin;
+src/routes/route-area.h	68	ABI	auto bytes = reinterpret_cast<const unsigned char *>(&data);
+src/routes/route-area.h	69	ABI	for (unsigned k = 0; k < sizeof(data); ++k)
+src/routes/route-area.h	70	displacement	keys[i] = (keys[i] ^ bytes[k]) * 1099511628211ull;
+src/routes/route-area.h	107	displacement	RouteGuard::Distance(source[0], path[path.size() - 3]) <= .12f &&
+src/routes/route-area.h	108	displacement	RouteGuard::Distance(source[1], path[path.size() - 2]) <= .08f &&
+src/routes/route-area.h	137	displacement	while (tail < n && tail < m && RouteGuard::Distance(source[m - 1 - tail], active[n - 1 - tail]) <= .02f)
+src/routes/route-area.h	145	displacement	oldLength += RouteGuard::Distance(source[j], source[j + 1]);
+src/routes/route-area.h	154	displacement	auto a = source[j], b = source[j + 1];
+src/routes/route-area.h	175	displacement	auto len = RouteGuard::Distance(active[i], active[i + 1]);
+src/routes/route-area.h	180	displacement	if (!(newLength <= oldLength + 1.f && oldLength <= newLength + 1.5f))
+src/routes/route-area.h	206	displacement	(!baseline.empty() && (baseline.size() + 1 != path.size() || edge >= baseline.size())))
+src/routes/route-area.h	211	ABI,read	auto get = [&](std::uintptr_t address, auto &dst) { return read(address, &dst, sizeof(dst)); };
+src/routes/route-area.h	214	displacement,read	return get(s.mesh + 0x198, s.info) && s.info == prior.info && get(s.info + 0xB8, s.meshId) &&
+src/routes/route-area.h	215	displacement,read	s.meshId == prior.meshId && get(s.mesh + 0x10, s.vertexCount) && s.vertexCount &&
+src/routes/route-area.h	216	displacement,read	s.vertexCount <= 65535 && get(s.mesh + 0x20, s.faceCount) && s.faceCount && s.faceCount <= 65535 &&
+src/routes/route-area.h	217	displacement,read	get(s.mesh + 0x18, s.vertices) && s.vertices && get(s.mesh + 0x28, s.faces) && s.faces;
+src/routes/route-area.h	229	ABI,read	if (!read(first.vertices, verts.data(), verts.size() * sizeof(verts[0])) ||
+src/routes/route-area.h	230	ABI,read	!read(first.faces, faces.data(), faces.size() * sizeof(faces[0])))
+src/routes/route-area.h	245	ABI	auto *bytes = reinterpret_cast<const unsigned char *>(data.data());
+src/routes/route-area.h	246	ABI	for (std::size_t i = 0; i < data.size() * sizeof(data[0]); ++i)
+src/routes/route-area.h	247	displacement	hash = (hash ^ bytes[i]) * 1099511628211ull;
+src/routes/route-cache.inl	33	ABI,read	return a && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(a), p, size, &n) &&
+src/routes/route-cache.inl	70	read	bool ReadRoute(std::uintptr_t solution, std::vector<Point> &points)
+src/routes/route-cache.inl	75	displacement,read	if (!solution || !Read(solution + 0xA4, flag) || flag || !Read(solution + 0x90, count) || count < 2 ||
+src/routes/route-cache.inl	76	displacement,read	count > 256 || !Read(solution + 0x94, capacity) || capacity < count || !Read(solution + 0x98, data) ||
+src/routes/route-cache.inl	83	ABI,read	if (!Read(data + i * kDetailedPointStride, l) || !Valid(l) || l.origin != UINT32_MAX)
+src/routes/route-cache.inl	100	read	if (!ReadRoute(solution, saved.path) || RouteGuard::Distance(saved.path.back(), XYZ(p.goal)) > .24f)
+src/routes/route-cache.inl	121	read	bool ReadPartialPath(std::uintptr_t solution, std::vector<Point> &points)
+src/routes/route-cache.inl	126	displacement,read	if (!solution || !Read(solution + 0xA4, flag) || flag > 1 || !Read(solution + 0x90, count) || count < 2 ||
+src/routes/route-cache.inl	127	displacement,read	count > 256 || !Read(solution + 0x94, capacity) || capacity < count || !Read(solution + 0x98, data) ||
+src/routes/route-cache.inl	134	ABI,read	if (!Read(data + i * kDetailedPointStride, l) || !Valid(l) || l.origin != UINT32_MAX)
+src/routes/route-guard.h	35	displacement	while (tail < n && tail < m && Distance(active[n - 1 - tail], source[m - 1 - tail]) <= .02f)
+src/routes/route-guard.h	40	displacement	if (!(Distance(active[i], active[i + 1]) <= 5.f))
+src/routes/route-guard.h	91	displacement	auto a = path[i - 1], b = path[i];
+src/routes/route-guard.h	109	displacement	d.edge = i - 1;
+src/routes/route-guard.h	157	displacement	const bool retreat = std::abs(here[2] - goal[2]) < .8f && other > left + 3.f && other > left * 1.5f &&
+src/routes/route-guard.h	158	displacement	other >= Distance(here, goal) - 3.f;
+src/routes/task-guard.inl	80	displacement,read	if (!owned.held || !owned.actor || !owned.cell || !owned.shipLocal || !Read(p.actor + 0x8C, here))
+src/routes/task-guard.inl	107	displacement	now - r.created > 120000 || r.area.size() + 1 != r.path.size() ||
+src/routes/task-guard.inl	141	displacement	if (!installed || saved.area.size() + 1 != active.size())
+src/routes/task-guard.inl	155	ABI,read	ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(addr), dst, bytes, &n) &&
+src/routes/task-guard.inl	172	ABI,read	ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(a), dst, bytes,
+src/routes/task-route.h	13	displacement	int procedure{-1};
+src/routes/task-route.h	44	displacement	RouteGuard::Distance(source[source.size() - 1 - tail], live[live.size() - 1 - tail]) <= .02f)
+src/routes/task-route.h	52	displacement	if (!(RouteGuard::Distance(live[i], live[i + 1]) <= 5.f))
+src/routes/task-route.h	56	displacement	for (size_t j = end > 2 ? end - 2 : 0; j <= end; ++j)
+src/runtime/address-validator.cpp	23	ABI	env.size < sizeof(IMAGE_DOS_HEADER))
+src/runtime/address-validator.cpp	25	ABI	auto dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(env.base);
+src/runtime/address-validator.cpp	27	ABI	if (dos->e_magic != IMAGE_DOS_SIGNATURE || off >= env.size || sizeof(IMAGE_NT_HEADERS64) > env.size - off)
+src/runtime/address-validator.cpp	29	ABI	auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64 *>(env.base + off);
+src/runtime/address-validator.cpp	31	ABI	nt->FileHeader.SizeOfOptionalHeader != sizeof(IMAGE_OPTIONAL_HEADER64) ||
+src/runtime/address-validator.cpp	33	ABI	nt->FileHeader.NumberOfSections > (env.size - off - sizeof(*nt)) / sizeof(IMAGE_SECTION_HEADER))
+src/runtime/address-validator.cpp	35	displacement,ABI	auto section = reinterpret_cast<const IMAGE_SECTION_HEADER *>(nt + 1);
+src/runtime/address-validator.cpp	50	native	if (!contains(env, env.entries[AL::at<id>.slot], 1, Section::section)) \
+src/runtime/address-validator.cpp	65	native	#define CREW_ENTRY(name, id, section) result.entries[AL::at<id>.slot] = provider.Get##name();
+src/runtime/address-validator.cpp	68	native	#define CREW_LAYOUT(name, field, expected) result.layout.field = provider.GetOffset##name();
+src/runtime/address-validator.cpp	75	native	if (!result.entries[AL::at<id>.slot] || result.entries[AL::at<id>.slot] != env.entries[AL::at<id>.slot]) \
+src/runtime/address-validator.cpp	79	native	if (result.layout.field != expected) \
+src/runtime/addresses.cpp	29	read	if (auto why = ReadLibrary(ini.parent_path() / db, game, entries, failed))
+src/runtime/addresses.cpp	33	ABI	auto base = reinterpret_cast<const std::uint8_t *>(GetModuleHandleW(nullptr));
+src/runtime/addresses.cpp	36	ABI	auto dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
+src/runtime/addresses.cpp	37	ABI	auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64 *>(base + dos->e_lfanew);
+src/runtime/compatibility-report.h	63	native,read	"#define CREW_LAYOUT(name, field, expected) out << #name << ""="" << AL::runtime.layout.field << "" Validated\n"";"
+src/runtime/compatibility-report.h	86	native	row(AL::Key::name, #group, AL::Sites::name, target);
+src/runtime/crew-tls.h	20	ABI	const auto *p = reinterpret_cast<const std::uint8_t *>(&value);
+src/runtime/crew-tls.h	21	ABI	code.insert(code.end(), p, p + sizeof(value));
+src/runtime/crew-tls.h	23	displacement	code.insert(code.end(), {0x65, 0x48, 0x8b, 0x04, 0x25});
+src/runtime/crew-tls.h	26	displacement	append(slots + slot * 8);
+src/runtime/crew-tls.h	31	displacement	code.insert(code.end(), {0x48, 0x85, 0xc0, 0x74, 7, 0x48, 0x8b, 0x80});
+src/runtime/crew-tls.h	32	displacement	append((slot - fixedCount) * 8);
+src/runtime/crew-tls.h	42	displacement	Bytes code{0x9c};
+src/runtime/crew-tls.h	46	displacement	code.insert(code.end(), {0x65, 0x40, 0x83, 0x3c, 0x25, 0, 0, 0, 0, 0});
+src/runtime/crew-tls.h	47	displacement	const std::uint32_t displacement = slots + 4 + 8 * slot;
+src/runtime/crew-tls.h	48	displacement,transfer	std::memcpy(code.data() + 6, &displacement, 4);
+src/runtime/crew-tls.h	55	displacement	code.insert(code.end(), {0x48, 0xc1, 0xe8, 0x20, 0x58});
+src/runtime/crew-tls.h	57	displacement	code.insert(code.end(), {0x74, skip});
+src/runtime/filter-width.h	8	native	constexpr AL::Location site = AL::Sites::FilterWidth;
+src/runtime/filter-width.h	9	displacement,ABI	constexpr std::array<uint8_t, 8> cmpBytes{0xC5, 0xDA, 0x59, 0xCC, 0xC5, 0xF8, 0x2F, 0xD1};
+src/runtime/filter-width.h	10	displacement,ABI	constexpr std::array<uint8_t, 7> nextBytes{0x0F, 0x93, 0xC0, 0x84, 0xC0, 0x75, 0x0B};
+src/runtime/install-patches.inl	13	read	if (!Read(g_base + site.at, bytes) || bytes[0] != 0xE8)
+src/runtime/install-patches.inl	18	displacement,transfer,ABI	std::memcpy(&relative, bytes.data() + 1, sizeof(relative));
+src/runtime/install-patches.inl	32	read	return Read(g_base + rva, bytes) && bytes == expected;
+src/runtime/install-patches.inl	60	read	if (!Read(g_base + rva, actual))
+src/runtime/install-patches.inl	88	transfer,ABI	std::memcpy(field, &relative, sizeof(relative));
+src/runtime/install-patches.inl	104	displacement,ABI	const std::array<std::uint8_t, 5> original{0xFF, 0x50, slot, 0x84, 0xC0};
+src/runtime/install-patches.inl	107	displacement,ABI	std::array<std::uint8_t, 21> code{0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF,
+src/runtime/install-patches.inl	109	displacement,transfer,ABI	std::memcpy(code.data() + 2, &callback, sizeof(callback));
+src/runtime/install-patches.inl	111	displacement,ABI	std::array<std::uint8_t, 5> entry{0xE9, 0, 0, 0, 0};
+src/runtime/install-patches.inl	112	displacement	if (!WriteRelativeDisplacement(entry.data() + 1, g_base + rva + 5, stub) ||
+src/runtime/install-patches.inl	113	displacement	!WriteRelativeDisplacement(code.data() + 15, stub + 19, g_base + rva + 5))
+src/runtime/install-patches.inl	115	transfer,ABI	std::memcpy(reinterpret_cast<void *>(stub), code.data(), code.size());
+src/runtime/install-patches.inl	116	ABI	if (!FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void *>(stub), code.size()))
+src/runtime/install-patches.inl	137	displacement,native	const std::array sites{Site{AL::Sites::RadiusCorner, {0xC5, 0xFA, 0x10, 0xB0, 0x48, 0x01, 0, 0}, 6, false},
+src/runtime/install-patches.inl	138	displacement,native	Site{AL::Sites::RadiusSource, {0xC5, 0xFA, 0x10, 0x89, 0x48, 0x01, 0, 0}, 1, false},
+src/runtime/install-patches.inl	139	displacement,native	Site{AL::Sites::RadiusTangent, {0xC5, 0xFA, 0x10, 0x89, 0x48, 0x01, 0, 0}, 1, false},
+src/runtime/install-patches.inl	140	displacement,native	Site{AL::Sites::RadiusFirst, {0xC5, 0xFA, 0x10, 0x80, 0x48, 0x01, 0, 0}, 0, false},
+src/runtime/install-patches.inl	141	displacement,native	Site{AL::Sites::RadiusSecond, {0xC5, 0xFA, 0x10, 0x80, 0x48, 0x01, 0, 0}, 0, false},
+src/runtime/install-patches.inl	142	displacement,native	Site{AL::Sites::RadiusCompare, {0xC5, 0xF8, 0x2F, 0xB0, 0x48, 0x01, 0, 0}, 6, true}};
+src/runtime/install-patches.inl	158	displacement,ABI	std::array<std::uint8_t, 8> entry{0xE9, 0, 0, 0, 0, 0x90, 0x90, 0x90};
+src/runtime/install-patches.inl	159	displacement	if (!WriteRelativeDisplacement(entry.data() + 1, g_base + s.rva + 5, stub))
+src/runtime/install-patches.inl	162	transfer,ABI	std::memcpy(reinterpret_cast<void *>(stub), code.data(), code.size());
+src/runtime/install-patches.inl	163	ABI	if (!FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void *>(stub), code.size()))
+src/runtime/install-patches.inl	197	displacement	const std::size_t jumpOffset = N + C + gate.size() + 1;
+src/runtime/install-patches.inl	198	displacement	const std::size_t constantOffset = jumpOffset + 5;
+src/runtime/install-patches.inl	199	ABI	CrewTls::Bytes code(constantOffset + sizeof(float));
+src/runtime/install-patches.inl	200	transfer	const auto afterSquare = std::copy_n(compare.begin(), squareInstructionSize, code.begin());
+src/runtime/install-patches.inl	202	read	auto clampAt = std::copy(gate.begin(), gate.end(), afterSquare);
+src/runtime/install-patches.inl	203	read	auto afterClamp = std::copy(clamp.begin(), clamp.end(), clampAt);
+src/runtime/install-patches.inl	205	read	std::copy(compare.begin() + squareInstructionSize, compare.end(), afterClamp);
+src/runtime/install-patches.inl	208	transfer,ABI	std::memcpy(code.data() + constantOffset, &squared, sizeof(squared));
+src/runtime/install-patches.inl	214	ABI	if (!WriteRelativeDisplacement(code.data() + squareInstructionSize + gate.size() + C - sizeof(std::int32_t),
+src/runtime/install-patches.inl	216	displacement	!WriteRelativeDisplacement(code.data() + jumpOffset + 1, stub + constantOffset, g_base + continuation) ||
+src/runtime/install-patches.inl	217	displacement	!WriteRelativeDisplacement(entry.data() + 1, site + 5, stub))
+src/runtime/install-patches.inl	221	transfer,ABI	std::memcpy(reinterpret_cast<void *>(stub), code.data(), code.size());
+src/runtime/install-patches.inl	223	ABI	if (!FlushInstructionCache(process, reinterpret_cast<const void *>(stub), code.size()))
+src/runtime/installation.h	20	displacement	size_t calls = 22 + 15 + 5 + 1 + (height ? 2 : 0) + (slopes ? 2 : 0) + (local ? 1 : 0);
+src/runtime/installation.h	30	displacement	const size_t stubs = 6 * 112 + 2 * 21 + 64 + (width ? 5 * 72 : 0) + (warp ? 16 : 0);
+src/runtime/installation.h	31	displacement	return (calls * 14 + stubs + 256 + 63) & ~size_t(63);
+src/runtime/installation.h	92	displacement,ABI	std::array<std::uint8_t, 5> before{}, after{0xe8};
+src/runtime/installation.h	93	transfer,ABI	std::memcpy(before.data(), reinterpret_cast<const void *>(site), 5);
+src/runtime/installation.h	96	displacement,ABI	std::array<std::uint8_t, 14> relay{0xff, 0x25, 0, 0, 0, 0};
+src/runtime/installation.h	98	displacement,transfer,ABI	std::memcpy(relay.data() + 6, &target, sizeof(target));
+src/runtime/installation.h	101	displacement	static_cast<std::int64_t>(reinterpret_cast<Address>(mem)) - static_cast<std::int64_t>(site + 5);
+src/runtime/installation.h	105	displacement,transfer,ABI	std::memcpy(after.data() + 1, &disp, sizeof(disp));
+src/runtime/installation.h	106	transfer	std::memcpy(mem, relay.data(), relay.size());
+src/runtime/library.cpp	5	read	const char *ReadLibrary(const std::filesystem::path &file, CrewVersion::Version version, AL::Offsets &entries,
+src/runtime/library.cpp	25	ABI,read	if (!GetFileSizeEx(h, &length) || !ReadFile(h, header, sizeof(header), &n, nullptr) || n != sizeof(header))
+src/runtime/library.cpp	29	displacement	if (!std::equal(version.begin(), version.end(), header + 1))
+src/runtime/library.cpp	31	displacement,ABI	if (sizeof(header) + std::uint64_t(header[23]) * 4 > std::uint64_t(length.QuadPart))
+src/runtime/library.cpp	37	displacement,ABI	at.QuadPart = sizeof(header) + 4LL * id;
+src/runtime/library.cpp	40	ABI,read	!ReadFile(h, &rva, sizeof(rva), &n, nullptr) || n != sizeof(rva) || !rva)
+src/runtime/load-error.h	31	ABI	auto n = std::snprintf(text, sizeof(text),
+src/runtime/load-error.h	43	ABI	if (n <= 0 || size_t(n) >= sizeof(text))
+src/runtime/load-error.h	97	ABI	"std::snprintf(text, sizeof(text), ""%s%s"","
+src/runtime/load-error.h	109	ABI	std::snprintf(message, sizeof(message), format, args...);
+src/runtime/load-error.h	110	ABI	"std::snprintf(lastFailure, sizeof(lastFailure), ""%s"", message);"
+src/runtime/navigation-access.inl	20	read	template <class T> bool Read(std::uintptr_t address, T &value) noexcept
+src/runtime/navigation-access.inl	24	ABI,read	ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), &value, sizeof(value),
+src/runtime/navigation-access.inl	26	ABI	bytes == sizeof(value);
+src/runtime/navigation-access.inl	59	ABI	TlsSetValue(g_cornerRadiusTls, reinterpret_cast<void *>(ship ? kShipSegment : 0));
+src/runtime/navigation-access.inl	77	read	std::uintptr_t Ptr(std::uintptr_t address)
+src/runtime/navigation-access.inl	80	read	Read(address, p);
+src/runtime/navigation-access.inl	83	native	constexpr AL::Location kActorMovementState = AL::at<451618>, kNpcMovementController = AL::at<452731>;
+src/runtime/navigation-access.inl	92	read	if (owner < 0xF0 || Ptr(owner) != g_base + kActorMovementState)
+src/runtime/navigation-access.inl	96	displacement	const auto actor = owner - 0xF0;
+src/runtime/navigation-access.inl	97	displacement,read	const auto controller = Ptr(actor + 0x240);
+src/runtime/navigation-access.inl	99	displacement,read	return Ptr(controller) == g_base + kNpcMovementController && Ptr(controller + 0xB8) == actor &&
+src/runtime/navigation-access.inl	100	displacement,read	Read(actor + 0x2E, type) && type == 0x4B
+src/runtime/navigation-access.inl	146	displacement,read	Read(p + 0x28, id);
+src/runtime/navigation-access.inl	160	displacement,read	const auto process = Ptr(p.actor + 0x228);
+src/runtime/navigation-access.inl	163	displacement,read	const auto mid = Ptr(process + 8);
+src/runtime/navigation-access.inl	164	displacement,read	const auto once = mid ? Ptr(mid + 0x40) : 0;
+src/runtime/navigation-access.inl	165	displacement	const auto slot = once ? mid + 0x38 : process + 0x18;
+src/runtime/navigation-access.inl	166	displacement,read	key.package = once ? once : Ptr(process + 0x20);
+src/runtime/navigation-access.inl	168	displacement,read	if (!key.packageId || !Read(slot + 0x18, key.target) || !Read(slot + 0x1C, key.procedure))
+src/runtime/navigation-sites.inl	3	native	constexpr AL::Location kSetup = AL::at<103441>;
+src/runtime/navigation-sites.inl	4	native	constexpr AL::Location kInstall = AL::at<134935>;
+src/runtime/navigation-sites.inl	5	ABI	constexpr std::size_t kDetailedPointStride = 0x58;
+src/runtime/navigation-sites.inl	6	native	constexpr AL::Location kEdgeWidthCompare = AL::Sites::EdgeWidth;
+src/runtime/navigation-sites.inl	12	displacement,ABI	constexpr std::array<std::uint8_t, 7> kWidthCompareContinuation{0x0F, 0x93, 0xC0, 0x84, 0xC0, 0x0F, 0x84};
+src/runtime/navigation-sites.inl	16	native	constexpr AL::Location kRequestFilterWidthCompare = AL::Sites::RequestWidth;
+src/runtime/navigation-sites.inl	22	displacement,ABI	constexpr std::array<std::uint8_t, 2> kRequestFilterContinuation{0x0F, 0x83};
+src/runtime/navigation-sites.inl	26	native	constexpr AL::Location kSmoothFlaggedCompare = AL::Sites::FlagWidth;
+src/runtime/navigation-sites.inl	32	displacement,ABI	constexpr std::array<std::uint8_t, 2> kSmoothFlaggedContinuation{0x0F, 0x83};
+src/runtime/navigation-sites.inl	33	native	constexpr AL::Location kSmoothFallbackSquare = AL::Sites::FallbackWidth;
+src/runtime/navigation-sites.inl	34	displacement,ABI	constexpr std::array<std::uint8_t, 5> kSmoothFallbackSquareBytes{0xC4, 0x41, 0x12, 0x59,
+src/runtime/navigation-sites.inl	36	displacement,ABI	constexpr std::array<std::uint8_t, 10> kSmoothFallbackContinuation{0x41, 0x8B, 0xF5, 0x80, 0xBD,
+src/runtime/navigation-sites.inl	38	native	constexpr AL::Location kSmoothFallbackCompareSite = AL::Sites::FallbackCompare;
+src/runtime/navigation-sites.inl	40	displacement,ABI	constexpr std::array<std::uint8_t, 7> kSmoothFallbackCompare{0xC4, 0xC1, 0x78, 0x2F, 0xD6, 0x0F, 0x83};
+src/runtime/navigation-sites.inl	51	native	constexpr CallSite kSetupSite1{AL::Sites::SetupA, kSetup};
+src/runtime/navigation-sites.inl	52	native	constexpr CallSite kSetupSite2{AL::Sites::SetupB, kSetup};
+src/runtime/navigation-sites.inl	53	native	constexpr CallSite kSegmentSite{AL::Sites::Segment, AL::at<134112>};
+src/runtime/navigation-sites.inl	61	native	constexpr CallSite kGraphSite{AL::Sites::Graph, AL::at<134126>};
+src/runtime/navigation-sites.inl	62	native	constexpr CallSite kBadNodeWarningSite{AL::Sites::BadNode, AL::at<134089>};
+src/runtime/navigation-sites.inl	63	native	constexpr CallSite kRequestFilterSite{AL::Sites::Filter, AL::at<135725>};
+src/runtime/navigation-sites.inl	64	native	constexpr CallSite kSmoothSite{AL::Sites::Smooth, AL::at<134127>};
+src/runtime/navigation-sites.inl	65	native	constexpr std::array kInstallSites{CallSite{AL::Sites::InstallPrimary, kInstall},
+src/runtime/navigation-sites.inl	66	native	CallSite{AL::Sites::InstallSecondary, kInstall},
+src/runtime/navigation-sites.inl	67	native	CallSite{AL::Sites::InstallThird, kInstall}};
+src/runtime/navigation-sites.inl	68	displacement,ABI	constexpr std::array<std::uint8_t, 12> kRequestLayout{0x48, 0x8D, 0x4F, 0x18, 0xE8, 0x55,
+src/runtime/navigation-sites.inl	70	displacement,ABI	constexpr std::array<std::uint8_t, 12> kDetailedPointLayout{0x44, 0x8B, 0x89, 0x90, 0x00, 0x00,
+src/runtime/neighbor-hook.inl	18	transfer,ABI	std::memcpy(field, &relative, sizeof(relative));
+src/runtime/neighbor-hook.inl	35	displacement	trampoline.free_size() < 64 + 14)
+src/runtime/neighbor-hook.inl	53	ABI	std::array<std::uint8_t, addressOffset + sizeof(std::uintptr_t)> relay{};
+src/runtime/neighbor-hook.inl	54	read	auto out = std::copy(captureAddressAndOld.begin(), captureAddressAndOld.end(), relay.begin());
+src/runtime/neighbor-hook.inl	55	read	out = std::copy(kOriginalNeighborWrites.begin(), kOriginalNeighborWrites.end(), out);
+src/runtime/neighbor-hook.inl	56	read	std::copy(invokeAndResume.begin(), invokeAndResume.end(), out);
+src/runtime/neighbor-hook.inl	58	transfer,ABI	std::memcpy(relay.data() + addressOffset, &observer, sizeof(observer));
+src/runtime/neighbor-hook.inl	64	displacement	if (!WriteDisplacement(entry.data() + 1, site + 5, stub) ||
+src/runtime/neighbor-hook.inl	65	displacement	!WriteDisplacement(relay.data() + addressOffset - 4, stub + addressOffset, g_image + resume))
+src/runtime/neighbor-hook.inl	69	transfer,ABI	std::memcpy(reinterpret_cast<void *>(stub), relay.data(), relay.size());
+src/runtime/neighbor-hook.inl	70	ABI	if (!FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<const void *>(stub), relay.size()))
+src/runtime/patch-batch.h	55	transfer	std::memcpy(p.before.data(), original.data(), N);
+src/runtime/patch-batch.h	56	transfer	std::memcpy(p.after.data(), replacement.data(), N);
+src/runtime/patch-batch.h	117	ABI	return std::memcmp(reinterpret_cast<const void *>(p.site), bytes, p.size) == 0;
+src/runtime/patch-batch.h	125	ABI	if (!VirtualProtect(reinterpret_cast<void *>(p.site), p.firstPage, PAGE_EXECUTE_READWRITE, &p.protection))
+src/runtime/patch-batch.h	128	ABI	!VirtualProtect(reinterpret_cast<void *>(p.site + p.firstPage), p.size - p.firstPage,
+src/runtime/patch-batch.h	132	ABI	VirtualProtect(reinterpret_cast<void *>(p.site), p.firstPage, p.protection, &previous);
+src/runtime/patch-batch.h	143	ABI	auto dst = reinterpret_cast<void *>(p.site);
+src/runtime/patch-batch.h	144	transfer	std::memcpy(dst, bytes, p.size);
+src/runtime/patch-batch.h	153	ABI	bool second = p.firstPage == p.size || VirtualProtect(reinterpret_cast<void *>(p.site + p.firstPage),
+src/runtime/patch-batch.h	155	ABI	return VirtualProtect(reinterpret_cast<void *>(p.site), p.firstPage, p.protection, &prev) && second;
+src/runtime/prepare.inl	13	native	!RequireSite(kRequestFilterSite) || !RequireSite(AL::Sites::RequestLayout, kRequestLayout) ||
+src/runtime/prepare.inl	14	native	!RequireSite(AL::Sites::DetailedLayout, kDetailedPointLayout) ||
+src/runtime/prepare.inl	18	native	CallSite{AL::Sites::RouteGuard, AL::at<134906>}, CallSite{AL::Sites::BuildCorner, AL::at<134291>},
+src/runtime/prepare.inl	20	native	CallSite{AL::Sites::SmoothLookup, AL::at<71608>},
+src/runtime/prepare.inl	22	native	CallSite{AL::Sites::FilteredTangent, AL::at<134305>}, CallSite{AL::Sites::RawTangent, AL::at<134271>},
+src/runtime/prepare.inl	23	native	CallSite{AL::Sites::SmoothRun, AL::at<134290>}, CallSite{AL::Sites::SmoothForward, AL::at<134307>},
+src/runtime/prepare.inl	24	native	CallSite{AL::Sites::ForwardFive, AL::at<135710>}, CallSite{AL::Sites::GeometryFirst, AL::at<135702>},
+src/runtime/prepare.inl	25	native	CallSite{AL::Sites::GeometrySecond, AL::at<135702>}, CallSite{AL::Sites::GeometryLast, AL::at<135702>},
+src/runtime/prepare.inl	26	native	CallSite{AL::Sites::ForwardFour, AL::at<135701>}, CallSite{AL::Sites::SegmentVolume, AL::at<135707>},
+src/runtime/prepare.inl	27	native	CallSite{AL::Sites::NavRay, AL::at<135705>}};
+src/runtime/prepare.inl	31	displacement,ABI,native	RequireSite(AL::Sites::ArcFirst, std::array<std::uint8_t, 5>{0xFF, 0x50, 0x10, 0x84, 0xC0}) &&
+src/runtime/prepare.inl	32	displacement,ABI,native	RequireSite(AL::Sites::ArcSecond, std::array<std::uint8_t, 5>{0xFF, 0x50, 0x10, 0x84, 0xC0});
+src/runtime/prepare.inl	89	native	trampoline.write_call<5>(g_base + AL::Sites::BuildCorner, HookCornerShapeBuild);
+src/runtime/prepare.inl	90	native	trampoline.write_call<5>(g_base + AL::Sites::FilteredTangent, HookFilteredTangents);
+src/runtime/prepare.inl	91	native	trampoline.write_call<5>(g_base + AL::Sites::RawTangent, HookRawTangents);
+src/runtime/prepare.inl	95	native	trampoline.write_call<5>(g_base + AL::Sites::SmoothLookup, HookSmoothLookup<AL::Sites::SmoothLookup>);
+src/runtime/prepare.inl	97	native	trampoline.write_call<5>(g_base + AL::Sites::SmoothRun, HookSmoothRun);
+src/runtime/prepare.inl	98	native	trampoline.write_call<5>(g_base + AL::Sites::SmoothForward, HookSmoothForward);
+src/runtime/prepare.inl	99	native	trampoline.write_call<5>(g_base + AL::Sites::ForwardFive, HookForwardFive<AL::at<135710>, 1>);
+src/runtime/prepare.inl	100	native	trampoline.write_call<5>(g_base + AL::Sites::GeometryFirst, HookForwardGeometry);
+src/runtime/prepare.inl	101	native	trampoline.write_call<5>(g_base + AL::Sites::GeometrySecond, HookForwardGeometry);
+src/runtime/prepare.inl	102	native	trampoline.write_call<5>(g_base + AL::Sites::GeometryLast, HookForwardGeometry);
+src/runtime/prepare.inl	103	native	trampoline.write_call<5>(g_base + AL::Sites::ForwardFour, HookForwardFour);
+src/runtime/prepare.inl	105	native	g_alignArcClearance = InstallForwardCallback(trampoline, AL::Sites::ArcFirst) &&
+src/runtime/prepare.inl	106	native	InstallForwardCallback(trampoline, AL::Sites::ArcSecond);
+src/runtime/prepare.inl	109	native	trampoline.write_call<5>(g_base + AL::Sites::SegmentVolume, HookSegmentVolume);
+src/runtime/prepare.inl	110	native	trampoline.write_call<5>(g_base + AL::Sites::NavRay, HookNavRay);
+src/runtime/prepare.inl	121	native	trampoline.write_call<5>(g_base + kInstallSites[0].at, HookInstallAt<AL::Sites::InstallPrimary>);
+src/runtime/prepare.inl	122	native	trampoline.write_call<5>(g_base + kInstallSites[1].at, HookInstallAt<AL::Sites::InstallSecondary>);
+src/runtime/prepare.inl	123	native	trampoline.write_call<5>(g_base + kInstallSites[2].at, HookInstallAt<AL::Sites::InstallThird>);
+src/runtime/prepare.inl	134	native	CallSite{AL::Sites::WanderProcess, AL::at<71041>}, CallSite{AL::Sites::WanderCheck, AL::at<100930>},
+src/runtime/prepare.inl	135	native	CallSite{AL::Sites::WanderLookup, AL::at<82033>}, CallSite{AL::Sites::WanderSecond, AL::at<100905>},
+src/runtime/prepare.inl	136	native	CallSite{AL::Sites::WanderFirst, AL::at<100905>}};
+src/runtime/prepare.inl	146	native	trampoline.write_call<5>(g_base + AL::Sites::WanderCheck, ShipWander::Check);
+src/runtime/prepare.inl	147	native	trampoline.write_call<5>(g_base + AL::Sites::WanderLookup, ShipWander::Lookup);
+src/runtime/prepare.inl	148	native	trampoline.write_call<5>(g_base + AL::Sites::WanderSecond, ShipWander::Submit<AL::Sites::WanderSecond>);
+src/runtime/prepare.inl	149	native	trampoline.write_call<5>(g_base + AL::Sites::WanderFirst, ShipWander::Submit<AL::Sites::WanderFirst>);
+src/runtime/prepare.inl	150	native	trampoline.write_call<5>(g_base + AL::Sites::WanderProcess, ShipWander::Process);
+src/runtime/prepare.inl	153	native	wanderReady && Matches(CallSite{AL::Sites::HeightPrimary, AL::at<70783>}) &&
+src/runtime/prepare.inl	154	native	Matches(CallSite{AL::Sites::HeightSecondary, AL::at<70783>}) &&
+src/runtime/prepare.inl	155	displacement,ABI,native	Matches(AL::Sites::HeightLoad, std::array<std::uint8_t, 8>{0xC5, 0xFA, 0x10, 0x9D, 0xA8, 0, 0, 0}) &&
+src/runtime/prepare.inl	156	displacement,ABI,native	Matches(AL::Sites::HeightCompare, std::array<std::uint8_t, 8>{0xC5, 0xF8, 0x2F, 0x8D, 0xAC, 0, 0, 0});
+src/runtime/prepare.inl	159	native	trampoline.write_call<5>(g_base + AL::Sites::HeightPrimary,
+src/runtime/prepare.inl	160	native	ShipWander::Height::CheckBoundary<AL::Sites::HeightPrimary>);
+src/runtime/prepare.inl	161	native	trampoline.write_call<5>(g_base + AL::Sites::HeightSecondary,
+src/runtime/prepare.inl	162	native	ShipWander::Height::CheckBoundary<AL::Sites::HeightSecondary>);
+src/runtime/prepare.inl	171	displacement,ABI,native	Matches(AL::Sites::EndpointJump, std::array<std::uint8_t, 1>{0xE9}) &&
+src/runtime/prepare.inl	172	native	Matches(CallSite{AL::Sites::EndpointReady, AL::at<134903>}) &&
+src/runtime/prepare.inl	173	native	Matches(CallSite{AL::Sites::EndpointQueue, AL::at<134936>}) &&
+src/runtime/prepare.inl	174	native	Matches(AL::Sites::EndpointArgs,
+src/runtime/prepare.inl	175	displacement,ABI	std::array<std::uint8_t, 20>{0x45, 0x33, 0xED, 0x49, 0x8D, 0x75, 0xFF, 0x84, 0xC0, 0x75,
+src/runtime/prepare.inl	179	native	trampoline.write_call<5>(g_base + AL::Sites::EndpointQueue, WanderEndpoints::Queue);
+src/runtime/prepare.inl	180	native	trampoline.write_call<5>(g_base + AL::Sites::EndpointReady, WanderEndpoints::Ready);
+src/runtime/prepare.inl	196	native	Matches(CallSite{AL::Sites::RetryMovement, AL::at<70873>}) &&
+src/runtime/prepare.inl	197	native	Matches(CallSite{AL::Sites::RetryFollowup, AL::at<100917>}) &&
+src/runtime/prepare.inl	198	displacement,ABI,native	Matches(AL::Sites::RetryInput, std::array<std::uint8_t, 6>{0x48, 0x8b, 0xd6, 0x49, 0x8b, 0xce}) &&
+src/runtime/prepare.inl	199	displacement,ABI,native	Matches(AL::Sites::RetryResult, std::array<std::uint8_t, 7>{0x0f, 0xb6, 0xf8, 0x84, 0xc0, 0x0f, 0x84});
+src/runtime/prepare.inl	201	native	trampoline.write_call<5>(g_base + AL::Sites::RetryMovement, EarlyPlan::SameMovement);
+src/runtime/prepare.inl	203	native	Matches(AL::at<133875>,
+src/runtime/prepare.inl	204	displacement,ABI	std::array<std::uint8_t, 10>{0x48, 0x89, 0x5c, 0x24, 0x10, 0x48, 0x89, 0x6c, 0x24, 0x18}) &&
+src/runtime/prepare.inl	205	displacement,ABI,native	Matches(AL::at<134127>, std::array<std::uint8_t, 8>{0x48, 0x8b, 0xc4, 0x48, 0x89, 0x58, 0x08, 0x48}) &&
+src/runtime/prepare.inl	206	native	Matches(CallSite{AL::Sites::ScratchB, AL::at<133727>}) &&
+src/runtime/prepare.inl	207	native	Matches(CallSite{AL::Sites::ScratchA, AL::at<133727>});
+src/runtime/prepare.inl	210	native	directEnabled = directEnabled && taskEnabled && scratchReady && AL::Sites::RetryAllocator != 0;
+src/runtime/prepare.inl	254	native	ArcProbe::ready = trampoline.free_size() >= 96 && Matches(CallSite{AL::Sites::ProjectFirst, AL::at<135708>}) &&
+src/runtime/prepare.inl	255	native	Matches(CallSite{AL::Sites::TraverseFirst, AL::at<135709>}) &&
+src/runtime/prepare.inl	256	native	Matches(CallSite{AL::Sites::ProjectSecond, AL::at<135708>}) &&
+src/runtime/prepare.inl	257	native	Matches(CallSite{AL::Sites::TraverseSecond, AL::at<135709>});
+src/runtime/prepare.inl	260	native	trampoline.write_call<5>(g_base + AL::Sites::ProjectFirst, ArcProbe::project<1>);
+src/runtime/prepare.inl	261	native	trampoline.write_call<5>(g_base + AL::Sites::TraverseFirst, ArcProbe::traverse<2>);
+src/runtime/prepare.inl	262	native	trampoline.write_call<5>(g_base + AL::Sites::ProjectSecond, ArcProbe::project<3>);
+src/runtime/prepare.inl	263	native	trampoline.write_call<5>(g_base + AL::Sites::TraverseSecond, ArcProbe::traverse<4>);
+src/runtime/prepare.inl	271	native	const bool early = LocalRecovery::Escape::attach<AL::Sites::RecoveryEarly>(trampoline);
+src/runtime/prepare.inl	272	native	const bool late = LocalRecovery::Escape::attach<AL::Sites::RecoveryLate>(trampoline);
+src/runtime/providers/provider-factory.cpp	35	displacement	if (bytes[2 * i] != hex[byte >> 4] || bytes[2 * i + 1] != hex[byte & 15])
+src/runtime/providers/provider-factory.cpp	42	displacement	if (it == AL::ids.end() || !field || field + 4 > length)
+src/runtime/providers/provider-factory.cpp	45	transfer	std::memcpy(&rel, site + field, 4);
+src/runtime/providers/provider-factory.cpp	52	transfer	std::memcpy(result.bytes.data(), site, result.size);
+src/runtime/providers/provider-factory.cpp	71	native	const auto bounds = env.entries[AL::at<133990>.slot];
+src/runtime/providers/provider-factory.cpp	72	displacement	"return fixedSite(env, bounds + 12, 0, ""663b5120"", 0, 4).rva &&"
+src/runtime/providers/provider-factory.cpp	73	displacement	"fixedSite(env, bounds + 22, 0, ""448b99a0000000"", 0, 7).rva &&"
+src/runtime/providers/provider-factory.cpp	74	displacement	"fixedSite(env, bounds + 56, 0, ""4d8b4218488b4928"", 0, 4).rva;"
+src/runtime/providers/provider-factory.cpp	79	native	return env.entries[AL::at<id>.slot] == rva ? rva : 0; \
+src/runtime/providers/provider-factory.cpp	84	native	static_assert(AL::Sites::name.slot == AL::at<id>.slot); \
+src/runtime/providers/provider-factory.cpp	85	native	return fixedSite(env, env.entries[AL::at<id>.slot] + delta, pre, bytes, field, length, AL::Key::name); \
+src/runtime/providers/provider-factory.cpp	87	displacement	"#include ""runtime-1-16-244.inc"""
+src/runtime/providers/provider-factory.cpp	128	native	return env.entries[AL::at<id>.slot]; \
+src/runtime/radius-source-stub.h	26	ABI	const auto *p = reinterpret_cast<const std::uint8_t *>(&v);
+src/runtime/radius-source-stub.h	27	ABI	c.insert(c.end(), p, p + sizeof(v));
+src/runtime/radius-source-stub.h	30	displacement	emit({0xFF, 0x25, 0, 0, 0, 0});
+src/runtime/radius-source-stub.h	34	displacement	emit({0x50, 0x48, 0x83, 0xEC, 0x08});
+src/runtime/radius-source-stub.h	36	displacement	emit({0x9C, 0x50});
+src/runtime/radius-source-stub.h	38	displacement	emit({0x85, 0xC0, 0x0F, 0x84});
+src/runtime/radius-source-stub.h	43	displacement	emit({0x89, 0x04, 0x24, 0x48, 0x8B, 0x44, 0x24, 0x08});
+src/runtime/radius-source-stub.h	44	displacement	emit({0xC5, 0xF8, 0x2F, 0x34, 0x24});
+src/runtime/radius-source-stub.h	45	displacement	emit({0x48, 0x8D, 0x64, 0x24, 0x10});
+src/runtime/radius-source-stub.h	50	displacement	{0xC5, std::uint8_t(destination < 8 ? 0xF9 : 0x79), 0x6E, std::uint8_t(0xC0 + 8 * (destination & 7))});
+src/runtime/radius-source-stub.h	51	displacement	emit({0x58, 0x9D});
+src/runtime/radius-source-stub.h	56	displacement	emit({0x48, 0x8B, 0x44, 0x24, 0x08});
+src/runtime/radius-source-stub.h	58	displacement	emit({0x58, 0x9D});
+src/runtime/radius-source-stub.h	61	displacement	emit({0x48, 0x8D, 0x64, 0x24, 0x10});
+src/runtime/radius-source-stub.h	63	displacement	const auto relative = std::int32_t(inactive - (branch + 4));
+src/runtime/radius-source-stub.h	64	transfer,ABI	std::memcpy(c.data() + branch, &relative, sizeof(relative));
+src/runtime/resolver.cpp	36	transfer,ABI	std::memcpy(&value, at, sizeof(value));
+src/runtime/resolver.cpp	67	ABI	if (size < sizeof(IMAGE_DOS_HEADER))
+src/runtime/resolver.cpp	69	ABI	auto dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
+src/runtime/resolver.cpp	71	ABI	if (dos->e_magic != IMAGE_DOS_SIGNATURE || offset >= size || sizeof(IMAGE_NT_HEADERS64) > size - offset)
+src/runtime/resolver.cpp	73	ABI	auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64 *>(base + offset);
+src/runtime/resolver.cpp	76	ABI	nt->FileHeader.SizeOfOptionalHeader != sizeof(opt) || opt.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+src/runtime/resolver.cpp	79	ABI	if (nt->FileHeader.NumberOfSections > (size - offset - sizeof(*nt)) / sizeof(IMAGE_SECTION_HEADER))
+src/runtime/resolver.cpp	81	displacement,ABI	sections = {reinterpret_cast<const IMAGE_SECTION_HEADER *>(nt + 1), nt->FileHeader.NumberOfSections};
+src/runtime/resolver.cpp	83	ABI	if (!inside(dir.VirtualAddress, dir.Size, false) || dir.Size % sizeof(RUNTIME_FUNCTION))
+src/runtime/resolver.cpp	85	ABI	functions = {reinterpret_cast<const RUNTIME_FUNCTION *>(base + dir.VirtualAddress),
+src/runtime/resolver.cpp	86	ABI	dir.Size / sizeof(RUNTIME_FUNCTION)};
+src/runtime/resolver.cpp	148	displacement	if (it != im.functions.begin() && (it - 1)->EndAddress > start)
+src/runtime/resolver.cpp	153	displacement	if (it != im.functions.end() && it->BeginAddress < start + 9)
+src/runtime/resolver.cpp	155	displacement	end = start + 9;
+src/runtime/resolver.cpp	162	displacement	if (it + 1 != im.functions.end() && (it + 1)->BeginAddress < end)
+src/runtime/resolver.cpp	170	displacement	auto entry = word(im.base + end - 4);
+src/runtime/resolver.cpp	186	displacement,transfer	std::memcpy(op.pattern.data() + 1, ins->bytes, ins->size);
+src/runtime/resolver.cpp	195	displacement	std::memset(op.pattern.data() + 1 + enc.imm_offset, 0, enc.imm_size);
+src/runtime/resolver.cpp	202	displacement	if (enc.disp_size != 4 || enc.disp_offset + 4 > ins->size)
+src/runtime/resolver.cpp	206	displacement	std::memset(op.pattern.data() + 1 + enc.disp_offset, 0, 4);
+src/runtime/resolver.cpp	235	displacement	const size_t n = op.pattern[0] + 1;
+src/runtime/resolver.cpp	241	displacement	if (pattern[2 * i] != hex[b >> 4] || pattern[2 * i + 1] != hex[b & 15])
+src/runtime/resolver.cpp	347	transfer	std::memcpy(hit.bytes.data(), base + hit.rva, hit.size);
+src/runtime/resolver.cpp	353	displacement	if (result[static_cast<unsigned>(Key::AllocatorJump)].rva != entries[at<36017>.slot] + 4)
+src/runtime/startup-config.h	12	read	inline std::optional<Mode> ReadMode(const std::filesystem::path &ini)
+src/runtime/startup-config.h	31	read	const char *ReadLibrary(const std::filesystem::path &file, CrewVersion::Version version, AL::Offsets &entries,
+src/sandbox/furniture.inl	25	native	p.vtable != g_base + AL::at<429184> || !WanderCenter::Supported(p.task.packageId))
+src/sandbox/furniture.inl	30	displacement,read	auto proc = Ptr(p.actor + 0x228), mid = proc ? Ptr(proc + 8) : 0;
+src/sandbox/furniture.inl	33	displacement,read	bool read = mid && Read(mid + 0x424, cur) && Read(mid + 0x428, occ) && Read(req + 0x18, start) &&
+src/sandbox/furniture.inl	34	displacement,read	Read(req + 0x60, goal) && Read(p.actor + 0x8c, actor);
+src/sandbox/furniture.inl	35	read	bool slot = p.requestSlot && Ptr(p.requestSlot) == req;
+src/sandbox/furniture.inl	36	displacement	bool owned = slot && Autonomy::Form(p.actor) == p.actorID && MovementActor(p.actor + 0xF0) == p.actor &&
+src/sandbox/furniture.inl	37	displacement,read	Ptr(p.actor + 0xb0) == p.actorCell && Autonomy::Form(p.actorCell) == p.retry.cabin &&
+src/sandbox/furniture.inl	38	displacement,read	Ptr(p.actor + 0x240) == p.moveController && p.moveController && p.task.matches(CurrentTask(p));
+src/sandbox/furniture.inl	39	read	bool same = read && RequestIdentity::Check(p.start, p.goal, start, goal, p.vtable, Ptr(req), age, {}) ==
+src/sandbox/ship-wander.inl	25	displacement,read	const auto cell = Ptr(p.actor + 0xB0);
+src/sandbox/ship-wander.inl	40	displacement,read	return cell && actor && Ptr(actor + 0xB0) == cell;
+src/sandbox/ship-wander.inl	61	displacement,read	Read(state + 0x30, step);
+src/sandbox/ship-wander.inl	62	displacement,read	Read(state + 0x10, timer);
+src/sandbox/ship-wander.inl	63	displacement,read	Read(state + 0x14, radius);
+src/sandbox/ship-wander.inl	64	displacement,read	Read(state + 0x18, z1);
+src/sandbox/ship-wander.inl	65	displacement,read	Read(state + 0x1C, z2);
+src/sandbox/ship-wander.inl	66	displacement,read	request = Ptr(state + 0x20);
+src/sandbox/ship-wander.inl	69	read	kind = Rva(Ptr(request));
+src/sandbox/ship-wander.inl	70	displacement,read	ok = Read(request + 0x18, start) && Read(request + 0x60, goal);
+src/sandbox/ship-wander.inl	131	displacement,read	auto proc = Ptr(actor + 0x228);
+src/sandbox/ship-wander.inl	134	displacement,read	auto mid = Ptr(proc + 8);
+src/sandbox/ship-wander.inl	135	displacement,read	if (mid && Ptr(mid + 0x40))
+src/sandbox/ship-wander.inl	137	displacement,read	return Ptr(proc + 0x20);
+src/sandbox/ship-wander.inl	169	native	if (current && current->actor == p.actor && p.vtable == g_base + AL::at<428716>)
+src/sandbox/ship-wander.inl	191	native	bool fresh = before.step == 0 && !before.request && after.step == 4 && after.kind == AL::at<428716> &&
+src/sandbox/ship-wander.inl	193	displacement,read	after.ok && pkg && form && Read(it.actor + 0x8C, pos) && Valid(pos) && Valid(after.goal) &&
+src/sandbox/ship-wander.inl	207	displacement	unsigned burst = same ? r.burst + 1 : 1;
+src/sandbox/ship-wander.inl	224	displacement,read	auto bound = MovementActor(Ptr(agent + 0x10));
+src/sandbox/ship-wander.inl	227	displacement,read	auto ctrl = Ptr(bound + 0x240), cell = Ptr(bound + 0xB0), type = Ptr(agent);
+src/sandbox/ship-wander.inl	234	native,read	if (!agent || !request || !solution || Rva(Ptr(request)) != AL::at<428716>)
+src/sandbox/ship-wander.inl	236	displacement,read	auto direct = MovementActor(Ptr(agent + 0x10));
+src/sandbox/ship-wander.inl	239	displacement,read	if (!Read(request + 0x18, start) || !Valid(start))
+src/sandbox/ship-wander.inl	269	displacement,read	if (count < 2 || count > 256 || !Read(solution + 0x94, capacity) || capacity < count ||
+src/sandbox/ship-wander.inl	270	displacement,read	!Read(solution + 0x98, data) || !data)
+src/sandbox/ship-wander.inl	276	ABI,read	if (!Read(data + i * kDetailedPointStride, l) || !Valid(l) || l.origin != UINT32_MAX)
+src/sandbox/ship-wander.inl	282	displacement,read	if (Ptr(solution + 0x98) != data || !Read(solution + 0x90, size) || size != count ||
+src/sandbox/ship-wander.inl	283	displacement,read	!Read(solution + 0xA4, partial) || partial)
+src/sandbox/ship-wander.inl	332	native	p.vtable == g_base + AL::at<428716> && p.task.package == r.package &&
+src/sandbox/ship-wander.inl	334	displacement	MovementActor(actor + 0xF0) == actor && p.moveController &&
+src/sandbox/ship-wander.inl	335	displacement,read	p.moveController == Ptr(actor + 0x240) && Ptr(r.request) == p.vtable &&
+src/sandbox/ship-wander.inl	336	displacement,read	Read(actor + 0x8c, pos) && Valid(pos);
+src/sandbox/ship-wander.inl	358	displacement,read	const auto solution = Ptr(agent + 0x240);
+src/sandbox/ship-wander.inl	359	displacement,read	const auto direct = MovementActor(Ptr(agent + 0x10));
+src/sandbox/ship-wander.inl	365	displacement,read	Ptr(actor + 0x240) != o.controller || Ptr(agent) != o.type))
+src/sandbox/ship-wander.inl	367	displacement,read	if ((direct && direct != actor) || !solution || Ptr(agent + 0x238) != r.request ||
+src/sandbox/ship-wander.inl	368	displacement,native,read	!Read(agent + 0x248, queued) || queued || Rva(Ptr(r.request)) != AL::at<428716> ||
+src/sandbox/ship-wander.inl	369	displacement,read	!Read(solution + 0xA4, partial) || partial || !Read(solution + 0x90, count) || count < 2 ||
+src/sandbox/ship-wander.inl	370	displacement,read	!Read(actor + 0x8C, pos) || !Valid(pos) || !Read(r.request + 0x60, goal) || !Valid(goal) ||
+src/sandbox/ship-wander.inl	371	displacement,read	D2(pos, goal) < .36f || D2(pos, r.pos) > 4.f || Ptr(agent + 0x238) != r.request ||
+src/sandbox/ship-wander.inl	372	displacement,read	Ptr(agent + 0x240) != solution)
+src/sandbox/ship-wander.inl	380	displacement,read	if (Ptr(agent + 0x238) != r.request || Ptr(agent + 0x240) != solution || Ptr(agent + 0x248))
+src/sandbox/ship-wander.inl	425	ABI	static_assert(sizeof(Band) == sizeof(LONG64));
+src/sandbox/ship-wander.inl	435	transfer,ABI	std::memcpy(&value, &band, sizeof(value));
+src/sandbox/ship-wander.inl	478	displacement,read	Addr proc = Ptr(it.actor + 0x228);
+src/sandbox/ship-wander.inl	481	displacement,read	Addr mid = Ptr(proc + 8);
+src/sandbox/ship-wander.inl	482	displacement,read	Addr once = mid ? Ptr(mid + 0x40) : 0;
+src/sandbox/ship-wander.inl	483	displacement,read	package = Form(once ? once : Ptr(proc + 0x20));
+src/sandbox/ship-wander.inl	488	displacement	!(before.z1 < 0.f && before.z1 >= -100.f && before.z2 > 0.f && before.z2 <= 100.f))
+src/sandbox/ship-wander.inl	497	displacement,read	const auto cell = Ptr(it.actor + 0xB0);
+src/sandbox/ship-wander.inl	498	displacement	if (!cell || (Form(cell) >> 24) != 0xFF || MovementActor(it.actor + 0xF0) != it.actor)
+src/sandbox/ship-wander.inl	500	displacement,read	auto interior = Ptr(cell + 0x58);
+src/sandbox/ship-wander.inl	502	displacement,read	if (!interior || !Read(interior + 0x68, kind) || kind != 1)
+src/sandbox/ship-wander.inl	504	native	auto *player = RE::PlayerCharacter::GetSingleton();
+src/sandbox/ship-wander.inl	505	displacement,read	if (!player || Ptr(reinterpret_cast<Addr>(player) + 0xB0) != cell)
+src/sandbox/ship-wander.inl	507	native	if (cell != cabin.load(std::memory_order_relaxed) && !player->GetSpaceship(true))
+src/sandbox/ship-wander.inl	509	ABI	auto *pair = reinterpret_cast<volatile LONG64 *>(it.state + (parent ? 0xA8 : 0x18));
+src/sandbox/ship-wander.inl	510	transfer	if (InterlockedCompareExchange64(pair, Bits(applied), Bits(original)) == Bits(original))
+src/sandbox/ship-wander.inl	519	transfer	restored = InterlockedCompareExchange64(field, Bits(original), Bits(applied)) == Bits(applied);
+src/sandbox/ship-wander.inl	560	read	Iteration it{state, args ? Ptr(Ptr(args)) : 0};
+src/sandbox/ship-wander.inl	572	native	reinterpret_cast<void (*)(Addr, Addr, std::uint8_t)>(g_base + AL::at<71041>)(state, args, flag);
+src/sandbox/ship-wander.inl	595	native	auto result = reinterpret_cast<Binary>(g_base + AL::at<100905>)(actor, slot);
+src/sandbox/ship-wander.inl	598	displacement	if (it && it->actor == actor && it->state + 0x20 == slot)
+src/sandbox/ship-wander.inl	614	native	auto result = reinterpret_cast<std::uint8_t (*)(Addr)>(g_base + AL::at<100930>)(actor);
+src/sandbox/ship-wander.inl	633	native	auto result = reinterpret_cast<Binary>(g_base + AL::at<82033>)(controller, slot);
+src/sandbox/ship-wander.inl	639	displacement,read	const auto expected = Ptr(it->state + 0x20), actual = Ptr(slot);
+src/sandbox/ship-wander.inl	665	displacement,read	const bool known = meters && parent && actor && Read(parent + 0xA8, offsets);
+src/sandbox/ship-wander.inl	672	native	const auto result = reinterpret_cast<std::uint8_t (*)(Addr, Addr)>(g_base + AL::at<70783>)(parent, actor);
+src/sandbox/wander-endpoints.inl	11	displacement	float angle = -1, dz = 1e9f;
+src/sandbox/wander-endpoints.inl	44	displacement	float angle = std::atan2(std::hypot(y * h - z * w, z * u - x * h), std::abs(det)) * 57.2957795f;
+src/sandbox/wander-endpoints.inl	141	native	if (it && it->actor == p.actor && p.vtable == g_base + AL::at<428716>)
+src/sandbox/wander-endpoints.inl	147	displacement,read	e.cell = Ptr(p.actor + 0xB0);
+src/sandbox/wander-endpoints.inl	150	displacement,read	e.controller = Ptr(p.actor + 0x240);
+src/sandbox/wander-endpoints.inl	168	displacement,read	e.controller && Ptr(actor + 0x240) == e.controller && MovementActor(actor + 0xF0) == actor &&
+src/sandbox/wander-endpoints.inl	169	displacement,read	ShipWander::Ship(actor) && Ptr(actor + 0xB0) == e.cell;
+src/sandbox/wander-endpoints.inl	185	displacement,read	Ptr(e.state + 0x20) == p.request && e.cell == Ptr(p.actor + 0xB0) && e.controller &&
+src/sandbox/wander-endpoints.inl	186	displacement,read	Ptr(p.actor + 0x240) == e.controller && e.pkg && Package(p.actor) == e.pkg &&
+src/sandbox/wander-endpoints.inl	187	displacement	MovementActor(p.actor + 0xF0) == p.actor;
+src/sandbox/wander-endpoints.inl	234	ABI	auto bytes = dest.size() * sizeof(dest[0]);
+src/sandbox/wander-endpoints.inl	235	ABI,read	return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void *>(from), dest.data(), bytes,
+src/sandbox/wander-endpoints.inl	239	displacement,read	if (!copy(vp, s->verts) || !copy(tp, s->faces) || Ptr(mesh + 0x18) != vp || Ptr(mesh + 0x28) != tp)
+src/sandbox/wander-endpoints.inl	277	native	if (!x.requestKnown || !x.pathKnown || x.flag || x.vtable != g_base + AL::at<428716> ||
+src/sandbox/wander-endpoints.inl	282	displacement,read	if (MovementActor(Ptr(agent + 0x10)) != e.actor)
+src/sandbox/wander-endpoints.inl	284	displacement,read	if (Ptr(e.state + 0x20) != x.request)
+src/sandbox/wander-endpoints.inl	286	displacement,read	if (Ptr(agent + 0x238) == x.request || Ptr(agent + 0x248))
+src/sandbox/wander-endpoints.inl	294	displacement	r = {std::atan(e.grade) * 57.2957795f, 0, e.face};
+src/sandbox/wander-endpoints.inl	321	read	std::uint8_t Ready(Addr agent, const void *rs, const void *ss)
+src/sandbox/wander-endpoints.inl	324	read	Addr req = Ptr(reinterpret_cast<Addr>(rs)), sol = Ptr(reinterpret_cast<Addr>(ss));
+src/sandbox/wander-endpoints.inl	326	native	auto result = reinterpret_cast<std::uint8_t (*)(Addr, const void *, const void *)>(g_base + AL::at<134903>)(
+src/sandbox/wander-endpoints.inl	330	native,read	if (result && req && sol && Ptr(req) == g_base + AL::at<428716> && Reject(agent, Snapshot(req, sol)))
+src/sandbox/wander-endpoints.inl	349	read	if (skip.agent && skip.agent == agent && Ptr(reinterpret_cast<Addr>(rs)) == skip.request &&
+src/sandbox/wander-endpoints.inl	350	read	Ptr(reinterpret_cast<Addr>(ss)) == skip.solution)
+src/sandbox/wander-endpoints.inl	356	native	reinterpret_cast<void (*)(Addr, const void *, const void *)>(g_base + AL::at<134936>)(agent, rs, ss);
+src/sandbox/wander-endpoints.inl	369	displacement,read	auto req = Ptr(reinterpret_cast<Addr>(context) + 0x38);
+src/sandbox/wander-endpoints.inl	370	native,read	if (!req || Ptr(req) != g_base + AL::at<428716> || !goal || !triangles)
+src/sandbox/wander-endpoints.inl	383	displacement,read	if (!Read(g, target) || !Valid(target) || !Read(g + 0x20, face) || face == UINT16_MAX || !Read(list, count) ||
+src/sandbox/wander-endpoints.inl	386	displacement,read	auto data = Ptr(list + 0x10);
+src/sandbox/wander-endpoints.inl	389	displacement,read	auto mesh = Ptr(data), info = Ptr(g + 0x10);
+src/sandbox/wander-endpoints.inl	390	displacement,read	if (!mesh || !info || Ptr(mesh + 0x198) != info || !Read(mesh + 0x10, nv) || nv > 65535 ||
+src/sandbox/wander-endpoints.inl	391	displacement,read	!Read(mesh + 0x20, nt) || nt > 65535 || face >= nt)
+src/sandbox/wander-endpoints.inl	393	displacement,read	auto vp = Ptr(mesh + 0x18), tp = Ptr(mesh + 0x28);
+src/sandbox/wander-endpoints.inl	396	ABI,read	if (!vp || !tp || !Read(tp + sizeof(tri) * face, tri))
+src/sandbox/wander-endpoints.inl	399	ABI,read	if (tri.vertices[i] >= nv || !Read(vp + sizeof(v[0]) * tri.vertices[i], v[i]))
+src/sandbox/wander-endpoints.inl	434	native	if (!path.requestKnown || path.vtable != g_base + AL::at<428716> || !path.pathKnown)
+src/sandbox/wander-endpoints.inl	436	displacement,read	auto direct = MovementActor(Ptr(agent + 0x10));
+src/sandbox/wander-endpoints.inl	479	native	if (!next.requestKnown || !next.pathKnown || next.vtable != g_base + AL::at<428716> || next.flag > 1 ||
+src/sandbox/wander-endpoints.inl	495	displacement,read	auto direct = MovementActor(Ptr(agent + 0x10));
+src/sandbox/wander-endpoints.inl	500	displacement,read	if (!Read(e.actor + 0x8C, here) || !ReadRoute(old.solution, path))
+src/sandbox/wander-endpoints.inl	539	displacement,read	GetTickCount64() - e.born < 30000 && Same(e, actor) && Ptr(state + 0x20) == req)
+src/sandbox/wander-endpoints.inl	542	transfer,ABI	std::memcpy(&bits, &timer, sizeof(bits));
+src/sandbox/wander-endpoints.inl	543	displacement,transfer,ABI	InterlockedCompareExchange(reinterpret_cast<volatile LONG *>(state + 0x10), 0, bits);
+src/sandbox/wander-endpoints.inl	550	displacement	std::atan(e.grade) * 57.2957795f + .0001f < ShipWander::Height::slopeDegrees)
+src/sandbox/wander-endpoints.inl	554	displacement,read	if (!Read(actor + 0x8C, pos) || !Valid(pos) || !Read(req + 0x60, goal) || !Valid(goal) ||
+src/sandbox/wander-endpoints.inl	555	displacement,read	D2(goal, e.candidate) > .35f * .35f || D2(pos, goal) > .45f * .45f || Ptr(state + 0x20) != req ||
+src/sandbox/wander-endpoints.inl	556	displacement,native,read	Ptr(req) != g_base + AL::at<428716> || !Read(state + 0x30, step) || step != 0)
+src/sandbox/wander-endpoints.inl	576	transfer,ABI	std::memcpy(&bits, &timer, sizeof(bits));
+src/sandbox/wander-endpoints.inl	577	displacement,transfer,ABI	InterlockedCompareExchange(reinterpret_cast<volatile LONG *>(state + 0x10), 0, bits);
+src/search/approach.h	44	displacement	unsigned n = a.neighbors[j], x = a.vertices[j], y = a.vertices[(j + 1) % 3];
+src/search/approach.h	54	displacement	if (f[n].neighbors[k] == u && f[n].vertices[k] == y && f[n].vertices[(k + 1) % 3] == x &&
+src/search/approach.h	62	displacement	std::vector<Link> edges(path.size() - 1);
+src/search/approach.h	67	displacement,read	if (f[u].neighbors[j] == path[i + 1] && read(u, j, edges[i]))
+src/search/approach.h	70	displacement	for (unsigned i = 4; i + 3 < edges.size(); ++i)
+src/search/approach.h	73	displacement	if (!narrow(i) || !narrow(i + 1) || (!narrow(i + 2) && !narrow(i + 3)))
+src/search/approach.h	75	displacement	for (unsigned gap = 1; gap <= 6 && gap + 5 <= i; gap++)
+src/search/approach.h	78	displacement	for (unsigned pivot : {edges[end - 1].a, edges[end - 1].b})
+src/search/approach.h	81	displacement	while (base && edges[base - 1].key.mesh &&
+src/search/approach.h	82	displacement	(edges[base - 1].a == pivot || edges[base - 1].b == pivot))
+src/search/approach.h	86	displacement	unsigned u = path[base], prev = path[base + 1], entry = UINT32_MAX;
+src/search/approach.h	93	read	if (f[u].neighbors[j] == prev || !read(u, j, next) || next.width < radius ||
+src/search/approach.h	107	displacement	auto e = edges[end - 1].key;
+src/search/approach.h	108	displacement	e.pathIndex = end - 1;
+src/search/corridor-proof.inl	23	ABI,read	ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), data, size, &read) &&
+src/search/corridor-proof.inl	57	displacement,read	if (!Read(a + 0x10, fromInfo) || !Read(b + 0x10, toInfo) || !fromInfo || fromInfo != toInfo)
+src/search/corridor-proof.inl	62	displacement,read	if (!Read(data, mesh) || !mesh || !Read(mesh + 0x198, info) || info != fromInfo)
+src/search/corridor-proof.inl	67	displacement,read	if (!Read(a + 0x20, first) || !Read(b + 0x20, last) || !Read(mesh + 0x10, nv) || !nv || nv > 65535 ||
+src/search/corridor-proof.inl	68	displacement,read	!Read(mesh + 0x20, nt) || !nt || nt > 65535 || !Read(mesh + 0x18, vp) || !Read(mesh + 0x28, tp))
+src/search/corridor-proof.inl	73	ABI	std::vector<std::array<std::byte, 0x20>> entries(count);
+src/search/corridor-proof.inl	79	ABI,read	ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), out, bytes,
+src/search/corridor-proof.inl	83	displacement,ABI,read	if (!copy(data, entries.data(), count * 0x20u) || !copy(vp, vertices.data(), nv * sizeof(vertices[0])) ||
+src/search/corridor-proof.inl	84	ABI,read	!copy(tp, faces.data(), nt * sizeof(faces[0])))
+src/search/corridor-proof.inl	95	transfer	std::memcpy(&owner, entries[i].data(), 8);
+src/search/corridor-proof.inl	96	displacement,transfer	std::memcpy(&triangle, entries[i].data() + 8, 2);
+src/search/corridor-proof.inl	110	displacement	auto u = path[i - 1], v = path[i];
+src/search/edge-eligibility.inl	31	ABI	struct alignas(16) Node
+src/search/edge-eligibility.inl	39	ABI	static_assert(sizeof(Node) == 32 && offsetof(Node, xyz) == 16);
+src/search/edge-eligibility.inl	62	ABI	kRequestFilterSite.original)(reinterpret_cast<void *>(request), &k);
+src/search/edge-eligibility.inl	74	displacement,read	auto out = Ptr(ctx + 0x40);
+src/search/edge-eligibility.inl	76	displacement,read	return out && Ptr(ctx + 0x38) == p.request && Read(out + 0xB4, mode) && mode == 1 &&
+src/search/edge-eligibility.inl	95	displacement,read	auto info = Ptr(mesh + 0x198);
+src/search/edge-eligibility.inl	96	displacement,read	if (!info || Ptr(x + 0x10) != info || Ptr(y + 0x10) != info || !Read(x + 0x20, first) ||
+src/search/edge-eligibility.inl	97	displacement,read	!Read(y + 0x20, last) || first == 65535 || last == 65535)
+src/search/edge-eligibility.inl	161	displacement	if (checked >= 128 || trial.input.size >= before + 32)
+src/search/edge-eligibility.inl	165	displacement	for (unsigned j = 0; j < 3 && trial.input.size < before + 32 && checked < 128; ++j)
+src/search/edge-eligibility.inl	215	ABI	auto &faces = *static_cast<GraphArray *>(triangles);
+src/search/edge-eligibility.inl	216	ABI	auto &edges = *static_cast<GraphArray *>(exclusions);
+src/search/edge-eligibility.inl	217	ABI	auto &bad = *static_cast<GraphArray *>(const_cast<void *>(badNodes));
+src/search/edge-eligibility.inl	220	displacement	edges.size + 1 != faces.size || faces.size > faces.capacity || edges.size > edges.capacity ||
+src/search/edge-eligibility.inl	228	ABI	auto *raw = reinterpret_cast<Node *>(faces.data);
+src/search/edge-eligibility.inl	229	ABI	auto *links = reinterpret_cast<Key *>(edges.data);
+src/search/edge-eligibility.inl	230	ABI	auto *keys = reinterpret_cast<Key *>(bad.data);
+src/search/edge-eligibility.inl	234	displacement	if (!mesh || !ends(mesh, start, goal, first, last) || raw[0].face != first || raw[faces.size - 1].face != last)
+src/search/edge-eligibility.inl	250	displacement	DirectRoute::side(f, a, raw[i + 1].face) != int(links[i].side)))
+src/search/edge-eligibility.inl	261	displacement	auto a = key.face, b = raw[i + 1].face;
+src/search/edge-eligibility.inl	293	displacement	auto &y = v[ids[(k.side + 1) % 3]];
+src/search/edge-eligibility.inl	308	displacement	nodes.push_back(raw[faces.size - 1]);
+src/search/edge-eligibility.inl	324	transfer,ABI	std::memcpy(raw, nodes.data(), nodes.size() * sizeof(Node));
+src/search/edge-eligibility.inl	325	transfer,ABI	std::memcpy(links, out.data(), out.size() * sizeof(Key));
+src/search/expanded-search.inl	46	displacement,read	const auto output = Ptr(reinterpret_cast<uintptr_t>(ctx) + 0x40);
+src/search/expanded-search.inl	53	displacement,read	!seg.attempt || !Read(output + 0x90, existing) || existing || !Read(p.request + 0x148, radius) ||
+src/search/expanded-search.inl	54	read	!(radius >= .15f && radius <= .65f) || !Read(reinterpret_cast<uintptr_t>(from), a) ||
+src/search/expanded-search.inl	55	read	!Read(reinterpret_cast<uintptr_t>(to), b) || !Valid(a) || !Valid(b) || a.origin != UINT32_MAX ||
+src/search/expanded-search.inl	65	displacement,read	pending->vertices = Ptr(mesh + 0x18);
+src/search/expanded-search.inl	66	displacement,read	pending->faces = Ptr(mesh + 0x28);
+src/search/expanded-search.inl	72	ABI	auto &original = *static_cast<const TrialInput::Array *>(bad);
+src/search/expanded-search.inl	76	ABI	auto *list = reinterpret_cast<TrialInput::Key *>(original.data);
+src/search/expanded-search.inl	77	transfer	std::copy_n(list + before, pending->extra, pending->rejected.begin());
+src/search/expanded-search.inl	80	transfer	std::copy_n(list, before, failures.begin());
+src/search/expanded-search.inl	83	ABI	Array path{count, count, static_cast<TrialInput::Array *>(triangles)->arena,
+src/search/expanded-search.inl	85	displacement,ABI	Array edges{count - 1, cap, static_cast<TrialInput::Array *>(links)->arena,
+src/search/expanded-search.inl	92	displacement	std::byte pad[0x38];
+src/search/expanded-search.inl	109	read	if (!ReadRoute(addr, points) ||
+src/search/expanded-search.inl	112	displacement,read	original.size != before + pending->extra || Ptr(mesh + 0x18) != pending->vertices ||
+src/search/expanded-search.inl	113	displacement,read	Ptr(mesh + 0x28) != pending->faces || FindPending(p.request).serial != p.serial ||
+src/search/expanded-search.inl	117	transfer,ABI	static_cast<TrialInput::Array *>(const_cast<void *>(bad))->size = before;
+src/search/expanded-search.inl	142	ABI	auto &list = *static_cast<TrialInput::Array *>(bad);
+src/search/expanded-search.inl	145	displacement,read	g_segmentState.fullChain && Ptr(reinterpret_cast<uintptr_t>(ctx) + 0x40) == plan.output &&
+src/search/expanded-search.inl	146	displacement,read	Ptr(plan.mesh + 0x18) == plan.vertices && Ptr(plan.mesh + 0x28) == plan.faces &&
+src/search/expanded-search.inl	147	read	Read(reinterpret_cast<uintptr_t>(start), from) && Read(reinterpret_cast<uintptr_t>(goal), to) &&
+src/search/expanded-search.inl	149	displacement,read	p.task.matches(CurrentTask(p)) && Read(plan.output + 0xA4, flag) && !flag &&
+src/search/expanded-search.inl	150	displacement,read	Read(plan.output + 0x90, a) && Read(fresh + 0x90, b) && !a.size && a.capacity <= 65536 &&
+src/search/expanded-search.inl	154	displacement,transfer,ABI	std::swap(*reinterpret_cast<Detailed *>(plan.output + 0x90), *reinterpret_cast<Detailed *>(fresh + 0x90));
+src/search/expanded-search.inl	157	transfer,ABI	std::copy_n(plan.rejected.begin(), plan.extra, reinterpret_cast<TrialInput::Key *>(list.data) + list.size);
+src/search/global-retry.inl	20	ABI	auto *outputFaces = static_cast<TrialInput::Array *>(triangles);
+src/search/global-retry.inl	21	ABI	auto *outputLinks = static_cast<TrialInput::Array *>(exclusions);
+src/search/global-retry.inl	22	ABI	auto *nativeExclusions = static_cast<TrialInput::Array *>(const_cast<void *>(badNodes));
+src/search/global-retry.inl	23	displacement,read	auto controlSource = Ptr(ctl + 8);
+src/search/global-retry.inl	27	native,read	const bool layout = ctl && Ptr(ctl) == g_base + AL::at<479524> && controlSource &&
+src/search/global-retry.inl	28	displacement,read	Ptr(ctl + 0x238) == badNodeArray &&
+src/search/global-retry.inl	29	displacement,read	Ptr(reinterpret_cast<uintptr_t>(context) + 0x38) == pending.request && outputFaces &&
+src/search/global-retry.inl	31	native	Matches(CallSite{AL::Sites::SearchBegin, AL::at<135671>}) &&
+src/search/global-retry.inl	32	native	Matches(CallSite{AL::Sites::SearchEnd, AL::at<72276>});
+src/search/global-retry.inl	43	transfer,ABI	std::memcpy(trial.keys.data(), reinterpret_cast<void *>(nativeExclusions->data),
+src/search/global-retry.inl	44	ABI	trial.previous * sizeof(TrialInput::Key));
+src/search/global-retry.inl	75	ABI	alignas(16) std::array<std::byte, 0x340> tmp{};
+src/search/global-retry.inl	80	native	reinterpret_cast<Init>(g_base + AL::at<135671>)(tmp.data(), pending.request, controlSource,
+src/search/global-retry.inl	91	native	reinterpret_cast<void (*)(void *)>(g_base + AL::at<72276>)(ctl);
+src/search/global-retry.inl	95	displacement,transfer,ABI	std::memcpy(tmp.data() + 0x90, reinterpret_cast<const void *>(ctl + 0x90), 0x11);
+src/search/global-retry.inl	97	displacement,read	Ptr(addr) == Ptr(ctl) && Ptr(addr + 0x238) == reinterpret_cast<uintptr_t>(&trial.input);
+src/search/global-retry.inl	136	displacement,read	Ptr(reinterpret_cast<uintptr_t>(context) + 0x38) == pending.request)
+src/search/global-retry.inl	139	displacement,read	if (Read(pending.request + 0x60, retryGoal) && RequestIdentity::Same(retryGoal, pending.goal))
+src/search/graph.inl	27	displacement	g_segmentState.stockWidth = -1.0F;
+src/search/graph.inl	31	read	readBadBefore = Read(badNodeArray, badBefore);
+src/search/graph.inl	33	displacement,read	if (Read(pending.request + 0x148, agentRadius) && std::isfinite(agentRadius) && agentRadius >= 0.0F)
+src/search/graph.inl	60	displacement,read	Read(reinterpret_cast<std::uintptr_t>(start) + 0x10, fromInfo) && fromInfo == live->info &&
+src/search/graph.inl	61	displacement,read	Read(reinterpret_cast<std::uintptr_t>(goal) + 0x10, toInfo) && toInfo == live->info;
+src/search/graph.inl	69	native	reinterpret_cast<int (*)(const void *, const void *)>(g_base + AL::at<71608>);
+src/search/graph.inl	70	displacement	if (lookup(badNodes, key.data()) != -1)
+src/search/graph.inl	73	ABI,native	reinterpret_cast<AddBadEdgeFn>(g_base + AL::at<36511>)(reinterpret_cast<void *>(badNodeArray),
+src/search/graph.inl	75	displacement,read	if (!Read(badNodeArray, n) || n != badBefore + 1)
+src/search/graph.inl	104	displacement,read	return Read(addr + 0x10, info) && info == portalTicket->stamp.info && Read(addr + 0x20, face) &&
+src/search/graph.inl	109	displacement,read	endpoint(goal, segment.endFace) && Read(pending.request + 0x60, liveGoal) &&
+src/search/graph.inl	119	read	Read(badNodeArray, before);
+src/search/graph.inl	160	read	Read(array, count);
+src/search/graph.inl	161	displacement,read	Read(array + 0x10, data);
+src/search/graph.inl	163	displacement,read	ShipFloor::witness(pending.actorCell, Ptr(data), Ptr(reinterpret_cast<uintptr_t>(start) + 0x10));
+src/search/graph.inl	167	displacement,read	data && count >= 2 && count <= 16384 && Read(reinterpret_cast<std::uintptr_t>(start) + 0x10, fromInfo) &&
+src/search/graph.inl	168	displacement,read	fromInfo && Read(reinterpret_cast<std::uintptr_t>(goal) + 0x10, toInfo) && fromInfo == toInfo)
+src/search/graph.inl	173	displacement,read	return Read(item, mesh) && mesh && Read(mesh + 0x198, info) && info == fromInfo &&
+src/search/graph.inl	174	displacement,read	Read(item + 8, actual) && actual != UINT16_MAX &&
+src/search/graph.inl	175	displacement,read	Read(reinterpret_cast<std::uintptr_t>(descriptor) + 0x20, expected) && actual == expected;
+src/search/graph.inl	177	displacement	g_segmentState.fullChain = matchesEnd(data, start) && matchesEnd(data + (count - 1) * 0x20, goal);
+src/search/graph.inl	210	displacement,read	readable = Read(data + i * 0x20, owner) && owner == port.mesh && Read(data + i * 0x20 + 8, t);
+src/search/graph.inl	226	read	auto firstPassMesh = Ptr(data);
+src/search/graph.inl	230	displacement,read	if (m && m->valid && Ptr(firstPassMesh + 0x198) == Ptr(uintptr_t(start) + 16) &&
+src/search/graph.inl	231	displacement,read	Ptr(uintptr_t(start) + 16) == Ptr(uintptr_t(goal) + 16) &&
+src/search/graph.inl	232	displacement,read	Read(uintptr_t(start) + 32, retryStartFace) && Read(uintptr_t(goal) + 32, retryGoalFace) &&
+src/search/graph.inl	255	displacement,read	Read(data + 8, firstFace);
+src/search/graph.inl	256	displacement,read	Read(data + 8 + (count - 1) * 0x20, lastFace);
+src/search/independent-retry.inl	23	displacement,read	pending.task.matches(CurrentTask(pending)) && Read(pending.request + 0x60, confirmedGoal) &&
+src/search/independent-retry.inl	24	displacement,read	RequestIdentity::Same(confirmedGoal, pending.goal) && Ptr(uintptr_t(start) + 16) == live->info &&
+src/search/independent-retry.inl	25	displacement,read	Ptr(uintptr_t(goal) + 16) == live->info && Read(uintptr_t(start) + 32, a) &&
+src/search/independent-retry.inl	26	displacement,read	Read(uintptr_t(goal) + 32, b) && a == ev.first && b == ev.last;
+src/search/independent-retry.inl	29	ABI	ev.matches({reinterpret_cast<const TrialInput::Key *>(nativeExclusions->data), nativeExclusions->size}))
+src/search/independent-retry.inl	37	ABI,read	if (key.face >= witness.stamp.faceCount || !Read(witness.stamp.faces + sizeof(t) * key.face, t))
+src/search/independent-retry.inl	40	ABI,read	if (other >= witness.stamp.faceCount || !Read(witness.stamp.faces + sizeof(t) * other, back) ||
+src/search/independent-retry.inl	57	ABI	alignas(16) std::array<std::byte, 0x340> tmp{};
+src/search/independent-retry.inl	62	native	reinterpret_cast<Init>(g_base + AL::at<135671>)(tmp.data(), pending.request, controlSource,
+src/search/independent-retry.inl	73	native	reinterpret_cast<void (*)(void *)>(g_base + AL::at<72276>)(ctl);
+src/search/independent-retry.inl	76	displacement,transfer,ABI	std::memcpy(tmp.data() + 0x90, reinterpret_cast<const void *>(ctl + 0x90), 0x11);
+src/search/independent-retry.inl	77	displacement,read	if (Ptr(addr) != Ptr(ctl) || Ptr(addr + 0x238) != uintptr_t(&alternate.input) ||
+src/search/independent-retry.inl	92	displacement,read	if (!Read(outputFaces->data + k * 32 + 8, id) || id != ev.path[k])
+src/search/independent-retry.inl	114	transfer	outputFaces->size = outputLinks->size = 0;
+src/search/independent-retry.inl	117	transfer,ABI	std::memcpy(reinterpret_cast<void *>(nativeExclusions->data), ev.saved.data(),
+src/search/independent-retry.inl	118	ABI	ev.total * sizeof(TrialInput::Key));
+src/search/independent-retry.inl	119	transfer	nativeExclusions->size = ev.total;
+src/search/portal-selection.h	20	displacement	if (i < path.size() && i + 1 < path.size())
+src/search/portal-selection.h	21	displacement	pairs.emplace_back(path[i], path[i + 1]);
+src/search/portal-selection.h	91	displacement	auto u = f[x].vertices[j], w = f[x].vertices[(j + 1) % 3];
+src/search/portal-selection.h	94	displacement	distance[y] = distance[x] + 1;
+src/search/portal-selection.h	112	displacement	return float(p.hits) + .25f * float(std::min(4u, p.stalled)) + 4.f * clearance + (p.bypass >= 32 ? 2.f : 0.f);
+src/search/portal-selection.h	143	displacement	for (unsigned i = 0; i + 1 < chain.size(); ++i)
+src/search/portal-selection.h	145	displacement	unsigned a = chain[i], b = chain[i + 1];
+src/search/portal-selection.h	152	displacement	auto u = f[a].vertices[j], w = f[a].vertices[(j + 1) % 3];
+src/search/portal-selection.h	212	displacement	for (unsigned i = 1; i + 2 < chain.size(); ++i)
+src/search/portal-selection.h	214	displacement	unsigned a = chain[i], b = chain[i + 1];
+src/search/portal-selection.h	218	displacement	auto u = f[a].vertices[j], w = f[a].vertices[(j + 1) % 3];
+src/search/portal-selection.h	244	displacement	p.length = alternative(f, v, chain.front(), chain.back(), chain[p.i], chain[p.i + 1], width, blocked);
+src/search/retry-history.h	23	displacement	distance += RouteGuard::Distance(active[i], active[i + 1]);
+src/search/retry-history.h	74	ABI	auto ptr = reinterpret_cast<const std::byte *>(links.data);
+src/search/retry-history.h	78	transfer,ABI	std::memcpy(&k, ptr + sizeof(Key) * i, sizeof(Key));
+src/search/retry-history.h	101	transfer,ABI	std::memcpy(&k, reinterpret_cast<const std::byte *>(post.data) + sizeof(Key) * i, sizeof(Key));
+src/search/segment.inl	13	displacement	const auto previous = std::exchange(g_segmentState, SegmentState{pending.serial, 0, -1.0F});
+src/search/segment.inl	17	displacement,read	Furniture::preflight(Ptr(reinterpret_cast<uintptr_t>(context) + 0x38)));
+src/search/segment.inl	35	displacement,read	auto sol = Ptr(reinterpret_cast<uintptr_t>(context) + 0x40);
+src/search/segment.inl	39	displacement,read	auto data = Ptr(sol + 0x98);
+src/search/segment.inl	41	displacement,read	Ptr(reinterpret_cast<uintptr_t>(context) + 0x38) == pending.request &&
+src/search/segment.inl	42	displacement,read	Read(pending.request + 0x60, live) && RequestIdentity::Same(live, pending.goal) &&
+src/search/segment.inl	43	displacement,read	Read(sol + 0xA4, flag) && flag <= 1 && Read(sol + 0x90, n) && n >= 2 && n <= 256 && data &&
+src/search/segment.inl	44	displacement,ABI,read	Read(data + (n - 1) * kDetailedPointStride, end) && Valid(end) && end.origin == UINT32_MAX &&
+src/search/segment.inl	49	displacement,transfer,ABI	*reinterpret_cast<unsigned char *>(sol + 0xA4) = 1;
+src/search/segment.inl	64	displacement,read	if (Read(reinterpret_cast<std::uintptr_t>(context) + 0x40, solution))
+src/search/segment.inl	77	displacement,read	"Flight::path(pending, Ptr(reinterpret_cast<uintptr_t>(context) + 0x40), ""OUTPUT"", pending.request);"
+src/search/segment.inl	84	displacement,read	const auto output = Ptr(reinterpret_cast<uintptr_t>(context) + 0x40);
+src/search/segment.inl	89	displacement,read	Read(output + 0x90, count);
+src/search/segment.inl	90	displacement,read	Read(output + 0xA4, flag);
+src/search/ship-corridor.h	11	ABI	static_assert(sizeof(SeamWeld::Vertex) == 16 && sizeof(SeamWeld::Triangle) == 24);
+src/search/ship-corridor.h	129	displacement	const auto prev = path[i - 1];
+src/search/ship-corridor.h	140	displacement	if (b.neighbors[x] == id && a.neighbors[y] == prev && b.vertices[x] == a.vertices[(y + 1) % 3] &&
+src/search/ship-corridor.h	141	displacement	b.vertices[(x + 1) % 3] == a.vertices[y])
+src/search/trial-input.h	32	ABI	static_assert(sizeof(Key) == 24 && offsetof(Key, side) == 16 && sizeof(Array) == 24);
+src/search/trial-input.h	55	transfer,ABI	std::memcpy(keys.data(), reinterpret_cast<const void *>(src.data), sizeof(Key) * previous);
+src/search/trial-input.h	61	transfer,ABI	std::memcpy(&k, bytes.data(), sizeof(k));
+src/search/trial-input.h	90	displacement	links.size != faces.size - 1 || links.size > links.capacity || !links.data)
+src/search/trial-input.h	97	displacement,ABI	auto rec = reinterpret_cast<const std::byte *>(faces.data) + i * 32;
+src/search/trial-input.h	98	transfer	std::memcpy(&mesh, rec, 8);
+src/search/trial-input.h	99	displacement,transfer	std::memcpy(&face, rec + 8, 2);
+src/search/trial-input.h	102	displacement	if ((!i && face != start) || (i + 1 == faces.size && face != end))
+src/search/trial-input.h	125	transfer,ABI	std::memcpy(reinterpret_cast<void *>(bad.data), t.keys.data(), sizeof(Key) * t.previous);
+src/search/triangle-fan.h	18	displacement	return -1;
+src/search/triangle-fan.h	36	displacement	unsigned x = f[a].vertices[j], y = f[a].vertices[(j + 1) % 3];
+src/search/triangle-fan.h	66	displacement	unsigned p = f[a].vertices[(j + 1) % 3 == k ? k : j];
+src/search/triangle-fan.h	83	displacement	if (!center || !std::isfinite(area) || std::abs(area) < 1e-7 || sign * area < 0)
+src/search/triangle-fan.h	89	displacement	return (r[s] == p || r[(s + 1) % 3] == p) && length2(v, r[s], r[(s + 1) % 3]) >= cap * cap;
+src/ship-mesh.cpp	89	native	g_weldSeamEdges = Matches(kNativeTriangleAppend) && AL::Sites::TriangleAllocator != 0 &&
+src/ship-mesh.cpp	90	native	AL::Sites::AllocatorJump != 0 && Matches(AL::Sites::GrowLayout, kTriangleArrayGrowLayout) &&
+src/ship-mesh.cpp	91	ABI,read	Read(g_image + kTriangleArrayAllocator + sizeof(std::uintptr_t), growAdapter) &&
+src/ship-mesh.cpp	92	native	growAdapter == g_image + AL::at<36017>;
+src/ship-mesh.cpp	102	native	g_enableNeighborWrites && Matches(kClearCoveredNeighbor) && AL::Sites::PlaneTolerance != 0 &&
+src/ship-mesh.cpp	103	displacement,native,read	Read(g_image + AL::at<500978>, planeTolerance) && std::abs(planeTolerance + 0.107F) < 1e-6F &&
+src/ship-mesh.cpp	104	native	Matches(AL::Sites::PlaneFrame, kPlaneFrameLoad) && Matches(AL::Sites::SourceSide, kSourceSideSave);
+src/ship-mesh.cpp	106	displacement	g_enableNeighborWrites && trampoline.free_size() >= 2 * 14 && Matches(kObstacleSource);
+src/ship-mesh.cpp	112	displacement	g_enableObstacleSource && trampoline.free_size() >= 8 * 14 &&
+src/ship-mesh.cpp	117	native	trampoline.write_call<5>(g_image + AL::Sites::RequestPrimary, HookObstacleRequest);
+src/ship-mesh.cpp	118	native	trampoline.write_call<5>(g_image + AL::Sites::RequestSecondary, HookObstacleRequest);
+src/ship-mesh.cpp	119	native	trampoline.write_call<5>(g_image + AL::Sites::RequestRefresh, HookObstacleRequest);
+src/ship-mesh.cpp	120	native	trampoline.write_call<5>(g_image + AL::Sites::RequestUpdate, HookObstacleRequest);
+src/ship-mesh.cpp	121	native	trampoline.write_call<5>(g_image + AL::Sites::RequestCreate, HookObstacleRequest);
+src/ship-mesh.cpp	127	displacement	g_enableObstacleBuilder && trampoline.free_size() >= 2 * 14 && Matches(kCollisionCollector) &&
+src/ship-mesh.cpp	129	displacement,ABI	Matches(kCollisionPredicate, std::array<std::uint8_t, 14>{0x48, 0x83, 0xEC, 0x28, 0x48, 0x8D, 0x54, 0x24,
+src/ship-mesh.cpp	148	native	g_filterCutHeight = g_enableNeighborWrites && verifiedCandidates && AL::Sites::UpperAllowance != 0 &&
+src/ship-mesh.cpp	149	read	Read(g_image + kUpperCandidateAllowance, upperAllowance) &&
+src/ship-mesh.cpp	150	displacement	std::abs(upperAllowance - 0.2286F) < 1e-6F;
+src/smoothing/arc-clearance.h	11	ABI	using Descriptor = std::array<std::byte, 0x30>;
+src/smoothing/arc-clearance.h	29	displacement,transfer,ABI	std::memcpy(&original, source.data() + 0x28, sizeof(original));
+src/smoothing/arc-clearance.h	31	displacement	validatedRadius < .14F || validatedRadius >= original - 1.e-6F || original - validatedRadius > .0101F)
+src/smoothing/arc-clearance.h	34	displacement,transfer,ABI	std::memcpy(edit.descriptor.data() + 0x28, &validatedRadius, sizeof(validatedRadius));
+src/smoothing/boundary-check.h	32	displacement	auto &a = v[f.vertices[side]], &b = v[f.vertices[(side + 1) % 3]];
+src/smoothing/boundary-check.h	40	displacement	float origin = offset(v[f.vertices[(side + 2) % 3]]);
+src/smoothing/boundary-check.h	53	displacement	auto &x = v[g.vertices[k]], &y = v[g.vertices[(k + 1) % 3]];
+src/smoothing/boundary-check.h	55	displacement	origin * offset(v[g.vertices[(k + 2) % 3]]) < 0))
+src/smoothing/boundary-check.h	79	displacement	g.vertices[k] == f.vertices[(side + 1) % 3] && g.vertices[(k + 1) % 3] == f.vertices[side]);
+src/smoothing/branch-progress.h	68	displacement	while (r + 1 < path.size() && index(r) == base.size())
+src/smoothing/branch-progress.h	84	displacement	p.span += dist(q, center(f, v, path[j - 1]));
+src/smoothing/branch-progress.h	91	displacement	p.left = a + 1;
+src/smoothing/branch-progress.h	92	displacement	p.right = b + 1;
+src/smoothing/branch-progress.h	151	displacement	for (unsigned i = high - 1; i >= 2; --i)
+src/smoothing/clearance.inl	34	native	g_base + AL::at<135705>)(from, target, output, parameters, auxiliary, cost);
+src/smoothing/clearance.inl	49	displacement,read	Read(address + 0x2C, fullWidth);
+src/smoothing/clearance.inl	50	native	const bool result = reinterpret_cast<bool (*)(void *, void *)>(g_base + AL::at<135707>)(input, rules);
+src/smoothing/clearance.inl	79	native	const bool ok = reinterpret_cast<Fn>(g_base + AL::at<135702>)(a, b, c, d, e, f, g, h, i, j);
+src/smoothing/clearance.inl	95	native	reinterpret_cast<bool (*)(void *, const void *, const void *, void *)>(g_base + AL::at<135701>);
+src/smoothing/clearance.inl	108	read	if (Read(reinterpret_cast<std::uintptr_t>(a), descriptor) &&
+src/smoothing/clearance.inl	109	displacement,read	Read(reinterpret_cast<std::uintptr_t>(c) + 0xC, cornerRadius) && std::isfinite(cornerRadius) &&
+src/smoothing/clearance.inl	157	ABI	const auto table = *reinterpret_cast<const std::uintptr_t *>(a);
+src/smoothing/clearance.inl	158	displacement,ABI	const auto fn = *reinterpret_cast<const std::uintptr_t *>(table + 0x10);
+src/smoothing/clearance.inl	180	transfer,ABI	std::memcpy(&bits, &radius, sizeof(bits));
+src/smoothing/clearance.inl	184	ABI	reinterpret_cast<void *>((reinterpret_cast<std::uintptr_t>(previous) & kShipSegment) |
+src/smoothing/clearance.inl	211	native	reinterpret_cast<void (*)(void *)>(g_base + AL::at<134291>)(builder);
+src/smoothing/clearance.inl	218	native	reinterpret_cast<void (*)(void *)>(g_base + AL::at<134291>)(builder);
+src/smoothing/corridor-feedback.h	58	transfer	std::memcpy(out.data(), &mesh, 8);
+src/smoothing/corridor-feedback.h	59	displacement,transfer	std::memcpy(out.data() + 8, &tri, 2);
+src/smoothing/corridor-feedback.h	60	displacement,transfer	std::memcpy(out.data() + 16, &slot, 4);
+src/smoothing/corridor-feedback.h	83	displacement	if (!failed || !completeCapture || !mesh || path.size() < 4 || minimumPathIndex >= path.size() - 2)
+src/smoothing/corridor-feedback.h	108	displacement	if (!std::isfinite(gap) || gap >= -1.e-5)
+src/smoothing/corridor-feedback.h	110	displacement	for (unsigned i = std::max(1u, minimumPathIndex); i + 2 < path.size(); ++i)
+src/smoothing/corridor-feedback.h	114	displacement	const auto t = path[i], n = path[i + 1];
+src/smoothing/corridor-feedback.h	123	displacement	const auto v = f.vertices[s], w = f.vertices[(s + 1) % 3];
+src/smoothing/corridor-feedback.h	129	displacement	g.vertices[(back + 1) % 3] == v)
+src/smoothing/corridor-feedback.h	222	displacement	if (furthestIndex == UINT32_MAX || furthestIndex < 1 || furthestIndex + 2 >= path.size())
+src/smoothing/corridor-feedback.h	224	displacement	const auto t = path[furthestIndex], n = path[furthestIndex + 1];
+src/smoothing/corridor-feedback.h	237	displacement	const auto v = faces[t].vertices[side], w = faces[t].vertices[(side + 1) % 3];
+src/smoothing/corridor-feedback.h	240	displacement	faces[n].vertices[(k + 1) % 3] == v)
+src/smoothing/corridor-memory.h	97	ABI,read	const auto get = [&](std::uintptr_t address, auto &value) { return read(address, &value, sizeof(value)); };
+src/smoothing/corridor-memory.h	98	displacement,read	if (!p.mesh || (checkPortal && (p.side >= 3 || p.reverseSide >= 3)) || !get(p.mesh + 0x198, s.info) ||
+src/smoothing/corridor-memory.h	99	displacement,read	!s.info || !get(s.info + 0xB8, s.meshId) || !get(p.mesh + 0x10, s.vertexCount) || !s.vertexCount ||
+src/smoothing/corridor-memory.h	100	displacement,read	s.vertexCount > 65535 || !get(p.mesh + 0x20, s.faceCount) || !s.faceCount || s.faceCount > 65535 ||
+src/smoothing/corridor-memory.h	103	displacement,read	!get(p.mesh + 0x18, s.vertices) || !s.vertices || !get(p.mesh + 0x28, s.faces) || !s.faces)
+src/smoothing/corridor-memory.h	107	ABI,read	if (!read(s.vertices, vertices.data(), vertices.size() * sizeof(vertices[0])) ||
+src/smoothing/corridor-memory.h	108	ABI,read	!read(s.faces, faces.data(), faces.size() * sizeof(faces[0])))
+src/smoothing/corridor-memory.h	116	displacement	a.vertices[p.side] != b.vertices[(p.reverseSide + 1) % 3] ||
+src/smoothing/corridor-memory.h	117	displacement	a.vertices[(p.side + 1) % 3] != b.vertices[p.reverseSide] || a.vertices[p.side] >= s.vertexCount ||
+src/smoothing/corridor-memory.h	118	displacement	a.vertices[(p.side + 1) % 3] >= s.vertexCount)
+src/smoothing/corridor-memory.h	125	displacement,read	if (!get(s.mesh + 0x198, current.info) || current.info != s.info ||
+src/smoothing/corridor-memory.h	126	displacement,read	!get(current.info + 0xB8, current.meshId) || !get(s.mesh + 0x10, current.vertexCount) ||
+src/smoothing/corridor-memory.h	127	displacement,read	!get(s.mesh + 0x20, current.faceCount) || !get(s.mesh + 0x18, current.vertices) ||
+src/smoothing/corridor-memory.h	128	displacement,read	!get(s.mesh + 0x28, current.faces) || current != s)
+src/smoothing/corridor-memory.h	133	ABI	auto *bytes = static_cast<const unsigned char *>(data);
+src/smoothing/corridor-memory.h	140	ABI	hash(vertices.data(), vertices.size() * sizeof(vertices[0]));
+src/smoothing/corridor-memory.h	141	ABI	hash(faces.data(), faces.size() * sizeof(faces[0]));
+src/smoothing/corridor-walk.h	15	displacement	float clearanceMiss = -1;
+src/smoothing/corridor-walk.h	61	displacement	auto i = f[t].vertices[j], l = f[t].vertices[(j + 1) % 3];
+src/smoothing/corridor-walk.h	109	displacement	auto a = path[i - 1], b = path[i];
+src/smoothing/corridor-walk.h	118	displacement	if (!step(miss, i + 1 == path.size() && j == count))
+src/smoothing/detour-trials.inl	42	native	p.vtable != g_base + AL::at<429184> || !p.retry.ship || !p.retry.cabin)
+src/smoothing/detour-trials.inl	49	displacement,read	return live && *live == stamp && Ptr(ctx + 0x38) == p.request && Ptr(ctx + 0x40) == initial &&
+src/smoothing/detour-trials.inl	50	read	Ptr(p.request) == p.vtable;
+src/smoothing/detour-trials.inl	55	read	if (!Read(reinterpret_cast<uintptr_t>(from), a) || !Read(reinterpret_cast<uintptr_t>(to), b) ||
+src/smoothing/detour-trials.inl	65	displacement,read	return Valid(b) && Valid(p.goal) && p.goal.origin == UINT32_MAX && Read(p.request + 0x60, live) &&
+src/smoothing/detour-trials.inl	69	read	if (!Read(reinterpret_cast<uintptr_t>(triangles), list) ||
+src/smoothing/detour-trials.inl	70	read	!Read(reinterpret_cast<uintptr_t>(badNodes), bad) ||
+src/smoothing/detour-trials.inl	71	read	!Read(reinterpret_cast<uintptr_t>(exclusions), extra) || !list.data || (bad.size && !bad.data) ||
+src/smoothing/detour-trials.inl	73	displacement	bad.capacity < bad.size || extra.size != list.size - 1 || extra.capacity < extra.size)
+src/smoothing/detour-trials.inl	86	ABI	if (!CopySearchBytes(list.data, nodes.data(), nodes.size() * sizeof(Entry)) ||
+src/smoothing/detour-trials.inl	87	ABI	!CopySearchBytes(extra.data, links.data(), links.size() * sizeof(Link)) ||
+src/smoothing/detour-trials.inl	88	ABI	(bad.size && !CopySearchBytes(bad.data, keys.data(), keys.size() * sizeof(Link))))
+src/smoothing/detour-trials.inl	97	displacement	DirectRoute::side(m->faces, e.face, nodes[i + 1].face) != int(links[i].side)))
+src/smoothing/detour-trials.inl	111	displacement	for (size_t j = i; j < std::min(i + 48, chain.size()); ++j)
+src/smoothing/detour-trials.inl	112	ABI	"offset += snprintf(text + offset, sizeof(text) - offset, ""%u,"", chain[j]);"
+src/smoothing/detour-trials.inl	122	displacement	auto edgeStartIndex = t.vertices[k.side], edgeEndIndex = t.vertices[(k.side + 1) % 3];
+src/smoothing/detour-trials.inl	165	displacement,read	Read(reinterpret_cast<uintptr_t>(to) + 0x20, face);
+src/smoothing/detour-trials.inl	196	transfer	ev->count = unsigned(chain.size());
+src/smoothing/detour-trials.inl	200	transfer,ABI	std::memcpy(&ev->saved[i], &keys[i], sizeof(TrialInput::Key));
+src/smoothing/detour-trials.inl	201	read	std::copy(chain.begin(), chain.end(), ev->path.begin());
+src/smoothing/detour-trials.inl	233	displacement	nativeFrontier < chain.size() - 1 ? chain[nativeFrontier + 1] : UINT32_MAX,
+src/smoothing/detour-trials.inl	257	displacement	auto fromFace = chain[pick.i], toFace = chain[pick.i + 1];
+src/smoothing/detour-trials.inl	320	displacement	auto next = high < sizeBefore && high + 1 < sizeBefore ? sequence.current[high + 1] : UINT32_MAX;
+src/smoothing/detour-trials.inl	329	displacement	if (plan.path.empty() && high < sizeBefore && high + 1 < sizeBefore)
+src/smoothing/detour-trials.inl	335	displacement	faces[face].vertices[(j + 1) % 3] < verts.size())
+src/smoothing/detour-trials.inl	345	displacement	if (bridgeEnabled && plan.path.empty() && high < sizeBefore && high + 1 < sizeBefore)
+src/smoothing/detour-trials.inl	370	displacement	if (plan.path[n - 1] == e.face && plan.path[n] == m->faces[e.face].neighbors[e.side])
+src/smoothing/detour-trials.inl	381	transfer	std::copy_n(keys.begin(), before, failures.begin());
+src/smoothing/detour-trials.inl	395	displacement	if (i + 1 == n)
+src/smoothing/detour-trials.inl	397	displacement	unsigned nextFace = plan.path[i + 1];
+src/smoothing/detour-trials.inl	401	displacement	if (k < links.size() && chain[k + 1] == nextFace)
+src/smoothing/detour-trials.inl	412	displacement	auto &x = m->vertices[f.vertices[j]], &y = m->vertices[f.vertices[(j + 1) % 3]];
+src/smoothing/detour-trials.inl	414	displacement,transfer,ABI	std::memcpy(reinterpret_cast<std::byte *>(&node) + 16, mid, sizeof(mid));
+src/smoothing/detour-trials.inl	420	displacement	Array special{n - 1, cap, extra.arena, reinterpret_cast<uintptr_t>(edges.data())};
+src/smoothing/detour-trials.inl	426	displacement	std::byte reserved[0x38];
+src/smoothing/detour-trials.inl	451	read	bool valid = found && ReadRoute(addr, points) && points.size() >= 2 && points.size() <= 256;
+src/smoothing/detour-trials.inl	495	displacement,read	if (!Read(initial + 0x90, old) || !Read(addr + 0x90, fresh) || !Read(initial + 0xa4, x) ||
+src/smoothing/detour-trials.inl	496	displacement,read	!Read(addr + 0xa4, y) || x || y || old.size > old.capacity || old.capacity > 65536 ||
+src/smoothing/detour-trials.inl	501	read	if (!Read(reinterpret_cast<uintptr_t>(badNodes), now) || now.data != bad.data ||
+src/smoothing/detour-trials.inl	507	displacement,read	const bool readable = p.actor && Read(p.actor + 0x8c, actual);
+src/smoothing/detour-trials.inl	508	displacement	const float offset = readable ? RouteGuard::Distance(actual, points.front()) : -1.f;
+src/smoothing/detour-trials.inl	525	displacement,transfer,ABI	std::swap(*reinterpret_cast<Detailed *>(initial + 0x90), *reinterpret_cast<Detailed *>(addr + 0x90));
+src/smoothing/detour-trials.inl	526	transfer,ABI	static_cast<Array *>(badNodes)->size = before;
+src/smoothing/direct-route.h	36	displacement	return -1;
+src/smoothing/direct-route.h	41	displacement	f[a].vertices[i] == f[b].vertices[(k + 1) % 3] &&
+src/smoothing/direct-route.h	42	displacement	f[a].vertices[(i + 1) % 3] == f[b].vertices[k])
+src/smoothing/direct-route.h	44	displacement	return -1;
+src/smoothing/direct-route.h	94	displacement	if (fresh && a.idx != UINT32_MAX && z.idx != UINT32_MAX && (a.idx + 1 == z.idx || z.idx + 1 == a.idx) &&
+src/smoothing/direct-route.h	147	displacement	bool orig = m.idx != UINT32_MAX && n.idx == m.idx + 1;
+src/smoothing/direct-route.h	167	displacement	const auto &x = v[f[a].vertices[j]], &y = v[f[a].vertices[(j + 1) % 3]];
+src/smoothing/direct-route.h	180	displacement	n.depth = n.idx == UINT32_MAX ? m.depth + 1 : 0;
+src/smoothing/direct-route.h	199	displacement	auto a = out[i - 1], b = out[i];
+src/smoothing/direct-route.h	207	displacement	if (changed || s[b].idx != last + 1)
+src/smoothing/direct-route.h	211	displacement	if (s[chain[k]].bad & (1u << side(f, chain[k], chain[k + 1])))
+src/smoothing/direct-route.h	255	displacement	if (std::find(faces.begin(), faces.end(), path[i - 1]) != faces.end())
+src/smoothing/direct-route.h	256	displacement	return unsigned(i - 1);
+src/smoothing/direct-route.h	352	displacement	return -2;
+src/smoothing/direct-route.h	355	displacement	return -2;
+src/smoothing/direct-route.h	357	displacement	std::vector<int> distance(f.size(), -1);
+src/smoothing/direct-route.h	375	displacement	auto &a = v[f[t].vertices[j]], &c = v[f[t].vertices[(j + 1) % 3]];
+src/smoothing/direct-route.h	378	displacement	distance[b] = distance[t] + 1;
+src/smoothing/direct-route.h	384	displacement	return -1;
+src/smoothing/direct-route.h	405	displacement	auto a = p.path[i - 1], b = p.path[i];
+src/smoothing/direct-route.h	453	displacement	unsigned t = p.path[i - 1];
+src/smoothing/direct-route.h	457	displacement	auto &a = v[f[t].vertices[k]], &b = v[f[t].vertices[(k + 1) % 3]];
+src/smoothing/direct-route.h	470	displacement	sum += .55 * (1. - std::clamp(dx * ux + dy * uy, -1., 1.));
+src/smoothing/direct-route.h	496	displacement	if (high >= current.size() || high + 1 >= current.size() || current.size() < 3)
+src/smoothing/direct-route.h	502	displacement	constexpr int local[] = {0, -1, -2, -3, -5, -7, -9, -12, 1, 2, 3};
+src/smoothing/direct-route.h	505	displacement	int delta = upstream ? -1 - pass : local[pass];
+src/smoothing/direct-route.h	507	displacement	if (i < 0 || size_t(i + 1) >= current.size())
+src/smoothing/direct-route.h	509	displacement	unsigned a = current[i], b = current[i + 1];
+src/smoothing/direct-route.h	521	displacement	while (right > lo && end > lo && current[right - 1] == p.path[end - 1])
+src/smoothing/direct-route.h	526	displacement	if (!lo || right >= current.size() || lo > high + 3 ||
+src/smoothing/direct-route.h	527	displacement	(upstream ? (right > high || right + 16 < high) : right + 3 < high))
+src/smoothing/direct-route.h	529	displacement	double cost = score(p, f, v) + 12. * reused(p, f) +
+src/smoothing/direct-route.h	530	displacement	((lo <= high + 1 && right >= high + 1) ? 0. : 10.) + .25 * std::abs(delta);
+src/smoothing/direct-route.h	581	displacement	unsigned a = current[i - 1], b = current[i];
+src/smoothing/direct-route.h	582	displacement	if (index[a] != UINT32_MAX && index[b] == index[a] + 1)
+src/smoothing/direct-route.h	593	displacement	auto e = options[limit == 1 ? 0 : i * (options.size() - 1) / (limit - 1)];
+src/smoothing/direct-route.h	598	displacement	auto cost = score(variant, f, v) + 12. * reused(variant, f);
+src/smoothing/frontier-bridge.h	42	displacement	if (high >= chain.size() || high + 1 >= chain.size() || chain.size() < 3 || chain.size() > 768 ||
+src/smoothing/frontier-bridge.h	128	displacement	if (a == chain[high] && b == chain[high + 1])
+src/smoothing/frontier-bridge.h	156	displacement	auto &x = v[f[a].vertices[j]], &y = v[f[a].vertices[(j + 1) % 3]];
+src/smoothing/frontier-bridge.h	164	displacement	unsigned cost = s[a].cost + 1 + ((s[a].penalty & (1u << j)) ? 3 : 0);
+src/smoothing/frontier-bridge.h	170	displacement	s[b].depth = s[a].depth + 1;
+src/smoothing/frontier-bridge.h	178	displacement	p.path.assign(chain.begin(), chain.begin() + left + 1);
+src/smoothing/frontier-bridge.h	181	displacement	std::reverse(p.path.begin() + left + 1, p.path.end());
+src/smoothing/frontier-bridge.h	194	displacement	double cost = Sequence::score(p, f, v) + 12. * seq.reused(p, f);
+src/smoothing/frontier-stream.h	55	read	auto x = read();
+src/smoothing/frontier-stream.h	107	displacement	for (unsigned i = h + 1; i > 0; --i)
+src/smoothing/frontier-stream.h	109	displacement	auto it = std::find(original.begin(), original.end(), chain[i - 1]);
+src/smoothing/frontier-stream.h	111	displacement	return unsigned(it - original.begin()) + 1;
+src/smoothing/native-sections.inl	14	ABI	struct alignas(16) Entry
+src/smoothing/native-sections.inl	20	ABI	static_assert(sizeof(Array) == 24 && sizeof(Entry) == 32);
+src/smoothing/native-sections.inl	25	ABI	alignas(16) std::array<std::byte, 0x100> data{};
+src/smoothing/native-sections.inl	36	displacement,transfer	std::memcpy(data.data() + 16, &inlineStorage, 4);
+src/smoothing/native-sections.inl	37	displacement,transfer,ABI	std::memcpy(data.data() + 0xbc, reinterpret_cast<const void *>(original + 0xbc), 0x1c);
+src/smoothing/native-sections.inl	43	native	reinterpret_cast<void (*)(void *)>(g_base + AL::at<133875>)(data.data());
+src/smoothing/native-sections.inl	83	ABI	static_assert(sizeof(Detailed) == 16 && kDetailedPointStride == 0x58);
+src/smoothing/prefix-candidates.h	41	displacement	proposed >= prior + 2.f && left >= 2.f;
+src/smoothing/prefix-candidates.h	61	displacement	unsigned limit = std::min(96u, unsigned(chain.size()) - 3);
+src/smoothing/prefix-candidates.h	72	displacement	limit = std::min(limit, unsigned(q.index * 3 / 4));
+src/smoothing/progressive-smoothing.inl	100	displacement	auto n = q.index + 1;
+src/smoothing/progressive-smoothing.inl	109	displacement,transfer	std::copy_n(links.begin(), n - 1, edges.begin());
+src/smoothing/progressive-smoothing.inl	110	transfer	std::copy_n(keys.begin(), before, failures.begin());
+src/smoothing/progressive-smoothing.inl	112	displacement	Array gates{n - 1, cap, extra.arena, uintptr_t(edges.data())};
+src/smoothing/progressive-smoothing.inl	118	displacement	std::byte pad[0x38];
+src/smoothing/progressive-smoothing.inl	136	read	ReadRoute(fresh, points) && Distance(points.front(), XYZ(from)) <= .25f &&
+src/smoothing/progressive-smoothing.inl	188	displacement,read	!p.task.matches(CurrentTask(p)) || Ptr(ctx + 0x38) != p.request || Ptr(ctx + 0x40) != output ||
+src/smoothing/progressive-smoothing.inl	189	displacement,read	!Read(p.request + 0x60, goal) || !RequestIdentity::Same(goal, p.goal))
+src/smoothing/progressive-smoothing.inl	197	displacement,read	if (!Read(output + 0xa4, flag) || flag != 1 || !Read(output + 0x90, a) || !Read(fresh + 0x90, b) ||
+src/smoothing/progressive-smoothing.inl	199	read	b.size < 2 || b.size > b.capacity || b.capacity > 65536 || !ReadPartialPath(output, old) ||
+src/smoothing/progressive-smoothing.inl	203	displacement,read	if (!p.actor || !Read(p.actor + 0x8c, actual) || !(Distance(actual, plan->start) <= .85f))
+src/smoothing/progressive-smoothing.inl	212	displacement,transfer,ABI	std::swap(*reinterpret_cast<Detailed *>(output + 0x90), *reinterpret_cast<Detailed *>(fresh + 0x90));
+src/smoothing/projected-goal.h	68	displacement	auto &u = v[f[i].vertices[j]], &w = v[f[i].vertices[(j + 1) % 3]];
+src/smoothing/projected-goal.h	80	displacement	int face = -1;
+src/smoothing/projected-goal.h	130	displacement	int target = -1;
+src/smoothing/projected-goal.h	189	displacement	while (r.covered < r.count && hit[r.covered + 1])
+src/smoothing/reachability.inl	18	native	const bool result = reinterpret_cast<Fn>(g_base + AL::at<134290>)(builder, start, end);
+src/smoothing/reachability.inl	42	native	g_base + AL::at<134305>)(descriptor, direction, target, output);
+src/smoothing/reachability.inl	59	native	g_base + AL::at<134271>)(from, to, side, output);
+src/smoothing/reachability.inl	81	native	reinterpret_cast<float (*)(void *, const void *)>(g_base + AL::at<134307>)(builder, state);
+src/smoothing/rejected-edges.inl	48	read	Read(address, key.mesh);
+src/smoothing/rejected-edges.inl	49	displacement,read	Read(address + 8, key.triangle);
+src/smoothing/rejected-edges.inl	50	displacement,read	Read(address + 0x10, key.side);
+src/smoothing/rejected-edges.inl	83	native	const auto result = reinterpret_cast<int (*)(const void *, const void *)>(g_base + AL::at<71608>)(list, edge);
+src/smoothing/rejected-edges.inl	84	displacement	if (result == -1 && g_smoothReasons && reinterpret_cast<std::uintptr_t>(list) == g_smoothReasons->list)
+src/smoothing/smooth-route.inl	22	read	const bool known = pending.serial && Read(reasons.list, originalBad);
+src/smoothing/smooth-route.inl	32	displacement,read	(deltaZ <= .20F || crossVerified) && Read(pending.request + 0x148, cornerRadius) &&
+src/smoothing/smooth-route.inl	48	displacement,read	auto output = Ptr(reinterpret_cast<std::uintptr_t>(context) + 0x40);
+src/smoothing/smooth-route.inl	50	displacement,read	if (output && Read(output + 0x90, size) && !size)
+src/smoothing/smooth-route.inl	123	read	Read(reasons.list, rejectedAfter);
+src/smoothing/smoothing-graph.h	21	read	template <class T> bool Read(std::uintptr_t address, T &value)
+src/smoothing/smoothing-graph.h	25	ABI,read	ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), &value, sizeof(value),
+src/smoothing/smoothing-graph.h	27	ABI	n == sizeof(value);
+src/smoothing/smoothing-graph.h	41	ABI	const auto size = values.size() * sizeof(T);
+src/smoothing/smoothing-graph.h	42	ABI,read	return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void *>(address), values.data(), size,
+src/smoothing/smoothing-graph.h	66	displacement	float result = -1;
+src/smoothing/smoothing-graph.h	87	read	State ReadState(std::uintptr_t node)
+src/smoothing/smoothing-graph.h	91	displacement,read	Read(node + 0xA0, s.parent);
+src/smoothing/smoothing-graph.h	92	displacement,read	Read(node + 0x10, s.target);
+src/smoothing/smoothing-graph.h	93	displacement,read	Read(node + 0x18, s.index);
+src/smoothing/smoothing-graph.h	96	displacement,read	Read(s.parent + 0x10, s.source);
+src/smoothing/smoothing-graph.h	97	displacement,read	Read(s.parent + 0x18, s.sourceIndex);
+src/smoothing/smoothing-graph.h	99	displacement,read	Read(node + 0x20, s.directions);
+src/smoothing/smoothing-graph.h	136	displacement,read	if (!Read(address + 0x10, nv) || !nv || nv > 65535 || !Read(address + 0x20, nt) || !nt || nt > 65535 ||
+src/smoothing/smoothing-graph.h	137	displacement,read	!Read(address + 0x18, vp) || !vp || !Read(address + 0x28, tp) || !tp)
+src/smoothing/smoothing-graph.h	139	displacement,read	if (Read(address + 0x198, info) && info)
+src/smoothing/smoothing-graph.h	140	displacement,read	Read(info + 0xB8, m.id);
+src/smoothing/smoothing-graph.h	141	displacement,read	Read(address + 0x1B0, m.flags);
+src/smoothing/smoothing-graph.h	142	displacement,read	Read(address + 0x1B6, m.format);
+src/smoothing/smoothing-graph.h	178	displacement,read	if (!Read(s.builder + 0x378, chain) || !Read(chain, count) || count < 4 || count > 16384 ||
+src/smoothing/smoothing-graph.h	179	displacement,read	!Read(chain + 0x10, data) || !data)
+src/smoothing/smoothing-graph.h	188	displacement,read	if (!Read(data + 0x20 * i, owner) || !owner || !Read(data + 0x20 * i + 8, t) || t == UINT16_MAX)
+src/smoothing/smoothing-graph.h	248	displacement	for (auto offset : {0x390u, 0x3A8u, 0x3C0u, 0x3D8u})
+src/smoothing/smoothing-graph.h	253	displacement,read	if (!Read(array, count) || count > 8192 || !Read(array + 0x10, data) || !data)
+src/smoothing/smoothing-graph.h	258	displacement,read	if (Read(data + 8 * i, address) && address)
+src/smoothing/smoothing-graph.h	262	displacement	for (auto offset : {0x3F0u, 0x3F8u})
+src/smoothing/smoothing-graph.h	265	read	if (Read(reinterpret_cast<std::uintptr_t>(builder) + offset, address) && address)
+src/smoothing/smoothing-graph.h	274	read	Read(x.address, x.type);
+src/smoothing/smoothing-graph.h	275	displacement,read	Read(x.address + 4, x.position);
+src/smoothing/smoothing-graph.h	276	displacement,read	Read(x.address + 0x10, x.radius);
+src/smoothing/smoothing-graph.h	279	displacement,read	Read(x.address + 0x18, x.mesh);
+src/smoothing/smoothing-graph.h	281	displacement,read	Read(x.address + 0x20, tri);
+src/smoothing/smoothing-graph.h	384	read	s->states.push_back(ReadState(reinterpret_cast<std::uintptr_t>(state)));
+src/smoothing/smoothing-graph.h	385	displacement	s->current = static_cast<unsigned>(s->states.size() - 1);
+src/smoothing/smoothing-graph.h	411	read	return s->current == UINT32_MAX ? ReadState(address) : s->states[s->current];
+src/smoothing/smoothing-graph.h	421	displacement,read	Read(x.node + 0x48, x.from);
+src/smoothing/smoothing-graph.h	422	displacement,read	Read(x.node + 0x70, x.to);
+src/smoothing/smoothing-graph.h	424	displacement,read	Read(x.node + 0x38, a);
+src/smoothing/smoothing-graph.h	425	displacement,read	Read(x.node + 0x60, b);
+src/smoothing/smoothing-graph.h	452	displacement,read	if (Read(reinterpret_cast<std::uintptr_t>(from) + 0x18, a) && Read(reinterpret_cast<std::uintptr_t>(to), b) &&
+src/smoothing/smoothing-graph.h	453	displacement,read	Read(reinterpret_cast<std::uintptr_t>(output) + 8, tri))
+src/smoothing/smoothing-graph.h	488	displacement,read	if (!Read(a, source) || !Read(a + 8, index))
+src/smoothing/start-distance.h	21	displacement	n = n * 10 + unsigned(*text - L'0');
