@@ -1,6 +1,8 @@
 # Ship Crew Nav Fixes
 
-Mosher_ShipCrewNavFixes 0.6.1-alpha.2 (experimental) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+Mosher_ShipCrewNavFixes 0.6.0 is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+
+[Changes in 0.6.0](docs/release-0.6.0.md)
 
 ## Requirements and installation
 
@@ -8,7 +10,7 @@ Use the Steam runtime **1.16.244.0**, its matching SFSE and Address Library for 
 
 Release has no quest, controls, external geometry catalog or route recorder. Other mods that patch these navigation functions can conflict.
 
-## Experimental compatibility
+## Runtime profiles and experimental compatibility
 
 The only approved profile is Steam 1.16.244.0. Both modes require a matching SFSE and V5 Address Library. Mode 1 always scans, even on an approved runtime. Neither mode switches to the other on failure. Unknown builds can still have incompatible native structures. Use a separate save for testing.
 
