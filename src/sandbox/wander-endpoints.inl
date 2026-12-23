@@ -331,6 +331,9 @@ std::uint8_t Ready(Addr agent, const void *rs, const void *ss)
     decline = {};
     if (result && req && sol && Ptr(req) == g_base + AL::at<428716> && Reject(agent, Snapshot(req, sol)))
     {
+#ifdef CREW_PROBE
+        ScopeAudit::trace(MovementActor(Ptr(agent + AL::abi.OffsetFollowerOwner)), "slope", req, "declined");
+#endif
         decline = {agent, req, sol};
         return 0;
     }

@@ -1,0 +1,29 @@
+# Outpost scope audit 1
+
+Use ReleaseProbe from this branch by itself. The gameplay settings match the
+0.6.1 Release defaults. The log under SFSE/Logs/ShipCrewNavProbe must contain
+`SCOPE_READY revision=1`. No outpost-specific behavior is enabled.
+
+Observe one worker and one follower at the same outpost, first from a save
+outside, then after entering and leaving the home ship. Note actor names, times
+and whether either actor was waiting or assigned a station. Repeat from the same
+save without the DLL if the problem occurs. Keep all other mods unchanged.
+
+- SCOPE_INPUT records live start and goal spaces before ship admission.
+- SCOPE setup records the admission decision. A rejected setup skips plugin
+  registration. It does not reject the game request. A cached cell match alone
+  is not proof of a ship. A zero ship ID can mean the gate was never reached.
+- SCOPE_WANDER aggregates native attempts, deferrals and temporary height edits.
+  Samples are bounded and approximate. SCOPE boundary and height identify
+  temporary writes or failed restoration. A negative interior value means unknown.
+- SCOPE_SEARCH records the actual segment gate and result. Join by request
+  address and nearby timestamps only, since the game reuses request storage.
+  Actor zero indicates an unbound segment. A flag of 255 is unavailable.
+- SCOPE install, guard, slope, retry and SCOPE_WARP distinguish native installs,
+  retained paths, rejected slope targets, early retries and warp decisions.
+- SCOPE_WRITE confirms seam or surface publication. A write during a landing
+  may concern a ship being built nearby. Identify the mesh before attributing
+  the write to an outpost.
+
+The probe uses existing hooks. Actors that never enter any observed procedure
+may be absent. Check dropped events before interpreting silence.

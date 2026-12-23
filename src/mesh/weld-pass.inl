@@ -140,6 +140,9 @@ void WeldCombinedMesh(std::uintptr_t mesh, void *context, bool finalPass,
     *reinterpret_cast<std::uint32_t *>(storage) = needed;
 #if defined(CREW_PROBE) || defined(CREW_TRACE)
 #ifdef CREW_PROBE
+    // A build event alone does not prove that a mesh was modified.
+    ReleaseProbe::record("SCOPE_WRITE ctx=%p mesh=%llX final=%d before=%u after=%u openings=%u", context, mesh,
+                         int(finalPass), unsigned(arrays.triangleCount), unsigned(needed), repairedOpenings);
     if (repairedOpenings)
         ReleaseProbe::note("GLASS_WRITE mesh=%llX openings=%u triangles=%u", mesh, repairedOpenings,
                            unsigned(needed));

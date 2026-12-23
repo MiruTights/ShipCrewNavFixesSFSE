@@ -568,6 +568,9 @@ void Process(Addr state, Addr args, std::uint8_t flag)
     const Snapshot before(state);
     if (!prev && !flag && Restart::Defer(it.actor, before))
     {
+#ifdef CREW_PROBE
+        ScopeAudit::wander(it.actor, before.step, before.request, 0, 0, true, false);
+#endif
         current = prev;
         SetLastError(err);
         return;
@@ -578,7 +581,15 @@ void Process(Addr state, Addr args, std::uint8_t flag)
     reinterpret_cast<void (*)(Addr, Addr, std::uint8_t)>(g_base + AL::at<71041>)(state, args, flag);
     ErrorScope save;
     current = prev;
+#ifdef CREW_PROBE
+    const bool adjusted = height.field != nullptr;
+#endif
     height.Restore();
+#ifdef CREW_PROBE
+    if (adjusted && !height.restored)
+        ScopeAudit::trace(it.actor, "height", before.request, "restore_mismatch");
+    ScopeAudit::wander(it.actor, before.step, before.request, it.submits, it.rejects, false, adjusted);
+#endif
     if (!it.serial && !Ship(it.actor))
         return;
     const Snapshot after(state);
@@ -677,7 +688,14 @@ template <AL::Location site> std::uint8_t CheckBoundary(Addr parent, Addr actor)
     SetLastError(err);
     const auto result = reinterpret_cast<std::uint8_t (*)(Addr, Addr)>(g_base + AL::at<70783>)(parent, actor);
     ErrorScope save;
+#ifdef CREW_PROBE
+    const bool changed = overrideRange.field != nullptr;
+#endif
     overrideRange.Restore();
+#ifdef CREW_PROBE
+    if (changed)
+        ScopeAudit::trace(actor, "boundary", 0, overrideRange.restored ? "restored" : "changed");
+#endif
     return result;
 }
 } // namespace Height

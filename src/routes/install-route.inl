@@ -38,6 +38,8 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
         if (keep)
         {
 #ifdef CREW_PROBE
+            ScopeAudit::trace(MovementActor(Ptr(agent + AL::abi.OffsetFollowerOwner)), "guard",
+                              Ptr(agent + AL::abi.OffsetFollowerActive), "kept");
             Lifecycle::finish(trace, FollowerSnapshot(agent), true);
 #endif
 #ifdef CREW_TRACE
@@ -86,6 +88,9 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
                 pending = TravelBinding::recover(agent, previousRequest, installed);
 #ifdef CREW_PROBE
             Lifecycle::finish(trace, installed, false);
+            if (installed.request)
+                ScopeAudit::trace(MovementActor(Ptr(agent + AL::abi.OffsetFollowerOwner)), "install",
+                                  installed.request, pending.serial ? "tracked" : "native", pending.retry.ship);
             RouteProbe::log(pending, "FORWARD", "caller=%llX incoming=%llX installed=%llX installedReq=%llX",
                             uintptr_t(caller), incoming, installed.solution, installed.request);
 #endif

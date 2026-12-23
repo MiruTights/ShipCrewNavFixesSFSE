@@ -105,6 +105,9 @@ namespace WanderEndpoints
 void OnIdle(Autonomy::Addr, Autonomy::Addr, Autonomy::Addr, float) noexcept;
 } // namespace WanderEndpoints
 
+#ifdef CREW_PROBE
+#include <diagnostics/outpost-scope.inl>
+#endif
 // Autonomous movement and recovery
 #include "sandbox/ship-wander.inl"
 #include "sandbox/furniture.inl"
