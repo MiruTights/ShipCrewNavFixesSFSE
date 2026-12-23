@@ -1,8 +1,7 @@
 // Prepare temporary obstacle lists for the native finalizer. Restore the original list when the batch
 // leaves scope.
 #include "mesh/restore-link.inl"
-// The native finalizer skips runs with +A0 set. Only borrow bodies that are
-// still in this build, or recreate verified bounds linked by the same precut.
+// Stage validated wall pairs and anchored PackIn cuts only in the temporary list.
 /**
  * @brief Determine the reference floor for a packed object.
  *
@@ -89,27 +88,29 @@ struct PanelBatch
         {
             void *context;
             const char *stage = "binding";
-            unsigned records{}, present{}, expired{}, invalid{}, wrongView{}, missing{}, noFloor{}, limit{},
-                failedBox{}, queued{}, packed{}, published{};
+            unsigned records{}, present{}, expired{}, invalid{}, missing{}, noFloor{}, limit{}, failedBox{},
+                queued{}, packed{}, published{};
 
             /** @brief Queue one summary while the native list is still owned by the batch. */
             ~BatchReport()
             {
-                ReleaseProbe::note(
-                    "BATCH ctx=%p stage=%s records=%u present=%u expired=%u invalid=%u wrongView=%u "
-                    "missing=%u noFloor=%u limit=%u failedBox=%u queued=%u packed=%u published=%u",
-                    context, stage, records, present, expired, invalid, wrongView, missing, noFloor, limit,
-                    failedBox, queued, packed, published);
+                ReleaseProbe::note("BATCH ctx=%p stage=%s records=%u present=%u expired=%u invalid=%u "
+                                   "missing=%u noFloor=%u limit=%u failedBox=%u queued=%u packed=%u published=%u",
+                                   context, stage, records, present, expired, invalid, missing, noFloor, limit,
+                                   failedBox, queued, packed, published);
             }
         } report{context};
 #endif
-        if (!g_finalizePanels || batch.context != context || batch.views.size() != 1)
+        if (!g_finalizePanels || !batch.authorized || !batch.owner.ship || batch.context != context ||
+            batch.views.size() != 1)
             return;
         const auto view = batch.views.front();
         std::map<std::uintptr_t, PanelRecord> records;
         {
             const std::lock_guard lock(g_panelMutex);
-            records = g_panels;
+            for (const auto &[id, r] : g_panels)
+                if (r.source.cell == batch.owner.address && r.source.cellId == batch.owner.id)
+                    records.emplace(id, r);
         }
 #ifdef CREW_PROBE
         report.records = unsigned(records.size());
@@ -120,7 +121,7 @@ struct PanelBatch
         std::uintptr_t job = 0, components = 0, target = 0;
         unsigned count = 0;
         if (!Read(reinterpret_cast<std::uintptr_t>(context) + AL::abi.OffsetBuildContextJob, job) || !job ||
-            !Read(job + AL::abi.OffsetBuildJobCount, count) || count > kMaxMeshCount ||
+            job != batch.job || !Read(job + AL::abi.OffsetBuildJobCount, count) || count > kMaxMeshCount ||
             !Read(job + AL::abi.OffsetBuildJobEntries, components))
             return;
         std::map<std::uintptr_t, bool> present;
@@ -134,7 +135,8 @@ struct PanelBatch
                 !Read(record + AL::abi.OffsetMeshRecordReady, ready) || !ready ||
                 !Read(record + AL::abi.OffsetMeshRecordMesh, mesh) || mesh + AL::abi.OffsetBuilderMeshView != view)
                 continue;
-            if (!Read(component, n) || n > 4096 || !Read(component + AL::abi.OffsetComponentRuns, runs))
+            if (!Read(component + AL::abi.OffsetComponentRunCount, n) || n > 4096 ||
+                !Read(component + AL::abi.OffsetComponentRuns, runs))
                 return;
             for (unsigned j = 0; j < n; ++j)
             {
@@ -193,39 +195,29 @@ struct PanelBatch
                     continue;
                 const auto age = GetTickCount64() - r.tick;
                 const bool replay = r.consumed || age > 30000;
-                if (replay)
-                {
-                    if (age > 120000 || !present.contains(id))
-                    {
-#ifdef CREW_PROBE
-                        ++report.expired;
-#endif
-                        continue;
-                    }
-                    if (!VerifyPanel(r))
-                    {
-#ifdef CREW_PROBE
-                        ++report.invalid;
-#endif
-                        continue;
-                    }
-                }
-                else if (r.view == UINTPTR_MAX || (r.view && r.view != view))
+                // A proposal can outlive its original request. Validate the reference and the
+                // collision node again even for the first use. Packs also need a native anchor.
+                if (age > BuildOwner::lifetime)
                 {
 #ifdef CREW_PROBE
-                    ++report.wrongView;
+                    ++report.expired;
 #endif
                     continue;
                 }
-                const auto it = present.find(id);
-                if (it == present.end() && r.view != view)
+                if (!VerifyPanel(r))
+                {
+#ifdef CREW_PROBE
+                    ++report.invalid;
+#endif
+                    continue;
+                }
+                if (!r.split && !present.contains(id))
                 {
 #ifdef CREW_PROBE
                     ++report.missing;
 #endif
                     continue;
                 }
-                const bool active = it != present.end() && it->second;
                 auto create = [&](const CutVolume &bounds) -> std::uintptr_t {
                     std::uintptr_t add = 0, source = 0;
                     alignas(16) std::array<float, 16> matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -249,8 +241,6 @@ struct PanelBatch
                 };
                 if (!r.packs.empty())
                 {
-                    if (it == present.end())
-                        continue;
                     for (const auto &shape : r.packs)
                     {
                         if (shape.rotated != (pass == 1))
@@ -311,70 +301,71 @@ struct PanelBatch
                     }
                     continue;
                 }
-                if (entries.size() + unsigned(!active) + unsigned(r.split) > 4096)
+                if (!r.split)
+                    continue;
+                auto covered = [&](const auto &piece) {
+                    return std::ranges::any_of(activeVolumes, [&](const auto &v) { return SamePanel(v, piece); });
+                };
+                const bool first = !covered(r.bounds), second = !covered(r.second);
+                if (entries.size() + unsigned(first) + unsigned(second) > 4096)
                 {
 #ifdef CREW_PROBE
                     ++report.limit;
 #endif
                     continue;
                 }
-                const auto add = active ? id : it != present.end() ? id : create(r.bounds);
-                bool needsOther = r.split;
-                if (replay &&
-                    std::ranges::any_of(activeVolumes, [&](const auto &v) { return SamePanel(v, r.second); }))
-                    needsOther = false;
-                const auto other = needsOther ? create(r.second) : 0;
-#ifdef CREW_PROBE
-                ReleaseProbe::note(
-                    "PAIR ctx=%p ref=%08X box=%llX active=%d replay=%d first=%llX needOther=%d second=%llX",
-                    context, r.ref, id, int(active), int(replay), add, int(needsOther), other);
-#endif
-                if (!add || (needsOther && !other))
+                const auto one = first ? create(r.bounds) : 0;
+                const auto two = second ? create(r.second) : 0;
+                if ((first && !one) || (second && !two))
                 {
 #ifdef CREW_PROBE
                     ++report.failedBox;
 #endif
                     continue;
                 }
-                if (!active)
-                    entries.push_back(add);
-                if (other)
+                if (first)
                 {
-                    entries.push_back(other);
+                    entries.push_back(one);
+                    activeVolumes.push_back(r.bounds);
                 }
+                if (second)
+                {
+                    entries.push_back(two);
+                    activeVolumes.push_back(r.second);
+                }
+#ifdef CREW_PROBE
+                ReleaseProbe::note("PAIR ctx=%p ref=%08X deferred=1 replay=%d added=%u", context, r.ref,
+                                   int(replay), unsigned(first) + unsigned(second));
+#endif
             }
 #ifdef CREW_PROBE
         report.packed = packCount;
         report.queued = unsigned(entries.size() - saved.count);
         report.stage = report.queued ? "recheck" : "empty";
 #endif
-        // A view address can be reused on re-entry. Consume only this batch's bindings.
-        {
-            const std::lock_guard lock(g_panelMutex);
-            for (const auto &[id, r] : records)
-                if (r.view == view || present.contains(id))
-                {
-                    auto it = g_panels.find(id);
-                    if (it != g_panels.end() && it->second.tick == r.tick && it->second.ref == r.ref)
-                    {
-                        if (r.split || !r.packs.empty())
-                        {
-                            it->second.consumed = true;
-                            it->second.view = 0;
-                            it->second.sibling = 0;
-                        }
-                        else
-                            g_panels.erase(it);
-                    }
-                }
-        }
         NativeArrayHeader now{};
-        if (entries.size() == saved.count || !Read(target, now) || std::memcmp(&now, &saved, sizeof(now)))
+        // The native context can be reused. Publish only to the same job, cell and component.
+        std::uintptr_t liveJob{};
+        if (entries.size() == saved.count ||
+            !Read(reinterpret_cast<std::uintptr_t>(context) + AL::abi.OffsetBuildContextJob, liveJob) ||
+            liveJob != batch.job || !BuildOwner::outputsMatch(batch) ||
+            NavigationScope::identify(batch.owner.address, AL::abi, [](auto p, auto &v) { return Read(p, v); }) !=
+                batch.owner ||
+            !Read(target, now) || std::memcmp(&now, &saved, sizeof(now)))
             return;
         const auto size = static_cast<unsigned>(entries.size());
         const NativeArrayHeader updated{size, size, reinterpret_cast<std::uintptr_t>(entries.data())};
         list = target;
         std::memcpy(reinterpret_cast<void *>(list), &updated, sizeof(updated));
+        {
+            const std::lock_guard lock(g_panelMutex);
+            for (const auto &[id, r] : records)
+            {
+                auto it = g_panels.find(id);
+                if (it != g_panels.end() && it->second.tick == r.tick && it->second.ref == r.ref)
+                    it->second.consumed = true;
+            }
+        }
 #ifdef CREW_PROBE
         report.published = report.queued;
         report.stage = "published";

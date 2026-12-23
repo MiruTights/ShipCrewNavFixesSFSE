@@ -3,6 +3,7 @@ namespace ShipWander
 {
 using namespace Autonomy;
 std::atomic<Addr> cabin{0};
+std::atomic<unsigned> cabinId{0};
 
 /** @brief Context shared by nested callbacks during a Wander update. */
 struct Iteration
@@ -24,7 +25,10 @@ void Registered(const Pending &p) noexcept
     ErrorScope save;
     const auto cell = Ptr(p.actor + AL::abi.OffsetReferenceParentCell);
     if (cell && Form(cell) == p.retry.cabin)
-        cabin.store(cell, std::memory_order_relaxed);
+    {
+        cabinId.store(p.retry.cabin, std::memory_order_relaxed);
+        cabin.store(cell, std::memory_order_release);
+    }
     if (current && current->actor == p.actor)
         current->serial = p.serial;
 }
@@ -36,9 +40,14 @@ void Registered(const Pending &p) noexcept
  */
 bool Ship(Addr actor) noexcept
 {
-    const auto cell = cabin.load(std::memory_order_relaxed);
-    return NavigationScope::shipFixes && cell && actor && Ptr(actor + AL::abi.OffsetReferenceParentCell) == cell &&
-           NavigationScope::identify(cell, AL::abi, [](auto p, auto &v) { return Read(p, v); }).ship;
+    const auto cell = cabin.load(std::memory_order_acquire);
+    if (!NavigationScope::shipFixes || !cell || !actor || Ptr(actor + AL::abi.OffsetReferenceParentCell) != cell)
+        return false;
+    auto *player = RE::PlayerCharacter::GetSingleton();
+    if (!player || Ptr(reinterpret_cast<Addr>(player) + AL::abi.OffsetReferenceParentCell) != cell)
+        return false;
+    const auto owner = NavigationScope::identify(cell, AL::abi, [](auto p, auto &v) { return Read(p, v); });
+    return owner.ship && owner.id == cabinId.load(std::memory_order_relaxed);
 }
 
 /** @brief Wander request and bounds sampled from native state. */
@@ -507,7 +516,7 @@ struct Scope
         auto *player = RE::PlayerCharacter::GetSingleton();
         if (!player || Ptr(reinterpret_cast<Addr>(player) + AL::abi.OffsetReferenceParentCell) != cell)
             return;
-        if (cell != cabin.load(std::memory_order_relaxed) && !player->GetSpaceship(true))
+        if (!player->GetSpaceship(true))
             return;
         auto *pair = reinterpret_cast<volatile LONG64 *>(it.state + (parent ? 0xA8 : 0x18));
         if (InterlockedCompareExchange64(pair, Bits(applied), Bits(original)) == Bits(original))

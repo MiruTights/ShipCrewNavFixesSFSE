@@ -86,7 +86,9 @@ struct ObstacleContext
     PanelParts::Profile runtimeProfile{};
     float panelYaw = 0;
     bool hasProfile = false;
-    std::uintptr_t panelBody = 0;
+    Position panelMin{}, panelMax{};
+    std::uintptr_t panelNode{};
+    std::array<float, 16> panelTransform{};
     unsigned bodiesAccepted = 0, bodiesRejected = 0, panelsAdded = 0;
 };
 thread_local ObstacleContext *g_obstacle = nullptr;

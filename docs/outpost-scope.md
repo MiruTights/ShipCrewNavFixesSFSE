@@ -1,4 +1,27 @@
-# Outpost scope audit 4
+# Outpost scope audit 5
+
+Run ReleaseProbe on its own with ShipFixes=1 and OutpostFixes=0. Only verified
+ship interiors can receive fixes. The outpost key is reserved in every profile.
+ShipFixes=0 disables admission and mesh edits, while the probe still observes
+native calls. Warp limits additionally require the home ship.
+
+Check SCOPE_READY revision=5. Inspect SCOPE_CACHE alongside BUILD_SCOPE by job
+and phase. Unique counts include auxiliary objects. Missing native cuts,
+invalidated or expired sources, concurrent cache changes and conflicting cells
+veto the pass. Auxiliary objects with a different vtable cannot authorize edits.
+Evictions, retirements and replacements are cumulative. Times are microseconds.
+An overloaded job can safely fall back to native behavior after eviction.
+
+PANEL reports deferred geometry only. Collection must preserve the engine
+predicate. PAIR reports proposed wall pieces and BATCH published counts the
+temporary list additions, including PackIn. Both halves can now be additions,
+so do not compare published counts directly to audit 4. A wall needs a live
+reference and matching transform in the verified interior. Packs also need a
+matching native cut in the current job. Verify the doorway and corner in both
+directions, then glass, sauna, ascent and descent. Exit and re-enter within
+120 seconds to exercise reuse. Check exterior jobs before and after the visit.
+
+## Audit 4 reference
 
 Install ReleaseProbe alone. Check for `SCOPE_READY revision=4` and `builder=ship_only`.
 `[Scope] ShipFixes=1` enables verified ship fixes. `OutpostFixes=0` is reserved.
