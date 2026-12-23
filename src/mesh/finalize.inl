@@ -48,16 +48,24 @@ void RepairBeforeComponents(void *context, uintptr_t mesh) noexcept
 void HookFinalize(void *context)
 {
     FinalizeState pass;
+#ifdef CREW_PROBE
+    // Number snapshots independently of physical floor repairs.
+    pass.buildGeneration = ++BuildContext::generations;
+#else
     if (PhysicalSupport::enabled)
         pass.buildGeneration = ++BuildContext::generations;
+#endif
     pass.batch = std::exchange(g_weldedBatch, WeldedBatch{});
     const bool embedded = pass.batch.context == context && !pass.batch.views.empty();
+    const bool ship = embedded && BuildOwner::classify(context, 0, 0, &pass.batch).authorized;
+    pass.batch.authorized = ship;
 #ifdef CREW_PROBE
     ReleaseProbe::note("FINALIZE pass=%llu ctx=%p captured=%p embedded=%d views=%zu", pass.buildGeneration,
                        context, pass.batch.context, int(embedded), pass.batch.views.size());
 #endif
     ShipPhysics::Batch physicsBatch;
-    bool collectPhysics = PhysicalSupport::enabled && embedded && pass.batch.views.size() == 1;
+    bool collectPhysics =
+        PhysicalSupport::enabled && ship && pass.batch.views.size() == 1 && BuildOwner::physicsMatches(pass.batch);
     auto previousPhysicsBatch = std::exchange(ShipPhysics::active, collectPhysics ? &physicsBatch : nullptr);
     if (collectPhysics)
         ShipPhysics::begin(physicsBatch, context, pass.batch.views.front() - AL::abi.OffsetBuilderMeshView,
@@ -98,14 +106,16 @@ void HookFinalize(void *context)
     };
     traceSnapshot("before");
 #endif
-    pass.repairEnabled = g_repairReciprocalLinks && embedded;
-    pass.heightEnabled = g_filterCutHeight && embedded;
+    pass.repairEnabled = g_repairReciprocalLinks && ship;
+    pass.heightEnabled = g_filterCutHeight && ship;
     auto probeError = GetLastError();
     SetLastError(probeError);
+    // A nested native build must never inherit an outer ship cut.
+    const auto previousCut = std::exchange(g_finalCut, nullptr);
     const auto previous = std::exchange(g_finalize, &pass);
     {
         PanelBatch panels;
-        if (embedded && g_finalizePanels)
+        if (ship && g_finalizePanels)
             try
             {
                 panels.prepare(context, pass.batch);
@@ -119,6 +129,7 @@ void HookFinalize(void *context)
     traceSnapshot("native");
 #endif
     g_finalize = previous;
+    g_finalCut = previousCut;
     ShipPhysics::active = previousPhysicsBatch;
 #ifdef CREW_PROBE
     ReleaseProbe::note("GLASS_FINAL pass=%llu collect=%d cell=%llX early=%zu late=%zu sameContext=%d",

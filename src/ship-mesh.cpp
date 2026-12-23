@@ -2,6 +2,7 @@
 #ifdef CREW_TRACE
 #include <diagnostics/mesh-trace.h>
 #endif
+#include "config/navigation-scope.h"
 #include "runtime/addresses.h"
 #include "mesh/mesh-fingerprint.h"
 #include "physics/floor-overlap.h"
@@ -16,6 +17,9 @@
 #include "physics/dynamic-panel.h"
 #include "physics/pack-geometry.h"
 #include <mutex>
+#ifdef CREW_PROBE
+#include <chrono>
+#endif
 #include "SFSE/SFSE.h"
 #include "runtime/installation.h"
 #include "runtime/native-adapter.h"
@@ -44,6 +48,7 @@ namespace
 // Build context and component discovery
 #include "mesh/assembly-state.inl"
 #include "mesh/mesh-access.inl"
+#include "mesh/build-owner.inl"
 #include "mesh/build-components.inl"
 
 // Obstacle filtering and panel geometry
@@ -130,7 +135,7 @@ bool Prepare(std::uintptr_t image, Startup::Plan &trampoline, double seamOverlap
                                                                   0x38, 0xE8, 0x42, 0xDE, 0x50, 0x01});
 
     g_includeStaticPanels = collectorReady && Matches(kPanelBoxMaker);
-    g_panelBoxes = g_finalizePanels = g_splitPanels = g_packGeometry = g_packYaw = g_includeStaticPanels;
+    g_finalizePanels = g_packGeometry = g_packYaw = g_includeStaticPanels;
     if (collectorReady)
     {
         trampoline.write_call<5>(g_image + kCollisionCollector.call, HookCollisionCollection);

@@ -230,6 +230,16 @@ bool decide(Addr agent, Addr input) noexcept
                 int(forced ? native : pass), floorCheck.reason, floorCheck.age, int(valid), xyz[0], xyz[1],
                 xyz[2]);
 #endif
+#ifdef CREW_PROBE
+    if (actor && (native || pass != native || n > 0))
+    {
+        ReleaseProbe::record(
+            "SCOPE_WARP actor=%08X req=%llX reason=%s failures=%u stock=%u forced=%d native=%d final=%d floor=%d",
+            form, request, reason ? reason : "eligible", n, stock, int(forced), int(native),
+            int(forced ? native : pass), int(checkFloor));
+        ScopeAudit::trace(actor, "warp", request, reason ? reason : "eligible", p.retry.ship);
+    }
+#endif
     if (forced)
         return native;
     return pass;

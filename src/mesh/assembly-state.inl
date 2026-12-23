@@ -1,3 +1,18 @@
+namespace BuildContext
+{
+/** @brief Preserve the caller's Windows error state during candidate filtering. */
+struct ErrorScope
+{
+    DWORD value = GetLastError();
+
+    /** @brief Restore the saved error code. */
+    ~ErrorScope()
+    {
+        SetLastError(value);
+    }
+};
+inline std::atomic<uint64_t> generations{};
+} // namespace BuildContext
 // Native assembly sites, memory layouts and per-build state. Mesh pointers are valid only while their
 // backing arrays still match.
 /** @brief Native call site and expected target relative to the game image. */
@@ -71,7 +86,9 @@ struct ObstacleContext
     PanelParts::Profile runtimeProfile{};
     float panelYaw = 0;
     bool hasProfile = false;
-    std::uintptr_t panelBody = 0;
+    Position panelMin{}, panelMax{};
+    std::uintptr_t panelNode{};
+    std::array<float, 16> panelTransform{};
     unsigned bodiesAccepted = 0, bodiesRejected = 0, panelsAdded = 0;
 };
 thread_local ObstacleContext *g_obstacle = nullptr;
@@ -182,6 +199,9 @@ struct WeldedBatch
 {
     const void *context = nullptr;
     std::vector<std::uintptr_t> views;
+    std::uintptr_t job{};
+    NavigationScope::Cell owner{};
+    bool authorized{};
 };
 
 /** @brief Per-pass state carried through native finalization. */

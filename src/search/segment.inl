@@ -13,8 +13,10 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
     const auto previous = std::exchange(g_segmentState, SegmentState{pending.serial, 0, -1.0F});
 
     // The width stubs use this thread's slot only during a ship NPC segment.
-    SegmentScope scope(pending.serial != 0 || Furniture::preflight(Ptr(reinterpret_cast<uintptr_t>(context) +
-                                                                       AL::abi.OffsetSearchContextRequest)));
+    const bool scoped =
+        pending.serial != 0 ||
+        Furniture::preflight(Ptr(reinterpret_cast<uintptr_t>(context) + AL::abi.OffsetSearchContextRequest));
+    SegmentScope scope(scoped);
     if (first == 0 && last == 1 && pending.retry.ship && pending.retry.cabin)
     {
         g_segmentState.retryRequest = pending.request;
@@ -98,6 +100,23 @@ bool HookSegment(void *context, std::uint32_t first, std::uint32_t last)
                         count, unsigned(flag));
         Lifecycle::built(pending, output, found, first,last);
         ReleaseProbe::flush();
+    }
+#endif
+#ifdef CREW_PROBE
+    {
+        Autonomy::ErrorScope save;
+        const auto ctx = reinterpret_cast<uintptr_t>(context);
+        const auto output = Ptr(ctx + AL::abi.OffsetSearchContextOutput);
+        unsigned count{};
+        unsigned char flag = 255;
+        if (output && found)
+        {
+            Read(output + AL::abi.OffsetSolutionCount, count);
+            Read(output + AL::abi.OffsetSolutionPartial, flag);
+        }
+        ReleaseProbe::record("SCOPE_SEARCH req=%llX actor=%08X seq=%llu scoped=%d found=%d count=%u flag=%u",
+                             Ptr(ctx + AL::abi.OffsetSearchContextRequest), pending.actorID, pending.serial,
+                             int(scoped), int(found), count, unsigned(flag));
     }
 #endif
     g_segmentState = previous;

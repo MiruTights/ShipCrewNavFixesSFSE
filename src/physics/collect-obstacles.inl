@@ -23,12 +23,17 @@ bool HookObstacleRequest(void *manager, void *reference, void *navSlot, std::uin
                                             [](auto p, auto &x) { return Read(p, x); }))
     {
         obstacle.reference = *ref;
-        observe = true;
+        const auto owner = BuildOwner::parent(ref->address);
+        observe =
+            NavigationScope::shipFixes && owner.ship && owner.address == ref->cell && owner.id == ref->cellId;
     }
     SetLastError(error);
     AdapterScope scope(observe ? &obstacle : nullptr);
 
-    return original(manager, reference, navSlot, type, mode, flags, options);
+    const bool result = original(manager, reference, navSlot, type, mode, flags, options);
+    if (observe && obstacle.panelsAdded)
+        StageWall(obstacle);
+    return result;
 }
 
 /**
@@ -88,7 +93,7 @@ bool HookObstacleObjectGate(void *unused, void *reference)
         },
         unused, reference);
 }
-// Keep the native decision and optionally admit an independently verified panel.
+// Inspect rejected panels without changing the engine predicate.
 // Recursive collector calls carry the exact scene node; no search by model or coordinate.
 /** @brief Signature of the collision inclusion predicate. */
 using CollisionPredicate = bool (*)(void *);
@@ -133,7 +138,6 @@ bool HookCollisionPredicate(void *body)
     // The collector only installs this wrapper inside a validated reference scope.
     // Copy the context before the native call, so nested native collection cannot replace it.
     const auto context = *g_collisionCollection;
-    bool extra = false;
     const auto native = NativeAdapter::Forward(
         context.predicate, [] {},
         [&](bool accepted) {
@@ -160,6 +164,7 @@ bool HookCollisionPredicate(void *body)
             const auto &gates = g_obstacle->decision;
             float scale = 0;
             Position origin{};
+            bool candidate = false;
             if (g_includeStaticPanels && !accepted && context.node && filterRead && layerRead &&
                 context.predicate == reinterpret_cast<CollisionPredicate>(g_image + kCollisionPredicate) &&
                 gates.eligible && gates.cellAllowed && gates.objectAllowed && r.baseType == 0x29 &&
@@ -167,7 +172,7 @@ bool HookCollisionPredicate(void *body)
                 Read(context.node + 0xBC, scale))
             {
                 auto bounds = r;
-                extra =
+                candidate =
                     Read(r.base + AL::abi.OffsetBaseObjectMin, bounds.minimum) &&
                     Read(r.base + AL::abi.OffsetBaseObjectMax, bounds.maximum) &&
                     Read(r.address + AL::abi.OffsetReferenceAngles, bounds.angles) &&
@@ -189,12 +194,11 @@ bool HookCollisionPredicate(void *body)
                 if (std::string_view(why) == "ok" && sameClass < 4)
                     g_obstacle->packs.push_back(std::move(pack));
             }
-            if (extra && g_splitPanels)
+            if (candidate)
             {
                 auto &obstacle = *g_obstacle;
                 obstacle.panelYaw = r.angles[2];
                 // Fail closed on unreadable data. Never admit an entire body just because decoding failed.
-                extra = false;
                 PackGeometry::Mesh mesh;
                 auto reason = PackGeometry::Decode(mesh, ReadBytes, reinterpret_cast<std::uintptr_t>(body),
                                                    context.node, g_image, true);
@@ -204,20 +208,19 @@ bool HookCollisionPredicate(void *body)
                 if (std::string_view(reason) != "ok")
                     ReleaseProbe::note("DECODE ref=%08X reason=%s", r.id, reason);
 #endif
-                if (std::string_view(reason) == "ok")
+                if (std::string_view(reason) == "ok" && Read(context.node + 0x80, obstacle.panelTransform))
                 {
                     obstacle.hasProfile = true;
-                    extra = true;
+                    obstacle.panelNode = context.node;
+                    obstacle.panelMin = mesh.bounds.lo;
+                    obstacle.panelMax = mesh.bounds.hi;
+                    ++obstacle.panelsAdded;
                 }
-            }
-            if (extra)
-            {
-                ++g_obstacle->panelsAdded;
-                g_obstacle->panelBody = reinterpret_cast<std::uintptr_t>(body);
             }
         },
         body);
-    return native || extra;
+    // Collection is observational even when the wall has a usable profile.
+    return native;
 }
 
 /**
@@ -251,4 +254,3 @@ void HookCollisionCollection(void *nodeSlot, CollisionPredicate predicate, void 
     NativeAdapter::Forward(original, [] {}, [] {}, nodeSlot, forwarded, output);
 }
 constexpr Site kPanelBoxMaker{AL::Sites::PanelMaker, AL::at<49599>};
-bool g_panelBoxes = false;

@@ -116,10 +116,12 @@ void CollectComponents(const void *array, WeldedBatch &batch)
         std::uintptr_t mesh = 0;
         if (Read(entries + i * sizeof(mesh), mesh) && mesh)
         {
-            if (g_repairReciprocalLinks || g_filterCutHeight || g_includeStaticPanels)
-            {
-                batch.views.push_back(mesh + AL::abi.OffsetBuilderMeshView);
-            }
+            // Probe snapshots need the native views even with every builder fix off.
+#ifndef CREW_PROBE
+            if (!g_repairReciprocalLinks && !g_filterCutHeight && !g_includeStaticPanels)
+                continue;
+#endif
+            batch.views.push_back(mesh + AL::abi.OffsetBuilderMeshView);
         }
     }
 }

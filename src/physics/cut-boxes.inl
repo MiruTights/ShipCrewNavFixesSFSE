@@ -1,10 +1,4 @@
-/**
- * @brief Decode native bounds and transforms into a cut volume.
- *
- * @param obstacle Native cut box address.
- * @param[out] volume Decoded cut bounds and placement.
- */
-bool ReadCutVolume(std::uintptr_t obstacle, CutVolume &volume) noexcept;
+#include "physics/cut-volume.inl"
 
 /**
  * @brief Collect the cut boxes produced for an obstacle.
@@ -32,8 +26,8 @@ bool ObstacleBoxes(void *ctx, uintptr_t mesh, std::vector<FloorOpenings::Box> &b
             !Read(record + AL::abi.OffsetMeshRecordMesh, current) || current != mesh)
             continue;
         ++matched;
-        if (!Read(component, n) || n > 4096 || !Read(component + AL::abi.OffsetComponentRuns, runs) ||
-            (!runs && n))
+        if (!Read(component + AL::abi.OffsetComponentRunCount, n) || n > 4096 ||
+            !Read(component + AL::abi.OffsetComponentRuns, runs) || (!runs && n))
             return false;
         for (unsigned j = 0; j < n; ++j)
         {

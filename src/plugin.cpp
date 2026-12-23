@@ -1,6 +1,7 @@
 #include "config/features.h"
 // SFSE entry point. Keep the hook definitions in dependency order within this translation unit.
 #include "search/approach.h"
+#include "config/navigation-scope.h"
 #include "runtime/addresses.h"
 #include "search/retry-history.h"
 #include "runtime/filter-width.h"
@@ -105,6 +106,9 @@ namespace WanderEndpoints
 void OnIdle(Autonomy::Addr, Autonomy::Addr, Autonomy::Addr, float) noexcept;
 } // namespace WanderEndpoints
 
+#ifdef CREW_PROBE
+#include <diagnostics/outpost-scope.inl>
+#endif
 // Autonomous movement and recovery
 #include "sandbox/ship-wander.inl"
 #include "sandbox/furniture.inl"

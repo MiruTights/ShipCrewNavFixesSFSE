@@ -59,20 +59,6 @@ bool ReadVertex(const MeshArrays &arrays, std::uint16_t index, Vertex &vertex) n
     return index < arrays.vertexCount && Read(arrays.vertices + index * sizeof(Vertex), vertex);
 }
 
-/**
- * @brief Decode the native cut volume.
- *
- * @param obstacle Native cut box address.
- * @param[out] volume Decoded cut bounds and placement.
- */
-bool ReadCutVolume(std::uintptr_t obstacle, CutVolume &volume) noexcept
-{
-    std::uintptr_t vtable = 0;
-    return Read(obstacle, vtable) && vtable == g_image + kObstacleVtable && Read(obstacle + 0x40, volume.origin) &&
-           Read(obstacle + 0xE0, volume.localMin) && Read(obstacle + 0xF0, volume.localMax) &&
-           Read(obstacle + 0x100, volume.meshMin) && Read(obstacle + 0x110, volume.meshMax);
-}
-
 /** @brief Coordinates for footprint clipping. */
 using Point = std::array<double, 3>;
 

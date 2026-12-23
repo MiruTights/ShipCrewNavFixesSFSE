@@ -41,13 +41,28 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
     if (!request || !hasInput || !Read(request + AL::abi.OffsetRequestStart, pending.start) ||
         !Read(request + AL::abi.OffsetRequestGoal, pending.goal))
     {
+#ifdef CREW_PROBE
+        if (selected)
+            ScopeAudit::trace(actorAddress, "setup", request, "descriptor");
+#endif
         return;
     }
 
+#ifdef CREW_PROBE
+    ReleaseProbe::record("SCOPE_INPUT actor=%08X req=%llX type=%llX flags=%u start=%.2f,%.2f,%.2f origin=%08X "
+                         "goal=%.2f,%.2f,%.2f endOrigin=%08X",
+                         formId, request, pending.vtable >= g_base ? pending.vtable - g_base : 0, unsigned(flags),
+                         pending.start.x, pending.start.y, pending.start.z, pending.start.origin, pending.goal.x,
+                         pending.goal.y, pending.goal.z, pending.goal.origin);
+#endif
     pending.actorID = formId;
     if (!Valid(pending.start) || !Valid(pending.goal) || pending.start.origin != UINT32_MAX ||
         pending.goal.origin != UINT32_MAX)
     {
+#ifdef CREW_PROBE
+        if (selected)
+            ScopeAudit::trace(actorAddress, "setup", request, "location_or_origin");
+#endif
         return;
     }
     auto *player = RE::PlayerCharacter::GetSingleton();
@@ -55,21 +70,26 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
     if (!player || !Read(actorAddress + AL::abi.OffsetReferenceParentCell, actorCell) || !actorCell ||
         Ptr(reinterpret_cast<std::uintptr_t>(player) + AL::abi.OffsetReferenceParentCell) != actorCell)
     {
+#ifdef CREW_PROBE
+        if (selected)
+            ScopeAudit::trace(actorAddress, "setup", request, "different_cell");
+#endif
         return;
     }
     auto *ship = player->GetSpaceship(true);
-    if (!ship || !Read(actorCell + AL::abi.OffsetFormId, pending.retry.cabin) ||
-        (pending.retry.cabin >> 24) != 0xFF)
+    const auto owner = NavigationScope::identify(actorCell, AL::abi, [](auto p, auto &v) { return Read(p, v); });
+    if (!ship || !owner.ship || !NavigationScope::shipFixes)
     {
+#ifdef CREW_PROBE
+        if (selected)
+            ScopeAudit::trace(actorAddress, "setup", request,
+                              !ship         ? "no_ship"
+                              : !owner.ship ? "not_interior"
+                                            : "ship_disabled");
+#endif
         return;
     }
-    std::uintptr_t interior = 0;
-    std::uint8_t kind = 0;
-    if (!Read(actorCell + AL::abi.OffsetCellDescriptor, interior) || !interior ||
-        !Read(interior + AL::abi.OffsetInteriorKind, kind) || kind != 1)
-    {
-        return;
-    }
+    pending.retry.cabin = owner.id;
     pending.retry.ship = ship->GetFormID();
     pending.requestSlot = reinterpret_cast<uintptr_t>(requestSlot);
     pending.actorCell = actorCell;
@@ -78,6 +98,10 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
     pending.task = CurrentTask(pending);
     if (!pending.retry.ship)
     {
+#ifdef CREW_PROBE
+        if (selected)
+            ScopeAudit::trace(actorAddress, "setup", request, "ship_id");
+#endif
         return;
     }
     {
@@ -89,6 +113,7 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
     Flight::track(pending, reinterpret_cast<uintptr_t>(player));
 #endif
 #ifdef CREW_PROBE
+    ScopeAudit::trace(actorAddress, "setup", request, "admitted", pending.retry.ship);
     Lifecycle::registered(pending, inputGoal);
 #endif
     EarlyPlan::Submitted(pending);

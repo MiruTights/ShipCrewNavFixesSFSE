@@ -211,6 +211,9 @@ bool SameMovement(Addr travel, Addr actor) noexcept
         }
         if (fire)
         {
+#ifdef CREW_PROBE
+            ScopeAudit::trace(actor, "retry", 0, "early");
+#endif
             return false;
         }
     }
