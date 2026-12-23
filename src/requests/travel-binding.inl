@@ -1,7 +1,9 @@
-// Included only in diagnostic builds. No native request or solution is modified.
+// Recover ownership in plugin history without modifying native requests or solutions.
 namespace TravelBinding
 {
 using Address = std::uintptr_t;
+
+#if defined(CREW_PROBE) || defined(CREW_DEV)
 
 /**
  * @brief Report registration evidence without calling the logger while holding the history lock.
@@ -22,6 +24,8 @@ void report(const char *stage, const Pending &p, Address request, const char *re
                 p.recoveredFrom, stage, int(ok), reason);
 #endif
 }
+
+#endif
 
 /**
  * @brief Check a ship Travel registration against the current actor, cell, controller and package.
@@ -98,7 +102,9 @@ bool drift(const Pending &p, const Location &start)
         if (!reason && (root.serial != p.serial || root.request != p.request || root.follower))
             reason = "generation";
     }
+#if defined(CREW_PROBE) || defined(CREW_DEV)
     report("drift", p, p.request, reason ? reason : "current_setup", !reason);
+#endif
     return !reason;
 }
 
@@ -114,8 +120,10 @@ Pending recover(Address agent, Address oldRequest, const SwapSnapshot &x)
 {
     Autonomy::ErrorScope save;
     Pending root{}, prior{};
-    auto fail = [&](const char *reason) {
+    auto fail = [&]([[maybe_unused]] const char *reason) {
+#if defined(CREW_PROBE) || defined(CREW_DEV)
         report("current", root, x.request, reason);
+#endif
         return Pending{};
     };
     if (!x.requestKnown || !x.pathKnown || x.vtable != g_base + AL::at<429184> || x.goal.origin != UINT32_MAX ||
@@ -191,7 +199,9 @@ Pending recover(Address agent, Address oldRequest, const SwapSnapshot &x)
     }
     if (reason)
         return fail(reason);
+#if defined(CREW_PROBE) || defined(CREW_DEV)
     report("current", child, x.request, direct ? "direct" : "verified_binding", true);
+#endif
 #ifdef CREW_PROBE
     Lifecycle::registered(child, child.goal);
 #endif

@@ -169,9 +169,7 @@ namespace WanderEndpoints
 bool ownsRequest(const Pending &) noexcept;
 } // namespace WanderEndpoints
 
-#if defined(CREW_PROBE) || defined(CREW_DEV)
 #include "requests/travel-binding.inl"
-#endif
 
 /**
  * @brief Find the retained context for a native request.
@@ -222,11 +220,9 @@ Pending FindPending(std::uintptr_t request)
             pending.goal = goal; // Local view only. Keep the original registration as the tolerance anchor.
         }
     }
-#if defined(CREW_PROBE) || defined(CREW_DEV)
     if (TravelBinding::allowDrift && match == RequestIdentity::Match::not_owned && !pending.follower &&
         !pending.parentSerial && TravelBinding::drift(pending, start))
         match = RequestIdentity::Match::owned_update;
-#endif
     if (!RequestIdentity::Accepted(match))
     {
 #ifdef CREW_PROBE
@@ -326,9 +322,7 @@ Pending InheritOwnedRequest(std::uintptr_t follower, std::uintptr_t request)
     child.follower = follower;
     child.parentSerial = parent.serial;
     child.binding = parent.binding;
-#if defined(CREW_PROBE) || defined(CREW_DEV)
     child.recoveredFrom = parent.recoveredFrom;
-#endif
     if (!Read(request, child.vtable) || !Read(request + AL::abi.OffsetRequestStart, child.start) ||
         !Read(request + AL::abi.OffsetRequestGoal, child.goal) ||
         RequestIdentity::Check(child.start, parent.goal, child.start, child.goal, parent.vtable, child.vtable, 0,

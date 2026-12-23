@@ -13,10 +13,8 @@ void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
             TravelBinding::report("cache", p, x.request, reason, saved);
 #endif
     };
-#if defined(CREW_PROBE) || defined(CREW_DEV)
     if (p.recoveredFrom && !TravelBinding::protectRecovered)
         return decision("disabled");
-#endif
     if (!p.serial || !x.pathKnown || !x.requestKnown || !x.solution || x.request != p.request || x.count < 2 ||
         !RequestIdentity::Same(x.goal, p.goal))
         return decision("descriptor");
@@ -58,7 +56,6 @@ void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
         bool valid = stamp && *stamp == source.mesh.stamp;
         if (!valid)
             return decision("mesh");
-#if defined(CREW_PROBE) || defined(CREW_DEV)
         if (p.recoveredFrom)
         {
             const auto check = FollowerSnapshot(p.follower);
@@ -70,7 +67,6 @@ void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
                 r.area.size() + 1 != r.path.size())
                 return decision("changed_or_missing_area");
         }
-#endif
         {
             std::lock_guard lock(g_guardLock);
             (partial ? progressPaths : installedFull).Push(p.actorID, std::move(r));

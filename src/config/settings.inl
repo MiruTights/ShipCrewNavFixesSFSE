@@ -101,8 +101,6 @@ void apply(const std::filesystem::path &path)
 #if defined(CREW_DEV) || defined(CREW_PROBE)
     relaxedTaskIdentity = relaxedTaskIdentity &&
                           GetPrivateProfileIntW(L"Experimental", L"RelaxedTaskIdentity", 1, path.c_str()) == 1;
-#endif
-#if defined(CREW_PROBE) || defined(CREW_DEV)
     // Opt in only through the experimental profile. Old INIs retain their previous behavior.
     auto experiment = [&](const wchar_t *key) {
         return f.protect && GetPrivateProfileIntW(L"Experimental", key, 0, path.c_str()) == 1;
@@ -110,6 +108,11 @@ void apply(const std::filesystem::path &path)
     TravelBinding::bindCurrent = experiment(L"BindCurrentTask");
     TravelBinding::allowDrift = experiment(L"AllowPendingStartDrift");
     TravelBinding::protectRecovered = experiment(L"ProtectRecoveredRoute");
+#else
+    // Keep the full chain together in Release. A disabled guard cannot recover or retain copies.
+    TravelBinding::bindCurrent = f.protect;
+    TravelBinding::allowDrift = f.protect;
+    TravelBinding::protectRecovered = f.protect;
 #endif
     partialEnabled = f.partial;
     RouteOptions::renew = f.renew;

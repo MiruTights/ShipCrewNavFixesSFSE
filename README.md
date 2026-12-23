@@ -22,7 +22,8 @@ Install only the CompatibilityProbe ZIP in an isolated MO2 profile with matching
 
 ### Route retention experiment
 
-Release bundles procedure changes under Navigation / ProtectRoutes. ReleaseProbe and Dev add
+Release groups procedure changes, verified Travel copies, bounded start adjustments and
+retention of recovered routes under Navigation / ProtectRoutes. ReleaseProbe and Dev add
 Experimental / RelaxedTaskIdentity (default 1). Set it to 0 and restart to require the original
 procedure number. The switch cannot enable a disabled route guard. Only transitions between
 known procedure indices qualify. Package instance, package ID, target, actor, cell, ship, request

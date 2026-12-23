@@ -23,7 +23,8 @@ Some valid paths require a change of deck. No path is rejected by these diagnost
 ## Travel copy retention (0.6.1-alpha.4)
 
 Dev and ReleaseProbe read three opt-in keys under [Experimental]. The supplied test
-profiles enable all three. Missing keys default to off. Release omits these paths.
+profiles enable all three. Missing keys default to off. Release uses Navigation / ProtectRoutes for all three mechanisms and omits the
+experimental keys and TASK_BIND diagnostics.
 
 - BindCurrentTask associates an accepted Travel copy with the latest unique matching
   setup. A previous request can prove ownership but cannot supply the new destination.

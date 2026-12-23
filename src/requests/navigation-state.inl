@@ -26,12 +26,11 @@ bool approachEnabled = false;
 bool relaxedTaskIdentity = false;
 bool partialEnabled = false, taskEnabled = false, earlyEnabled = false;
 
-#if defined(CREW_PROBE) || defined(CREW_DEV)
+// Release maps all three gates to ProtectRoutes. Test profiles may narrow them individually.
 namespace TravelBinding
 {
 inline bool bindCurrent{}, allowDrift{}, protectRecovered{};
 }
-#endif
 
 /** @brief Snapshot linking a submitted request to its actor, task and route state. */
 struct Pending
@@ -49,10 +48,8 @@ struct Pending
     FollowerBinding binding{};
     uintptr_t requestSlot{}, actorCell{}, moveController{};
     unsigned requestFlags{};
-#if defined(CREW_PROBE) || defined(CREW_DEV)
     // ID of the original setup, retained through related native copies.
     std::uint64_t recoveredFrom{};
-#endif
 };
 namespace EarlyPlan
 {

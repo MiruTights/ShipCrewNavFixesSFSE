@@ -81,10 +81,8 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
     const auto p = FindPending(old.request);
     if (!p.serial)
         return skip("old_unbound", old);
-#if defined(CREW_PROBE) || defined(CREW_DEV)
     if (p.recoveredFrom && !TravelBinding::protectRecovered)
         return skip("recovered_disabled", old);
-#endif
     TaskRoute::Key observed{};
     bool relaxed = false;
     CheckedRoute saved{};

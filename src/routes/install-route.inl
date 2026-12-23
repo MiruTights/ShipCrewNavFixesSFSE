@@ -15,10 +15,8 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
     Pending pending{};
     std::uintptr_t request = 0, incoming = 0;
     const auto agent = reinterpret_cast<std::uintptr_t>(follower);
-#if defined(CREW_PROBE) || defined(CREW_DEV)
     // Snapshot the previous slot before native code replaces it.
     std::uintptr_t previousRequest{};
-#endif
     // Only the replan site is eligible to suppress an install. The two other sites still need
     // the native call even when the incoming path looks partial.
 #ifdef CREW_PROBE
@@ -69,10 +67,8 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
         [&] {
             Read(reinterpret_cast<std::uintptr_t>(requestSlot), request);
             Read(reinterpret_cast<std::uintptr_t>(solutionSlot), incoming);
-#if defined(CREW_PROBE) || defined(CREW_DEV)
             if (TravelBinding::bindCurrent)
                 Read(agent + AL::abi.OffsetFollowerActive, previousRequest);
-#endif
             pending = FindPending(request);
             if (!pending.serial)
                 pending = InheritOwnedRequest(agent, request);
@@ -85,11 +81,9 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
         },
         [&] {
             auto installed = FollowerSnapshot(agent);
-#if defined(CREW_PROBE) || defined(CREW_DEV)
             if (TravelBinding::bindCurrent && !pending.serial && request && incoming &&
                 installed.request == request && installed.solution == incoming)
                 pending = TravelBinding::recover(agent, previousRequest, installed);
-#endif
 #ifdef CREW_PROBE
             Lifecycle::finish(trace, installed, false);
             RouteProbe::log(pending, "FORWARD", "caller=%llX incoming=%llX installed=%llX installedReq=%llX",

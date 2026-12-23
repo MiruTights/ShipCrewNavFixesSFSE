@@ -52,6 +52,13 @@ try {
                 !(Select-String -LiteralPath $ini -Pattern '^RepairWalkableSurfaces=[01]$' -Quiet)) {
                 throw "$variant missing floor repair setting."
             }
+            # Reject test instrumentation even when the public INI looks correct.
+            if ($ascii.Contains('TASK_BIND') -ne ($dev -or $probe)) { throw "$variant binding trace mismatch" }
+            if (!$dev -and !$probe) {
+                foreach ($event in 'ROUTE_OFFER', 'ROUTE_RESULT', 'ROUTE_POLL', 'REQUEST_FILTER', 'GUARD_SKIP') {
+                    if ($ascii.Contains($event)) { throw "Unexpected Release trace: $event" }
+                }
+            }
             if ($wide.Contains('RelaxedTaskIdentity') -ne ($dev -or $probe)) {
                 throw "$variant task identity switch mismatch"
             }
