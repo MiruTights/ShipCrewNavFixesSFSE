@@ -7,17 +7,31 @@
  */
 void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
 {
+    auto decision = [&]([[maybe_unused]] const char *reason, [[maybe_unused]] bool saved = false) {
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+        if (p.recoveredFrom)
+            TravelBinding::report("cache", p, x.request, reason, saved);
+#endif
+    };
+    if (p.recoveredFrom && !TravelBinding::protectRecovered)
+        return decision("disabled");
     if (!p.serial || !x.pathKnown || !x.requestKnown || !x.solution || x.request != p.request || x.count < 2 ||
         !RequestIdentity::Same(x.goal, p.goal))
-        return;
+        return decision("descriptor");
     Autonomy::ErrorScope scope;
     try
     {
         const bool partial = x.flag == 1;
-        if (x.vtable != g_base + AL::at<429184> || x.vtable != p.vtable || !p.task.matches(CurrentTask(p)) ||
+        if (x.vtable != g_base + AL::at<429184> || x.vtable != p.vtable)
+            return decision("type");
+        auto liveTask = CurrentTask(p);
+#if defined(CREW_PROBE) || defined(CREW_TRACE)
+        TraceTaskDifference(p, "cache", liveTask);
+#endif
+        if (!p.task.permitsRetention(liveTask, relaxedTaskIdentity) ||
             (partial ? (!partialEnabled || x.count < 6 || std::abs(x.last.z - p.goal.z) > .45f)
                      : (!taskEnabled || x.flag != 0 || RouteGuard::Distance(XYZ(x.last), XYZ(p.goal)) > .24f)))
-            return;
+            return decision("eligibility");
         CheckedRoute r{};
         r.serial = p.serial;
         r.request = p.request;
@@ -28,25 +42,40 @@ void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
         r.progress.tick = r.created;
         if (!(partial ? ReadPartialPath : ReadRoute)(x.solution, r.path) || r.path.size() != x.count ||
             r.path.back() != XYZ(x.last))
-            return;
+            return decision("path");
         ProgressMesh source{};
         {
             std::lock_guard lock(g_guardLock);
             for (auto &s : progressMeshes.For(p.actorID))
                 if (s.tick > source.tick && r.created >= s.tick && r.created - s.tick <= 120000 &&
-                    s.key.matches(p.task))
+                    s.key.permitsRetention(p.task, relaxedTaskIdentity))
                     source = s;
         }
         r.mesh = source.mesh;
         auto stamp = source.serial ? AreaStamp(r, r.area) : std::nullopt;
         bool valid = stamp && *stamp == source.mesh.stamp;
         if (!valid)
-            return;
-        std::lock_guard lock(g_guardLock);
-        (partial ? progressPaths : installedFull).Push(p.actorID, std::move(r));
+            return decision("mesh");
+        if (p.recoveredFrom)
+        {
+            const auto check = FollowerSnapshot(p.follower);
+            const auto owner = RequestOwnership(p);
+            if (!owner.actor || !owner.cell || !owner.held || !owner.shipLocal || check.request != p.request ||
+                check.solution != x.solution || !check.pathKnown || !check.requestKnown ||
+                check.count != x.count || check.flag != x.flag || !RequestIdentity::Same(check.goal, p.goal) ||
+                !RequestIdentity::Same(check.last, x.last) || !liveTask.matches(CurrentTask(p)) ||
+                r.area.size() + 1 != r.path.size())
+                return decision("changed_or_missing_area");
+        }
+        {
+            std::lock_guard lock(g_guardLock);
+            (partial ? progressPaths : installedFull).Push(p.actorID, std::move(r));
+        }
+        decision(partial ? "partial" : "full", true);
     }
     catch (...)
     {
+        decision("exception");
     }
 }
 
@@ -62,9 +91,10 @@ void SampleProgress(unsigned form, std::uintptr_t actor, std::uintptr_t agent, s
 {
     if (!partialEnabled || !agent)
         return;
-    auto request = Ptr(agent + 0x238), solution = Ptr(agent + 0x240);
+    auto request = Ptr(agent + AL::abi.OffsetFollowerActive),
+         solution = Ptr(agent + AL::abi.OffsetFollowerSolution);
     Point here{};
-    if (!request || !solution || !Read(actor + 0x8C, here))
+    if (!request || !solution || !Read(actor + AL::abi.OffsetReferencePosition, here))
         return;
     std::lock_guard lock(g_guardLock);
     for (auto &r : progressPaths.For(form))

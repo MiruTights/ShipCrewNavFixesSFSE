@@ -58,10 +58,17 @@ void WeldCombinedMesh(std::uintptr_t mesh, void *context, bool finalPass,
             auto [x, y, z] = h.center;
             auto found =
                 std::ranges::find_if(*proofs, [&](auto &p) { return p.center == h.center && p.half == h.half; });
+#ifdef CREW_PROBE
+            if (found == proofs->end())
+                ReleaseProbe::note("GLASS_NO_PROOF mesh=%llX pos=%.3f,%.3f,%.3f", mesh, x, y, z);
+#endif
             if (found == proofs->end())
                 continue;
             if (!ShipPhysics::verifySurfaceSupport(*found))
             {
+#ifdef CREW_PROBE
+                ReleaseProbe::note("GLASS_STALE mesh=%llX body=%08X phase=append", mesh, found->body.id);
+#endif
                 continue;
             }
             bool blocked = false;
@@ -77,6 +84,9 @@ void WeldCombinedMesh(std::uintptr_t mesh, void *context, bool finalPass,
                 }
             }
             const char *why = blocked ? "headroom" : FloorOpenings::check(h, vertices, trial);
+#ifdef CREW_PROBE
+            ReleaseProbe::note("GLASS_PATCH mesh=%llX body=%08X check=%s", mesh, found->body.id, why);
+#endif
             if (std::string_view(why) == "ready" && repairedOpenings < 32)
             {
                 FloorOpenings::append(h, trial);
@@ -95,7 +105,7 @@ void WeldCombinedMesh(std::uintptr_t mesh, void *context, bool finalPass,
     {
         return;
     }
-    const auto storage = mesh + 0x60;
+    const auto storage = mesh + AL::abi.OffsetBuilderMeshTriangleArray;
     NativeArrayHeader header{};
     const auto needed = static_cast<std::uint32_t>(result.triangles.size());
     if (!Read(storage, header) || header.count != arrays.triangleCount || header.entries != arrays.triangles ||
@@ -121,11 +131,19 @@ void WeldCombinedMesh(std::uintptr_t mesh, void *context, bool finalPass,
     for (auto &proof : pendingSupports)
         if (!ShipPhysics::verifySurfaceSupport(proof))
         {
+#ifdef CREW_PROBE
+            ReleaseProbe::note("GLASS_STALE mesh=%llX body=%08X phase=publish", mesh, proof.body.id);
+#endif
             return;
         }
     std::memcpy(reinterpret_cast<void *>(header.entries), result.triangles.data(), needed * sizeof(Triangle));
     *reinterpret_cast<std::uint32_t *>(storage) = needed;
 #if defined(CREW_PROBE) || defined(CREW_TRACE)
+#ifdef CREW_PROBE
+    if (repairedOpenings)
+        ReleaseProbe::note("GLASS_WRITE mesh=%llX openings=%u triangles=%u", mesh, repairedOpenings,
+                           unsigned(needed));
+#endif
     report.published = true;
 #endif
 }

@@ -5,7 +5,7 @@
 #include <cmath>
 namespace FilterWidth
 {
-constexpr AL::Location site = AL::at<134126, 0x638>;
+constexpr AL::Location site = AL::Sites::FilterWidth;
 constexpr std::array<uint8_t, 8> cmpBytes{0xC5, 0xDA, 0x59, 0xCC, 0xC5, 0xF8, 0x2F, 0xD1};
 constexpr std::array<uint8_t, 7> nextBytes{0x0F, 0x93, 0xC0, 0x84, 0xC0, 0x75, 0x0B};
 inline float cap2 = 0;

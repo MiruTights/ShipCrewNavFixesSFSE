@@ -1,27 +1,56 @@
-// Validate each relocation against the loaded image before any hook can use the address table.
-#include "SFSE/SFSE.h"
-#include "runtime/addresses.h"
-#include <REL/ID.h>
-#include <Windows.h>
+#include "runtime/startup-config.h"
 #include "runtime/load-error.h"
-namespace AL
+#include <algorithm>
+namespace
 {
-/** @brief Resolve Address Library IDs and reject offsets outside the loaded game image. */
-bool initialize() noexcept
+#ifndef CREW_OFFLINE_TEST
+// Only Initialize can populate this storage. Gameplay receives const references.
+constinit AL::RuntimeAddresses published{};
+#endif
+} // namespace
+#ifndef CREW_OFFLINE_TEST
+const AL::RuntimeAddresses &AL::snapshot() noexcept
 {
-    auto base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    return published;
+}
+#endif
+namespace CrewRuntime
+{
+bool Initialize(Mode mode, CrewVersion::Version game, const std::filesystem::path &ini, const char *&stage)
+{
+    stage = "profile selection";
+    if (mode == Mode::Static && !Approved(game))
+        return LoadError::fail("No approved static profile for Starfield %u.%u.%u.%u. CrossVersionMode=0.",
+                               game[0], game[1], game[2], game[3]);
+    stage = "Address Library preflight";
+    const auto db = CrewVersion::database(game);
+    AL::Offsets entries{};
+    unsigned failed{};
+    if (auto why = ReadLibrary(ini.parent_path() / db, game, entries, failed))
+        return LoadError::fail("Address Library %ls: %s (ID %u). Install the matching V5 database.", db.c_str(),
+                               why, failed);
+    stage = "PE entry validation";
+    auto base = reinterpret_cast<const std::uint8_t *>(GetModuleHandleW(nullptr));
     if (!base)
-        return LoadError::fail("Cannot locate the game image (Win32 %lu).", GetLastError());
+        return LoadError::fail("Cannot locate game image.");
     auto dos = reinterpret_cast<const IMAGE_DOS_HEADER *>(base);
     auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64 *>(base + dos->e_lfanew);
-    for (size_t i = 0; i < ids.size(); ++i)
-    {
-        auto rva = REL::ID(ids[i]).offset();
-        if (!rva || rva >= nt->OptionalHeader.SizeOfImage)
-            return LoadError::fail("Invalid Address Library ID %u, RVA 0x%llX.", ids[i],
-                                   static_cast<unsigned long long>(rva));
-        offsets[i] = rva;
-    }
+    Environment env{game, base, nt->OptionalHeader.SizeOfImage, entries};
+    if (auto why = ValidateEntries(env))
+        return LoadError::fail("Relocation failed PE validation: %s", why);
+    stage = "instruction and layout resolution";
+    auto provider = Create(mode, env);
+    if (!provider || !provider->Initialize())
+        return LoadError::fail("Runtime provider rejected the executable or mesh layout.");
+    stage = "snapshot validation";
+    AL::RuntimeAddresses result{};
+    if (auto why = Populate(*provider, env, result))
+        return LoadError::fail("Runtime contract failed: %s", why);
+#ifdef CREW_OFFLINE_TEST
+    AL::fixture = result;
+#else
+    published = result;
+#endif
     return true;
 }
-} // namespace AL
+} // namespace CrewRuntime

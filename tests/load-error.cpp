@@ -1,4 +1,7 @@
 #include "runtime/load-error.h"
+#include "runtime/startup-config.h"
+#include <vector>
+#include <ranges>
 #include <cassert>
 #include <fstream>
 
@@ -11,21 +14,49 @@ int main()
     assert(fs::create_directory(dir));
     auto file = dir / "test.bin";
     auto log = dir / "Mosher_ShipCrewNavFixes-load-error.log";
-    assert(LoadError::checkLibrary(file, 5));
-    std::uint32_t data[30]{5, 1, 16, 244};
-    auto save = [&] {
-        std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char *>(data), sizeof(data));
+    using namespace CrewRuntime;
+    auto ini = dir / "test.ini";
+    assert(ReadMode(ini) == Mode::Static);
+    auto mode = [&](const char *text) {
+        std::ofstream(ini) << "[Compatibility]\nCrossVersionMode=" << text << "\n";
+        return ReadMode(ini);
     };
-    data[23] = 6;
+    assert(mode("0") == Mode::Static && mode("1") == Mode::Dynamic);
+    assert(!mode("2") && !mode("1suffix") && !mode("-1") && !mode(""));
+    fs::remove(ini);
+    AL::Offsets entries{};
+    unsigned failed{};
+    auto check = [&]() { return ReadLibrary(file, CrewVersion::game, entries, failed); };
+    assert(check());
+    std::vector<std::uint32_t> data(25 + std::ranges::max(AL::ids));
+    data[0] = 5;
+    data[1] = 1;
+    data[2] = 16;
+    data[3] = 244;
+    data[21] = 8;
+    data[23] = unsigned(data.size() - 24);
+    for (auto id : AL::ids)
+        data[24 + id] = 0x100;
+    auto save = [&]() {
+        std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char *>(data.data()), data.size() * 4);
+    };
     save();
-    assert(!LoadError::checkLibrary(file, 5));
+    assert(!check() && entries.front() == 0x100);
     assert(!fs::exists(log));
-    data[23] = 7;
+    data[24 + AL::ids.front()] = 0;
     save();
-    assert(LoadError::checkLibrary(file, 5));
+    assert(check() && failed == AL::ids.front());
+    ++data[23];
+    save();
+    assert(check());
+    --data[23];
+    data[0] = 2;
+    save();
+    assert(check());
+    data[0] = 5;
     data[3] = 240;
     save();
-    auto why = LoadError::checkLibrary(file, 5);
+    auto why = check();
     assert(why && LoadError::write(dir, why));
     std::ifstream in(log);
     std::string text((std::istreambuf_iterator<char>(in)), {});

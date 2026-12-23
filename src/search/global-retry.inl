@@ -24,12 +24,13 @@ if (usePortal || eligibleForPreflight)
     TrialInput::Trial trial;
     // The +0x238 pointer is captured by the native constructor before HookGraph.
     // The wrapper's fourth argument is also the writable post-filter output.
-    const bool layout = ctl && Ptr(ctl) == g_base + AL::at<479524> && controlSource &&
-                        Ptr(ctl + 0x238) == badNodeArray &&
-                        Ptr(reinterpret_cast<uintptr_t>(context) + 0x38) == pending.request && outputFaces &&
-                        outputLinks && nativeExclusions && !outputFaces->size && !outputLinks->size &&
-                        Matches(CallSite{AL::at<134119, 0x5A0>, AL::at<135671>}) &&
-                        Matches(CallSite{AL::at<134119, 0xC26>, AL::at<72276>});
+    const bool layout =
+        ctl && Ptr(ctl) == g_base + AL::at<479524> && controlSource &&
+        Ptr(ctl + AL::abi.OffsetSearchControlExclusions) == badNodeArray &&
+        Ptr(reinterpret_cast<uintptr_t>(context) + AL::abi.OffsetSearchContextRequest) == pending.request &&
+        outputFaces && outputLinks && nativeExclusions && !outputFaces->size && !outputLinks->size &&
+        Matches(CallSite{AL::Sites::SearchBegin, AL::at<135671>}) &&
+        Matches(CallSite{AL::Sites::SearchEnd, AL::at<72276>});
     bool portalReady = layout && usePortal && trial.prepare(*nativeExclusions, port);
     unsigned preflightStart = 0, preflightEnd = 0, addedExclusions = 0;
     if (layout && eligibleForPreflight && (portalReady || !usePortal) && nativeExclusions->size <= 128 &&
@@ -59,9 +60,9 @@ if (usePortal || eligibleForPreflight)
 #endif
 #ifdef CREW_PROBE
     if (pending.serial)
-        RouteProbe::log(pending, "GLOBAL_INPUT",
-                    "attempt=%u ticket=%d layout=%d ready=%d standalone=%d extra=%u", unsigned(attempt),
-                    int(usePortal), int(layout), int(portalReady), int(standaloneTrial), addedExclusions);
+        RouteProbe::log(pending, "GLOBAL_INPUT", "attempt=%u ticket=%d layout=%d ready=%d standalone=%d extra=%u",
+                        unsigned(attempt), int(usePortal), int(layout), int(portalReady), int(standaloneTrial),
+                        addedExclusions);
 #endif
     if (portalReady || standaloneTrial)
     {
@@ -72,7 +73,7 @@ if (usePortal || eligibleForPreflight)
         {
             retryRound = trialNumber;
             // Independent native controls. Never shallow-copy native caches, refcounts or self pointers.
-            alignas(16) std::array<std::byte, 0x340> tmp{};
+            alignas(16) std::array<std::byte, CrewABI::profile.SizeSearchController> tmp{};
             auto addr = reinterpret_cast<uintptr_t>(tmp.data());
 
             /** @brief Native initializer for temporary search controls. */
@@ -92,9 +93,10 @@ if (usePortal || eligibleForPreflight)
                 }
             } releaseControls{tmp.data()};
             // 0x26C3AAD..0x26C3AE3: scalar search limits set after construction.
-            std::memcpy(tmp.data() + 0x90, reinterpret_cast<const void *>(ctl + 0x90), 0x11);
-            const bool bound =
-                Ptr(addr) == Ptr(ctl) && Ptr(addr + 0x238) == reinterpret_cast<uintptr_t>(&trial.input);
+            std::memcpy(tmp.data() + AL::abi.OffsetSearchControlLimits,
+                        reinterpret_cast<const void *>(ctl + AL::abi.OffsetSearchControlLimits), 0x11);
+            const bool bound = Ptr(addr) == Ptr(ctl) && Ptr(addr + AL::abi.OffsetSearchControlExclusions) ==
+                                                            reinterpret_cast<uintptr_t>(&trial.input);
             if (bound)
             {
                 segment.triedPortal = usePortal;
@@ -127,16 +129,18 @@ if (usePortal || eligibleForPreflight)
                             trialNumber, outputFaces->size, reason ? reason : "accepted");
 #endif
 #ifdef CREW_PROBE
-                RouteProbe::log(pending, "GLOBAL_TRIAL", "turn=%u count=%u result=%s",
-                            trialNumber, outputFaces->size, reason ? reason : "accepted");
+                RouteProbe::log(pending, "GLOBAL_TRIAL", "turn=%u count=%u result=%s", trialNumber,
+                                outputFaces->size, reason ? reason : "accepted");
 #endif
                 bool retryPostFilter = false;
                 if (reason && usePortal && RetryHistory::sequential && std::string_view(reason) == "post_filter" &&
                     trialNumber < 5 && GetTickCount64() - retryStarted < 250 &&
-                    Ptr(reinterpret_cast<uintptr_t>(context) + 0x38) == pending.request)
+                    Ptr(reinterpret_cast<uintptr_t>(context) + AL::abi.OffsetSearchContextRequest) ==
+                        pending.request)
                 {
                     Location retryGoal{};
-                    if (Read(pending.request + 0x60, retryGoal) && RequestIdentity::Same(retryGoal, pending.goal))
+                    if (Read(pending.request + AL::abi.OffsetRequestGoal, retryGoal) &&
+                        RequestIdentity::Same(retryGoal, pending.goal))
                         retryPostFilter = RetryHistory::accumulate(trial, *nativeExclusions, port.mesh,
                                                                    portalTicket->stamp.faceCount) > 0;
                 }

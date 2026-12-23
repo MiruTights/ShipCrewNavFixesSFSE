@@ -73,7 +73,7 @@ void prepare(const Pending &p, Addr agent, Addr cell, const std::array<float, 3>
             slot(p.actorID) = {};
         }
         Location goal{};
-        if (!Read(p.request + 0x60, goal) || !Valid(goal) || goal.origin != UINT32_MAX)
+        if (!Read(p.request + AL::abi.OffsetRequestGoal, goal) || !Valid(goal) || goal.origin != UINT32_MAX)
             return;
         P pos{xyz[0], xyz[1], xyz[2]};
         ShipFloor::Mesh m;
@@ -176,9 +176,10 @@ void apply(Addr out, const Record &s, unsigned state, uint16_t face, Location na
     auto elapsed = GetTickCount64() - s.tick;
     Location goal{};
     bool same = !why && e.request.serial == s.id && e.request.request == s.request && e.cell == s.cell &&
-                Read(s.request + 0x60, goal) && Valid(goal) && goal.origin == UINT32_MAX &&
+                Read(s.request + AL::abi.OffsetRequestGoal, goal) && Valid(goal) && goal.origin == UINT32_MAX &&
                 dist(point(goal), s.goal) < .05f;
-    bool valid = same && Read(s.actor + 0x8c, pos) && Read(s.agent + 0xa8, forced) && unchanged(s);
+    bool valid = same && Read(s.actor + AL::abi.OffsetReferencePosition, pos) &&
+                 Read(s.agent + AL::abi.OffsetWarpAgentForced, forced) && unchanged(s);
     auto distance = dist(s.start, s.candidate);
     bool use = valid &&
                Rescue::eligible(s.armed, forced != 0, true, same, state, face, elapsed, dist(pos, s.start),
@@ -216,14 +217,14 @@ void observe(Addr out) noexcept
     auto agent = out - 0x38;
     if (!out || Ptr(agent) != Warp::table)
         return;
-    auto actor = Ptr(agent + 0x70);
+    auto actor = Ptr(agent + AL::abi.OffsetWarpAgentActor);
     auto form = Autonomy::Form(actor);
     Location dest{};
     uint16_t face = UINT16_MAX;
     unsigned state{};
     if (!actor || !form || !Read(out, dest) || !Valid(dest))
         return;
-    if (!Read(out + 0x20, face) || !Read(agent + 0x98, state))
+    if (!Read(out + 0x20, face) || !Read(agent + AL::abi.OffsetWarpAgentState, state))
         return;
 #ifdef CREW_TRACE
     Flight::log(form, 0, "WARP_TARGET", "agent=%llX native=%.3f,%.3f,%.3f origin=%08X state=%u face=%u",
@@ -231,7 +232,7 @@ void observe(Addr out) noexcept
 #endif
     if (Escape::enabled && Escape::redirect(out, agent, actor, form, dest, state, face))
         return;
-    auto cell = Ptr(actor + 0xb0);
+    auto cell = Ptr(actor + AL::abi.OffsetReferenceParentCell);
     auto now = GetTickCount64();
     Record snap;
     {
@@ -269,7 +270,7 @@ void install(Startup::Plan &tramp, bool enabled, float radius)
 {
     if (!Warp::ready || !enabled)
         return;
-    constexpr CallSite site{AL::at<103708, 0xF80>, AL::at<133604>};
+    constexpr CallSite site{AL::Sites::RecoveryTarget, AL::at<133604>};
     if (tramp.free_size() < 16 || !Matches(site))
         return;
     Rescue::radiusMeters = radius;

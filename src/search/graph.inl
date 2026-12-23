@@ -30,7 +30,8 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
     {
         readBadBefore = Read(badNodeArray, badBefore);
         float agentRadius = 0.0F;
-        if (Read(pending.request + 0x148, agentRadius) && std::isfinite(agentRadius) && agentRadius >= 0.0F)
+        if (Read(pending.request + AL::abi.OffsetRequestRadius, agentRadius) && std::isfinite(agentRadius) &&
+            agentRadius >= 0.0F)
         {
             const float originalWidth = 2.0F * agentRadius;
             if (attempt)
@@ -57,8 +58,10 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
             std::uintptr_t fromInfo = 0, toInfo = 0;
             const bool stable =
                 live && *live == segment.routeMesh->stamp &&
-                Read(reinterpret_cast<std::uintptr_t>(start) + 0x10, fromInfo) && fromInfo == live->info &&
-                Read(reinterpret_cast<std::uintptr_t>(goal) + 0x10, toInfo) && toInfo == live->info;
+                Read(reinterpret_cast<std::uintptr_t>(start) + AL::abi.OffsetSearchEndpointInfo, fromInfo) &&
+                fromInfo == live->info &&
+                Read(reinterpret_cast<std::uintptr_t>(goal) + AL::abi.OffsetSearchEndpointInfo, toInfo) &&
+                toInfo == live->info;
 
             if (stable)
             {
@@ -101,12 +104,13 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
             std::uintptr_t info = 0;
             std::uint16_t face = UINT16_MAX;
             auto addr = reinterpret_cast<std::uintptr_t>(loc);
-            return Read(addr + 0x10, info) && info == portalTicket->stamp.info && Read(addr + 0x20, face) &&
-                   face == expected;
+            return Read(addr + AL::abi.OffsetSearchEndpointInfo, info) && info == portalTicket->stamp.info &&
+                   Read(addr + AL::abi.OffsetSearchEndpointFace, face) && face == expected;
         };
         Location liveGoal{};
         usePortal = live && *live == portalTicket->stamp && endpoint(start, segment.startFace) &&
-                    endpoint(goal, segment.endFace) && Read(pending.request + 0x60, liveGoal) &&
+                    endpoint(goal, segment.endFace) &&
+                    Read(pending.request + AL::abi.OffsetRequestGoal, liveGoal) &&
                     RequestIdentity::Same(liveGoal, pending.goal);
     }
     unsigned retryRound = 0;
@@ -158,23 +162,29 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
     std::uintptr_t data = 0;
     const auto array = reinterpret_cast<std::uintptr_t>(triangles);
     Read(array, count);
-    Read(array + 0x10, data);
+    Read(array + AL::abi.OffsetGraphArrayData, data);
     if (Warp::ready && pending.actorCell && data && count && count <= 16384 && start)
-        ShipFloor::witness(pending.actorCell, Ptr(data), Ptr(reinterpret_cast<uintptr_t>(start) + 0x10));
+        ShipFloor::witness(pending.actorCell, Ptr(data),
+                           Ptr(reinterpret_cast<uintptr_t>(start) + AL::abi.OffsetSearchEndpointInfo));
     g_segmentState.fullChain = false;
     std::uintptr_t fromInfo = 0, toInfo = 0;
     if (g_segmentState.serial == pending.serial && g_segmentState.retryRequest == pending.request && found &&
-        data && count >= 2 && count <= 16384 && Read(reinterpret_cast<std::uintptr_t>(start) + 0x10, fromInfo) &&
-        fromInfo && Read(reinterpret_cast<std::uintptr_t>(goal) + 0x10, toInfo) && fromInfo == toInfo)
+        data && count >= 2 && count <= 16384 &&
+        Read(reinterpret_cast<std::uintptr_t>(start) + AL::abi.OffsetSearchEndpointInfo, fromInfo) && fromInfo &&
+        Read(reinterpret_cast<std::uintptr_t>(goal) + AL::abi.OffsetSearchEndpointInfo, toInfo) &&
+        fromInfo == toInfo)
     {
         const auto matchesEnd = [&](std::uintptr_t item, const void *descriptor) {
             std::uintptr_t mesh = 0, info = 0;
             std::uint16_t actual = UINT16_MAX, expected = UINT16_MAX;
-            return Read(item, mesh) && mesh && Read(mesh + 0x198, info) && info == fromInfo &&
-                   Read(item + 8, actual) && actual != UINT16_MAX &&
-                   Read(reinterpret_cast<std::uintptr_t>(descriptor) + 0x20, expected) && actual == expected;
+            return Read(item, mesh) && mesh && Read(mesh + AL::abi.OffsetViewInfo, info) && info == fromInfo &&
+                   Read(item + AL::abi.OffsetGraphNodeFace, actual) && actual != UINT16_MAX &&
+                   Read(reinterpret_cast<std::uintptr_t>(descriptor) + AL::abi.OffsetSearchEndpointFace,
+                        expected) &&
+                   actual == expected;
         };
-        g_segmentState.fullChain = matchesEnd(data, start) && matchesEnd(data + (count - 1) * 0x20, goal);
+        g_segmentState.fullChain =
+            matchesEnd(data, start) && matchesEnd(data + (count - 1) * AL::abi.StrideGraphNode, goal);
     }
 
     g_segmentState.local.reset();
@@ -207,7 +217,8 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
         {
             std::uintptr_t owner = 0;
             std::uint16_t t = UINT16_MAX;
-            readable = Read(data + i * 0x20, owner) && owner == port.mesh && Read(data + i * 0x20 + 8, t);
+            readable = Read(data + i * AL::abi.StrideGraphNode, owner) && owner == port.mesh &&
+                       Read(data + i * AL::abi.StrideGraphNode + AL::abi.OffsetGraphNodeFace, t);
             if ((previousFace == port.triangle && t == port.reverseTriangle) ||
                 (previousFace == port.reverseTriangle && t == port.triangle))
                 present = true;
@@ -227,9 +238,13 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
                 uint16_t retryStartFace{}, retryGoalFace{};
                 Smoothing::Session traceSnapshot{};
                 auto *m = firstPassMesh ? traceSnapshot.GetMesh(firstPassMesh) : nullptr;
-                if (m && m->valid && Ptr(firstPassMesh + 0x198) == Ptr(uintptr_t(start) + 16) &&
-                    Ptr(uintptr_t(start) + 16) == Ptr(uintptr_t(goal) + 16) &&
-                    Read(uintptr_t(start) + 32, retryStartFace) && Read(uintptr_t(goal) + 32, retryGoalFace) &&
+                if (m && m->valid &&
+                    Ptr(firstPassMesh + AL::abi.OffsetViewInfo) ==
+                        Ptr(uintptr_t(start) + AL::abi.OffsetSearchEndpointInfo) &&
+                    Ptr(uintptr_t(start) + AL::abi.OffsetSearchEndpointInfo) ==
+                        Ptr(uintptr_t(goal) + AL::abi.OffsetSearchEndpointInfo) &&
+                    Read(uintptr_t(start) + AL::abi.OffsetSearchEndpointFace, retryStartFace) &&
+                    Read(uintptr_t(goal) + AL::abi.OffsetSearchEndpointFace, retryGoalFace) &&
                     retryStartFace < m->faces.size() && retryGoalFace < m->faces.size())
                 {
                     auto raw = Connectivity::flood(m->vertices, m->faces, retryStartFace, 0);
@@ -252,8 +267,8 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
         uint16_t firstFace = 65535, lastFace = 65535;
         if (data && count && count <= 16384)
         {
-            Read(data + 8, firstFace);
-            Read(data + 8 + (count - 1) * 0x20, lastFace);
+            Read(data + AL::abi.OffsetGraphNodeFace, firstFace);
+            Read(data + AL::abi.OffsetGraphNodeFace + (count - 1) * AL::abi.StrideGraphNode, lastFace);
         }
         Flight::log(pending.actorID, pending.serial, "GRAPH",
                     "attempt=%u ok=%d count=%u first=%u last=%u full=%d bad=%u retry=%d width=%.3f",
@@ -262,12 +277,9 @@ bool HookGraph(void *context, const void *start, const void *goal, const void *b
     }
 #endif
 #ifdef CREW_PROBE
-    RouteProbe::log(pending, "GRAPH", "attempt=%u ok=%d count=%u full=%d portal=%d prepared=%d",
-                    unsigned(attempt), int(found), count, int(segment.fullChain), int(segment.acceptedPortal),
+    RouteProbe::log(pending, "GRAPH", "attempt=%u ok=%d count=%u full=%d portal=%d prepared=%d", unsigned(attempt),
+                    int(found), count, int(segment.fullChain), int(segment.acceptedPortal),
                     int(bool(segment.preparedSearch)));
 #endif
-    if (attempt == 1 && g_segmentState.fullChain && pending.request &&
-        pending.request == g_segmentState.retryRequest)
-        SurfaceGoal::trial(pending, context, start, goal, badNodes, triangles, exclusions, controls);
     return found;
 }

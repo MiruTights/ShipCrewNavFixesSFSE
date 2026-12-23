@@ -43,17 +43,17 @@ inline bool expanded(const Pending &p, void *ctx, const void *from, const void *
 {
     using namespace NativeSections;
     auto &seg = g_segmentState;
-    const auto output = Ptr(reinterpret_cast<uintptr_t>(ctx) + 0x40);
+    const auto output = Ptr(reinterpret_cast<uintptr_t>(ctx) + AL::abi.OffsetSearchContextOutput);
     auto mesh = nodes.front().mesh;
     unsigned existing = 0;
     float radius{};
     Location a{}, b{};
     reason = "scratch_scope";
     if (!EdgeEligibility::overflow || !directEnabled || !g_smooth || !output || seg.serial != p.serial ||
-        !seg.attempt || !Read(output + 0x90, existing) || existing || !Read(p.request + 0x148, radius) ||
-        !(radius >= .15f && radius <= .65f) || !Read(reinterpret_cast<uintptr_t>(from), a) ||
-        !Read(reinterpret_cast<uintptr_t>(to), b) || !Valid(a) || !Valid(b) || a.origin != UINT32_MAX ||
-        b.origin != UINT32_MAX ||
+        !seg.attempt || !Read(output + AL::abi.OffsetSolutionCount, existing) || existing ||
+        !Read(p.request + AL::abi.OffsetRequestRadius, radius) || !(radius >= .15f && radius <= .65f) ||
+        !Read(reinterpret_cast<uintptr_t>(from), a) || !Read(reinterpret_cast<uintptr_t>(to), b) || !Valid(a) ||
+        !Valid(b) || a.origin != UINT32_MAX || b.origin != UINT32_MAX ||
         !(RouteGuard::Distance(XYZ(a), XYZ(p.start)) <= .25f &&
           RouteGuard::Distance(XYZ(b), XYZ(p.goal)) <= .25f) ||
         !p.task.matches(CurrentTask(p)))
@@ -62,8 +62,8 @@ inline bool expanded(const Pending &p, void *ctx, const void *from, const void *
     pending->serial = p.serial;
     pending->attempt = seg.attempt;
     pending->mesh = mesh;
-    pending->vertices = Ptr(mesh + 0x18);
-    pending->faces = Ptr(mesh + 0x28);
+    pending->vertices = Ptr(mesh + AL::abi.OffsetViewVertices);
+    pending->faces = Ptr(mesh + AL::abi.OffsetViewFaces);
     pending->triangles = triangles;
     pending->bad = bad;
     pending->start = a;
@@ -109,8 +109,8 @@ inline bool expanded(const Pending &p, void *ctx, const void *from, const void *
     if (!ReadRoute(addr, points) ||
         !(RouteGuard::Distance(points.front(), XYZ(a)) <= .25f &&
           RouteGuard::Distance(points.back(), XYZ(b)) <= .24f) ||
-        original.size != before + pending->extra || Ptr(mesh + 0x18) != pending->vertices ||
-        Ptr(mesh + 0x28) != pending->faces || FindPending(p.request).serial != p.serial ||
+        original.size != before + pending->extra || Ptr(mesh + AL::abi.OffsetViewVertices) != pending->vertices ||
+        Ptr(mesh + AL::abi.OffsetViewFaces) != pending->faces || FindPending(p.request).serial != p.serial ||
         !EdgeEligibility::mode1(p, ctx))
         return false;
     seg.preparedSearch = std::move(pending);
@@ -142,16 +142,19 @@ inline bool publish(const Prepared &plan, const Pending &p, void *ctx, const voi
     auto &list = *static_cast<TrialInput::Array *>(bad);
     bool ok = !partial && plan.serial == p.serial && plan.attempt == g_segmentState.attempt &&
               plan.triangles == triangles && plan.bad == bad && list.size == plan.before &&
-              g_segmentState.fullChain && Ptr(reinterpret_cast<uintptr_t>(ctx) + 0x40) == plan.output &&
-              Ptr(plan.mesh + 0x18) == plan.vertices && Ptr(plan.mesh + 0x28) == plan.faces &&
+              g_segmentState.fullChain &&
+              Ptr(reinterpret_cast<uintptr_t>(ctx) + AL::abi.OffsetSearchContextOutput) == plan.output &&
+              Ptr(plan.mesh + AL::abi.OffsetViewVertices) == plan.vertices &&
+              Ptr(plan.mesh + AL::abi.OffsetViewFaces) == plan.faces &&
               Read(reinterpret_cast<uintptr_t>(start), from) && Read(reinterpret_cast<uintptr_t>(goal), to) &&
               RequestIdentity::Same(from, plan.start) && RequestIdentity::Same(to, plan.goal) &&
-              p.task.matches(CurrentTask(p)) && Read(plan.output + 0xA4, flag) && !flag &&
-              Read(plan.output + 0x90, a) && Read(fresh + 0x90, b) && !a.size && a.capacity <= 65536 &&
-              (!a.capacity || a.data) && b.size >= 2 && b.size <= b.capacity && b.capacity <= 65536 && b.data &&
-              b.data != a.data;
+              p.task.matches(CurrentTask(p)) && Read(plan.output + AL::abi.OffsetSolutionPartial, flag) && !flag &&
+              Read(plan.output + AL::abi.OffsetSolutionCount, a) && Read(fresh + AL::abi.OffsetSolutionCount, b) &&
+              !a.size && a.capacity <= 65536 && (!a.capacity || a.data) && b.size >= 2 && b.size <= b.capacity &&
+              b.capacity <= 65536 && b.data && b.data != a.data;
     if (ok)
-        std::swap(*reinterpret_cast<Detailed *>(plan.output + 0x90), *reinterpret_cast<Detailed *>(fresh + 0x90));
+        std::swap(*reinterpret_cast<Detailed *>(plan.output + AL::abi.OffsetSolutionCount),
+                  *reinterpret_cast<Detailed *>(fresh + AL::abi.OffsetSolutionCount));
     else if (plan.bad == bad && list.size == plan.before && list.data && list.capacity >= list.size + plan.extra)
     {
         std::copy_n(plan.rejected.begin(), plan.extra, reinterpret_cast<TrialInput::Key *>(list.data) + list.size);

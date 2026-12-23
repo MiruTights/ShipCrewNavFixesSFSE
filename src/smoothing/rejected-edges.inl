@@ -46,8 +46,8 @@ RejectedEdge SmoothKey(std::uintptr_t address)
 {
     RejectedEdge key{};
     Read(address, key.mesh);
-    Read(address + 8, key.triangle);
-    Read(address + 0x10, key.side);
+    Read(address + AL::abi.OffsetGraphKeyFace, key.triangle);
+    Read(address + AL::abi.OffsetGraphKeySide, key.side);
     return key;
 }
 

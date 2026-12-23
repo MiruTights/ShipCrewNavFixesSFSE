@@ -30,7 +30,8 @@ bool PanelBounds(const ObstacleContext &t, const CutVolume &v) noexcept
 void ReleasePanel(std::uintptr_t object) noexcept
 {
     std::uintptr_t vt = 0, destroy = 0;
-    if (object && Read(object, vt) && vt == g_image + kObstacleVtable && Read(vt + 8, destroy) && destroy &&
+    if (object && Read(object, vt) && vt == g_image + kObstacleVtable &&
+        Read(vt + AL::abi.VtableSlotObstacleVtableDestroy, destroy) && destroy &&
         InterlockedDecrement(reinterpret_cast<volatile LONG *>(object + 8)) == 0)
         reinterpret_cast<void (*)(void *)>(destroy)(reinterpret_cast<void *>(object));
 }
@@ -172,7 +173,7 @@ bool HookObstacleSource(void *reference, const void *transform, std::uint8_t typ
 #ifdef CREW_PROBE
             const char *reason =
 #endif
-            ConvertPanel(*g_obstacle, output + lists[0], old, box, v, second);
+                ConvertPanel(*g_obstacle, output + lists[0], old, box, v, second);
 #ifdef CREW_PROBE
             ReleaseProbe::note("PANEL ref=%08X box=%llX result=%s first=%.3f,%.3f,%.3f:%.3f,%.3f,%.3f "
                                "second=%.3f,%.3f,%.3f:%.3f,%.3f,%.3f",

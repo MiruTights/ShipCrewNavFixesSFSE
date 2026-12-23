@@ -11,8 +11,9 @@ bool ReadClearSource(std::uintptr_t frame, std::uint16_t &index, std::size_t &si
 {
     std::uintptr_t savedRbx = 0;
     std::uint64_t sideOffset = 0;
-    if (!Read(frame + 0x88, savedRbx) || !Read(frame + 0x80 + 0xA0, sideOffset) || sideOffset < 6 ||
-        sideOffset > 10 || (sideOffset & 1))
+    if (!Read(frame + AL::abi.OffsetNeighborFrameSavedRegister, savedRbx) ||
+        !Read(frame + AL::abi.OffsetNeighborFrameSide, sideOffset) || sideOffset < 6 || sideOffset > 10 ||
+        (sideOffset & 1))
     {
         return false;
     }
@@ -43,7 +44,8 @@ void TrackCutWrite(FinalCutState &cut, std::uintptr_t address, std::uint32_t val
     std::uintptr_t triangles = 0;
     std::uint32_t count = 0;
     std::size_t index = 0, side = 0;
-    if (!Read(cut.view + 0x20, count) || !Read(cut.view + 0x28, triangles) ||
+    if (!Read(cut.view + AL::abi.OffsetViewFaceCount, count) ||
+        !Read(cut.view + AL::abi.OffsetViewFaces, triangles) ||
         !DecodeNeighbor(address, triangles, count, index, side))
     {
         return;
@@ -104,7 +106,7 @@ std::uint32_t ProcessNeighborWrite(std::uintptr_t address, std::uint32_t value, 
     }
     const bool repair = cut->pass && cut->pass->repairEnabled;
     std::uintptr_t returnAddress = 0;
-    Read(frame + 0x78, returnAddress);
+    Read(frame + AL::abi.OffsetNeighborFrameReturn, returnAddress);
     const auto returnRva = returnAddress >= g_image + 5 ? returnAddress - g_image : 0;
     auto caller = returnRva ? returnRva - 5 : 0;
     if (repair)

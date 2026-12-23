@@ -22,7 +22,7 @@ static_assert(sizeof(Array) == 24 && sizeof(Entry) == 32);
 /** @brief Temporary storage owned by a smoothing trial. */
 struct Scratch
 {
-    alignas(16) std::array<std::byte, 0x100> data{};
+    alignas(16) std::array<std::byte, CrewABI::profile.SizeSmoothingContext> data{};
 
     /**
      * @brief Initialize scratch state for a native smoothing call.
@@ -33,8 +33,9 @@ struct Scratch
     {
         // Empty inline coarse vector, empty owned detailed vector, copy only the scalar tuning block.
         unsigned inlineStorage = 0x80000000u;
-        std::memcpy(data.data() + 16, &inlineStorage, 4);
-        std::memcpy(data.data() + 0xbc, reinterpret_cast<const void *>(original + 0xbc), 0x1c);
+        std::memcpy(data.data() + AL::abi.OffsetSmoothScratchInlineStorage, &inlineStorage, 4);
+        std::memcpy(data.data() + AL::abi.OffsetSmoothScratchCopiedRegion,
+                    reinterpret_cast<const void *>(original + AL::abi.OffsetSmoothScratchCopiedRegion), 0x1c);
     }
 
     /** @brief Release native storage still owned by the trial. */
@@ -80,5 +81,6 @@ struct Detailed
     unsigned size, capacity;
     std::uintptr_t data;
 };
-static_assert(sizeof(Detailed) == 16 && kDetailedPointStride == 0x58);
+static_assert(sizeof(Detailed) == CrewABI::profile.SizeDetailed &&
+              kDetailedPointStride == CrewABI::profile.StridePathPoint);
 } // namespace NativeSections

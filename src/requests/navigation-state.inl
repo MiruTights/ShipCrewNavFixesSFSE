@@ -22,7 +22,15 @@ struct FollowerBinding
     std::uintptr_t type = 0, interfaceType = 0, controller = 0;
 };
 bool approachEnabled = false;
+// Release inherits the route switch. Diagnostic builds can isolate procedure changes.
+bool relaxedTaskIdentity = false;
 bool partialEnabled = false, taskEnabled = false, earlyEnabled = false;
+
+// Release maps all three gates to ProtectRoutes. Test profiles may narrow them individually.
+namespace TravelBinding
+{
+inline bool bindCurrent{}, allowDrift{}, protectRecovered{};
+}
 
 /** @brief Snapshot linking a submitted request to its actor, task and route state. */
 struct Pending
@@ -40,6 +48,8 @@ struct Pending
     FollowerBinding binding{};
     uintptr_t requestSlot{}, actorCell{}, moveController{};
     unsigned requestFlags{};
+    // ID of the original setup, retained through related native copies.
+    std::uint64_t recoveredFrom{};
 };
 namespace EarlyPlan
 {
@@ -50,7 +60,7 @@ namespace EarlyPlan
  * 1. Captured request and actor context.
  */
 void Submitted(const Pending &) noexcept;
-}
+} // namespace EarlyPlan
 
 /** @brief Copied geometry used by search and smoothing for one mesh. */
 struct DeckSnapshot
@@ -70,7 +80,7 @@ namespace ExpandedSearch
 {
 /** @brief Prepared result of an expanded graph search. */
 struct Prepared;
-}
+} // namespace ExpandedSearch
 namespace ProgressiveSmoothing
 {
 /** @brief Deferred prefix for progressive smoothing. */
@@ -87,38 +97,6 @@ inline bool enabled = false;
  */
 void finish(const Pending &, void *, bool) noexcept;
 } // namespace ProgressiveSmoothing
-namespace SurfaceGoal
-{
-/** @brief Deferred route to a corrected surface goal. */
-struct Candidate;
-inline bool enabled = false, allowFull = false;
-
-/**
- * @brief Try a corrected goal on a physically supported surface.
- *
- * @par Parameters in declaration order
- * 1. Captured request and actor context.
- * 2. Native navigation search context.
- * 3. Native search start descriptor.
- * 4. Native search destination descriptor.
- * 5. Native list of rejected transitions.
- * 6. Native graph face storage.
- * 7. Native transition array.
- * 8. Original graph search controls.
- */
-void trial(const Pending &, void *, const void *, const void *, const void *, void *, void *,
-           const void *) noexcept;
-
-/**
- * @brief Compare a corrected solution with the original result before publication.
- *
- * @par Parameters in declaration order
- * 1. Captured request and actor context.
- * 2. Native navigation search context.
- * 3. [in,out] Search success flag updated if the correction is published.
- */
-void finish(const Pending &, void *, bool &) noexcept;
-} // namespace SurfaceGoal
 #include "search/retry-policy.h"
 /** @brief Search and smoothing state shared by attempts for one segment. */
 struct SegmentState
@@ -137,7 +115,6 @@ struct SegmentState
     std::shared_ptr<DeckSnapshot> local;
 
     std::array<float, 3> projectedEnd{};
-    std::shared_ptr<SurfaceGoal::Candidate> surfaceCandidate;
     unsigned startFace = UINT32_MAX, endFace = UINT32_MAX;
 #ifdef CREW_DEV
     std::shared_ptr<RetryPolicy::Evidence> firstPassEvidence;

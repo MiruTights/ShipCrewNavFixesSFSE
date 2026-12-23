@@ -26,6 +26,14 @@ void ProbeInstalledRoute(const Pending &pending, const SwapSnapshot &path, bool 
         last.end.x == path.last.x && last.end.y == path.last.y && last.end.z == path.last.z)
         return;
     last = {pending.serial, path.solution, path.count, path.last};
+    // Sample actual actor position at the same instant as the selected route.
+    // Request starts can be projected to another triangle during a replan.
+    std::array<float, 3> live{};
+    unsigned owner{};
+    if (pending.actor && Read(pending.actor + 0x28, owner) && owner == pending.actorID &&
+        Read(pending.actor + 0x8C, live))
+        ReleaseProbe::record("ROUTE_POSITION actor=%08X seq=%llu pos=%.3f,%.3f,%.3f", owner,
+                             static_cast<unsigned long long>(pending.serial), live[0], live[1], live[2]);
     ReleaseProbe::record("ROUTE actor=%08X seq=%llu action=%s solution=%llX valid=%d count=%u flag=%u "
                          "start=%.3f,%.3f,%.3f goal=%.3f,%.3f,%.3f end=%.3f,%.3f,%.3f",
                          pending.actorID, pending.serial, kept ? "keep" : "install", path.solution,

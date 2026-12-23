@@ -1,6 +1,7 @@
 // These arrays mirror the game ABI. Keep the native layout and distinguish owned scratch keys from borrowed
 // engine storage.
 #pragma once
+#include "runtime/abi.h"
 #include "smoothing/corridor-feedback.h"
 namespace TrialInput
 {
@@ -29,7 +30,11 @@ struct Key
         return mesh == b.mesh && face == b.face && side == b.side;
     }
 };
-static_assert(sizeof(Key) == 24 && offsetof(Key, side) == 16 && sizeof(Array) == 24);
+static_assert(sizeof(Key) == CrewABI::profile.StrideGraphKey &&
+              offsetof(Key, face) == CrewABI::profile.OffsetGraphKeyFace &&
+              offsetof(Key, side) == CrewABI::profile.OffsetGraphKeySide &&
+              sizeof(Array) == CrewABI::profile.StrideGraphArray &&
+              offsetof(Array, data) == CrewABI::profile.OffsetGraphArrayData);
 
 /** @brief Private storage for trial keys and the corresponding native view. */
 struct Trial

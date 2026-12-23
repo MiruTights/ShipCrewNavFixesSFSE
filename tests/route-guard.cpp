@@ -1,4 +1,4 @@
-#include "routes/route-guard.h"
+#include "routes/task-route.h"
 #include <cassert>
 #include <iostream>
 using namespace RouteGuard;
@@ -6,6 +6,36 @@ using namespace RouteGuard;
 /** @brief Verify decisions to retain or replace complete and partial routes. */
 int main()
 {
+    // Only a known procedure transition can differ. Keep strict equality for all other users.
+    TaskRoute::Key registered{1, 2, 3, 4, 5, 6, 7, 8, 9, true, {1, 2, 3}};
+    auto candidate = registered;
+    assert(registered.permitsRetention(candidate, false));
+    candidate.procedure++;
+    assert(!registered.matches(candidate));
+    assert(!registered.permitsRetention(candidate, false));
+    assert(registered.permitsRetention(candidate, true));
+    for (auto field : {&TaskRoute::Key::actor, &TaskRoute::Key::package, &TaskRoute::Key::type})
+    {
+        auto changed = candidate;
+        ++(changed.*field);
+        assert(!registered.permitsRetention(changed, true));
+    }
+    for (auto field : {&TaskRoute::Key::form, &TaskRoute::Key::cell, &TaskRoute::Key::ship,
+                       &TaskRoute::Key::packageId, &TaskRoute::Key::target})
+    {
+        auto changed = candidate;
+        ++(changed.*field);
+        assert(!registered.permitsRetention(changed, true));
+    }
+    auto switched = candidate;
+    switched.once = false;
+    assert(!registered.permitsRetention(switched, true));
+    switched = candidate;
+    switched.goal[2] -= 3.45f;
+    assert(!registered.permitsRetention(switched, true));
+    candidate.procedure = -1;
+    assert(!registered.permitsRetention(candidate, true));
+    assert(!registered.permitsRetention({}, true));
     // Cabot ascent, request 44, 01:57:02.179
     Point path[] = {{2.597421f, 12.966672f, -2.359475f}, {1.548414f, 13.957002f, -2.359475f},
                     {.686331f, 14.931604f, -2.359476f},  {.234613f, 15.958136f, -2.359476f},

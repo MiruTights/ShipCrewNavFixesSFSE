@@ -22,7 +22,7 @@ struct World
  */
 Addr worldOf(Addr cell)
 {
-    auto head = Ptr(Ptr(cell + 0x50) + 8);
+    auto head = Ptr(Ptr(cell + AL::abi.OffsetCellExtras) + 8);
     for (unsigned i = 0; head && i < 128; i++, head = Ptr(head + 8))
     {
         if (Ptr(head) != g_base + AL::at<398628>)

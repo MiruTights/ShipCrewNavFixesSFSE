@@ -8,7 +8,6 @@
 #include "physics/havok-transform.h"
 #include "physics/physical-support.h"
 #include "physics/shape-geometry.h"
-#include "smoothing/surface-goal.h"
 #include "mesh/floor-openings.h"
 #include "smoothing/start-distance.h"
 #include "routes/route-options.h"
@@ -21,6 +20,7 @@
 #include "RE/Starfield.h"
 #include "runtime/installation.h"
 #include "runtime/load-error.h"
+#include "runtime/compatibility-report.h"
 #include "runtime/native-adapter.h"
 /** @brief Resolve the player reference used for physics queries. */
 uintptr_t PhysicalSupport::player() noexcept
@@ -38,17 +38,6 @@ namespace ShipMesh
  * 3. Maximum covered seam overlap in meters.
  */
 bool Prepare(std::uintptr_t, Startup::Plan &, double);
-
-/**
- * @brief Check a proposed surface against retained physical support.
- *
- * @par Parameters in declaration order
- * 1. Actor reference address.
- * 2. Expected interior cell identifier.
- * 3. Requested position on the repaired floor.
- * 4. [out] Physical evidence for the selected surface.
- */
-bool HasSurfaceSupport(uintptr_t, unsigned, Geometry::P, Geometry::SurfaceProof &) noexcept;
 } // namespace ShipMesh
 #include "smoothing/smoothing-graph.h"
 
@@ -65,6 +54,7 @@ bool HasSurfaceSupport(uintptr_t, unsigned, Geometry::P, Geometry::SurfaceProof 
 #include "routes/route-area.h"
 
 #include "requests/request-identity.h"
+#include "requests/travel-policy.h"
 #include "smoothing/corridor-memory.h"
 #include <Windows.h>
 #ifdef CREW_PROBE
@@ -175,6 +165,12 @@ void Slope(void *, const void *, const void *) noexcept;
 } // namespace WanderEndpoints
 
 // Request registration and cached routes
+#include "routes/controller-snapshot.inl"
+#ifdef CREW_PROBE
+// Existing ownership check used by the read-only travel observer.
+bool BoundActor(const Pending &, std::uintptr_t, const FollowerBinding &);
+#include <diagnostics/route-lifecycle.inl>
+#endif
 #include "requests/request-binding.inl"
 #include "routes/route-cache.inl"
 #include "routes/progress-mesh.inl"
@@ -204,11 +200,9 @@ void Slope(void *, const void *, const void *) noexcept;
 #include "search/portal-selection.h"
 #include "smoothing/progressive-smoothing.inl"
 #include "smoothing/detour-trials.inl"
-#include "smoothing/surface-retarget.inl"
 #include "smoothing/smooth-route.inl"
 
 // Controller installation and route protection
-#include "routes/controller-snapshot.inl"
 #ifdef CREW_PROBE
 #include <diagnostics/installed-route.inl>
 #endif
@@ -244,18 +238,24 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
         if (!sfse)
             return LoadError::fail("Missing SFSE interface.");
         const auto runtime = sfse->RuntimeVersion();
-        const auto &game = CrewVersion::game;
-        if (runtime != REL::Version(game[0], game[1], game[2], game[3]))
-            return LoadError::fail("Unsupported runtime %u.%u.%u.%u. Expected Steam %u.%u.%u.%u.",
-                                   unsigned(runtime[0]), unsigned(runtime[1]), unsigned(runtime[2]),
-                                   unsigned(runtime[3]), game[0], game[1], game[2], game[3]);
+        const CrewVersion::Version game{runtime[0], runtime[1], runtime[2], runtime[3]};
         const auto ini = PluginSettings::PluginIni();
         if (ini.empty())
             return LoadError::fail("Cannot resolve the plugin directory.");
-        const auto database = CrewVersion::database();
-        if (const auto *why = LoadError::checkLibrary(ini.parent_path() / database, std::ranges::max(AL::ids)))
-            return LoadError::fail("Address Library %ls: %s. Install the matching main file in Data/SFSE/Plugins.",
-                                   database.c_str(), why);
+        const auto mode = CrewRuntime::ReadMode(ini);
+        if (!mode)
+            return LoadError::fail("Invalid CrossVersionMode. Expected 0 or 1.");
+        CrewRuntime::CompatibilityReport report{*mode == CrewRuntime::Mode::Dynamic,
+                                                false,
+                                                false,
+                                                game,
+                                                sfse->SFSEVersion(),
+                                                "runtime preflight",
+                                                plan.warnings};
+        if (!CrewRuntime::Initialize(*mode, game, ini, report.stage))
+            return false;
+        report.resolved = true;
+        report.stage = "SFSE trampoline";
         const auto settings = PluginSettings::load(ini);
         const auto bytes =
             Startup::budget(settings.width > 0, ShipWander::Height::meters > 0, ShipWander::Height::avoidSlope,
@@ -263,8 +263,7 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
         SFSE::Init(sfse, {.log = false, .trampoline = true, .trampolineSize = bytes, .hook = false});
         if (!SFSE::GetTrampolineInterface() || plan.free_size() < bytes)
             return LoadError::fail("SFSE branch pool unavailable (%zu of %zu bytes).", plan.free_size(), bytes);
-        if (!AL::initialize())
-            return false;
+        report.stage = "hook preparation";
         g_base = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
         if (!Startup::validateRoutes(settings.width) || !ShipMesh::Prepare(g_base, plan, settings.seamOverlap) ||
             !Startup::prepareRoutes(plan, settings.width))
@@ -275,8 +274,11 @@ SFSE_PLUGIN_LOAD(const SFSE::LoadInterface *sfse)
 #if defined(CREW_PROBE) || defined(CREW_TRACE)
         Startup::prepareDiagnostics(plan);
 #endif
+        report.stage = "hook publication";
         if (!plan.commit(g_base))
             return false;
+        report.stage = "complete";
+        report.success = true;
 #if defined(CREW_PROBE) || defined(CREW_TRACE)
         try
         {

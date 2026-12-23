@@ -27,15 +27,20 @@ bool preflight(Addr req) noexcept
     auto age = GetTickCount64() - p.submitted;
     if (age > 500)
         return 0;
-    auto proc = Ptr(p.actor + 0x228), mid = proc ? Ptr(proc + 8) : 0;
+    auto proc = Ptr(p.actor + AL::abi.OffsetActorProcess), mid = proc ? Ptr(proc + AL::abi.OffsetProcessMid) : 0;
     Location start{}, goal{}, actor{};
     unsigned cur{}, occ{};
-    bool read = mid && Read(mid + 0x424, cur) && Read(mid + 0x428, occ) && Read(req + 0x18, start) &&
-                Read(req + 0x60, goal) && Read(p.actor + 0x8c, actor);
+    bool read = mid && Read(mid + AL::abi.OffsetMidCurrentFurniture, cur) &&
+                Read(mid + AL::abi.OffsetMidOccupiedFurniture, occ) &&
+                Read(req + AL::abi.OffsetRequestStart, start) && Read(req + AL::abi.OffsetRequestGoal, goal) &&
+                Read(p.actor + AL::abi.OffsetReferencePosition, actor);
     bool slot = p.requestSlot && Ptr(p.requestSlot) == req;
-    bool owned = slot && Autonomy::Form(p.actor) == p.actorID && MovementActor(p.actor + 0xF0) == p.actor &&
-                 Ptr(p.actor + 0xb0) == p.actorCell && Autonomy::Form(p.actorCell) == p.retry.cabin &&
-                 Ptr(p.actor + 0x240) == p.moveController && p.moveController && p.task.matches(CurrentTask(p));
+    bool owned = slot && Autonomy::Form(p.actor) == p.actorID &&
+                 MovementActor(p.actor + AL::abi.OffsetActorMovement) == p.actor &&
+                 Ptr(p.actor + AL::abi.OffsetReferenceParentCell) == p.actorCell &&
+                 Autonomy::Form(p.actorCell) == p.retry.cabin &&
+                 Ptr(p.actor + AL::abi.OffsetActorController) == p.moveController && p.moveController &&
+                 p.task.matches(CurrentTask(p));
     bool same = read && RequestIdentity::Check(p.start, p.goal, start, goal, p.vtable, Ptr(req), age, {}) ==
                             RequestIdentity::Match::not_owned;
     using ShipWander::Restart::D2;

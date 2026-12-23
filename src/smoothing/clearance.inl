@@ -46,7 +46,7 @@ bool HookSegmentVolume(void *input, void *rules)
 {
     const auto address = reinterpret_cast<std::uintptr_t>(input);
     float fullWidth = 0;
-    Read(address + 0x2C, fullWidth);
+    Read(address + AL::abi.OffsetWidthInputWidth, fullWidth);
     const bool result = reinterpret_cast<bool (*)(void *, void *)>(g_base + AL::at<135707>)(input, rules);
     if (g_forwardChecks)
     {
@@ -106,8 +106,8 @@ bool HookForwardFour(void *a, const void *b, const void *c, void *d)
         ArcClearance::Descriptor descriptor{};
         float cornerRadius = 0;
         if (Read(reinterpret_cast<std::uintptr_t>(a), descriptor) &&
-            Read(reinterpret_cast<std::uintptr_t>(c) + 0xC, cornerRadius) && std::isfinite(cornerRadius) &&
-            cornerRadius >= .15F)
+            Read(reinterpret_cast<std::uintptr_t>(c) + AL::abi.OffsetArcInputsCornerRadius, cornerRadius) &&
+            std::isfinite(cornerRadius) && cornerRadius >= .15F)
         {
             if (auto edit = ArcClearance::Prepare(descriptor, checks->volumeRadius))
             {
@@ -155,7 +155,7 @@ bool HookForwardFour(void *a, const void *b, const void *c, void *d)
 bool HookForwardCallback(void *a, const void *b, void *c)
 {
     const auto table = *reinterpret_cast<const std::uintptr_t *>(a);
-    const auto fn = *reinterpret_cast<const std::uintptr_t *>(table + 0x10);
+    const auto fn = *reinterpret_cast<const std::uintptr_t *>(table + AL::abi.VtableSlotArcVtableCall);
     const bool ok = reinterpret_cast<bool (*)(void *, const void *, void *)>(fn)(a, b, c);
     CheckForward<8>(ok);
     return ok;

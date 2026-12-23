@@ -16,9 +16,10 @@ struct Mesh
     bool live() const noexcept
     {
         unsigned a{}, b{};
-        return mesh && info && vp && tp && nv && nt && nv <= 65535 && nt <= 65535 && Ptr(mesh + 0x198) == info &&
-               Ptr(mesh + 0x18) == vp && Ptr(mesh + 0x28) == tp && Read(mesh + 0x10, a) && Read(mesh + 0x20, b) &&
-               a == nv && b == nt;
+        return mesh && info && vp && tp && nv && nt && nv <= 65535 && nt <= 65535 &&
+               Ptr(mesh + AL::abi.OffsetViewInfo) == info && Ptr(mesh + AL::abi.OffsetViewVertices) == vp &&
+               Ptr(mesh + AL::abi.OffsetViewFaces) == tp && Read(mesh + AL::abi.OffsetViewVertexCount, a) &&
+               Read(mesh + AL::abi.OffsetViewFaceCount, b) && a == nv && b == nt;
     }
 };
 inline Mesh latest{};
@@ -36,8 +37,9 @@ void witness(Addr cell, Addr mesh, Addr info) noexcept
     if (!cell || !mesh || !info)
         return;
     Autonomy::ErrorScope save;
-    Mesh m{cell, mesh, info, Ptr(mesh + 0x18), Ptr(mesh + 0x28)};
-    if (!Read(mesh + 0x10, m.nv) || !Read(mesh + 0x20, m.nt) || !m.live())
+    Mesh m{cell, mesh, info, Ptr(mesh + AL::abi.OffsetViewVertices), Ptr(mesh + AL::abi.OffsetViewFaces)};
+    if (!Read(mesh + AL::abi.OffsetViewVertexCount, m.nv) || !Read(mesh + AL::abi.OffsetViewFaceCount, m.nt) ||
+        !m.live())
         return;
     m.tick = GetTickCount64();
     std::lock_guard lock(guard);

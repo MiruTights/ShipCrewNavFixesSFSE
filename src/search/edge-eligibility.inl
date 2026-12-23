@@ -71,10 +71,11 @@ inline bool passes(uintptr_t request, const Key &k)
 inline bool mode1(const Pending &p, void *context)
 {
     auto ctx = reinterpret_cast<uintptr_t>(context);
-    auto out = Ptr(ctx + 0x40);
+    auto out = Ptr(ctx + AL::abi.OffsetSearchContextOutput);
     unsigned mode = 0;
-    return out && Ptr(ctx + 0x38) == p.request && Read(out + 0xB4, mode) && mode == 1 &&
-           p.start.origin == UINT32_MAX && p.goal.origin == UINT32_MAX && g_requestFilterWidthCap > 0 &&
+    return out && Ptr(ctx + AL::abi.OffsetSearchContextRequest) == p.request &&
+           Read(out + AL::abi.OffsetSolutionMode, mode) && mode == 1 && p.start.origin == UINT32_MAX &&
+           p.goal.origin == UINT32_MAX && g_requestFilterWidthCap > 0 &&
            g_requestFilterWidthCap == g_edgeWidthCap &&
            (reinterpret_cast<uintptr_t>(TlsGetValue(g_cornerRadiusTls)) >> 32);
 }
@@ -92,7 +93,7 @@ inline bool ends(uintptr_t mesh, const void *from, const void *to, unsigned &a, 
 {
     auto x = reinterpret_cast<uintptr_t>(from), y = reinterpret_cast<uintptr_t>(to);
     uint16_t first = 65535, last = 65535;
-    auto info = Ptr(mesh + 0x198);
+    auto info = Ptr(mesh + AL::abi.OffsetViewInfo);
     if (!info || Ptr(x + 0x10) != info || Ptr(y + 0x10) != info || !Read(x + 0x20, first) ||
         !Read(y + 0x20, last) || first == 65535 || last == 65535)
         return false;

@@ -1,4 +1,5 @@
 #pragma once
+#include "runtime/addresses.h"
 #include "mesh/seam-weld.h"
 #include "smoothing/frontier-stream.h"
 #include "smoothing/corridor-feedback.h"
@@ -88,15 +89,15 @@ State ReadState(std::uintptr_t node)
 {
     State s;
     s.node = node;
-    Read(node + 0xA0, s.parent);
-    Read(node + 0x10, s.target);
-    Read(node + 0x18, s.index);
+    Read(node + AL::abi.OffsetSmoothStateParent, s.parent);
+    Read(node + AL::abi.OffsetSmoothStateTarget, s.target);
+    Read(node + AL::abi.OffsetSmoothStateIndex, s.index);
     if (s.parent)
     {
-        Read(s.parent + 0x10, s.source);
-        Read(s.parent + 0x18, s.sourceIndex);
+        Read(s.parent + AL::abi.OffsetSmoothStateTarget, s.source);
+        Read(s.parent + AL::abi.OffsetSmoothStateIndex, s.sourceIndex);
     }
-    Read(node + 0x20, s.directions);
+    Read(node + AL::abi.OffsetSmoothStateDirections, s.directions);
     return s;
 }
 
@@ -133,13 +134,15 @@ struct Session
         Mesh m;
         unsigned nv = 0, nt = 0;
         std::uintptr_t vp = 0, tp = 0, info = 0;
-        if (!Read(address + 0x10, nv) || !nv || nv > 65535 || !Read(address + 0x20, nt) || !nt || nt > 65535 ||
-            !Read(address + 0x18, vp) || !vp || !Read(address + 0x28, tp) || !tp)
+        if (!Read(address + AL::abi.OffsetViewVertexCount, nv) || !nv || nv > 65535 ||
+            !Read(address + AL::abi.OffsetViewFaceCount, nt) || !nt || nt > 65535 ||
+            !Read(address + AL::abi.OffsetViewVertices, vp) || !vp ||
+            !Read(address + AL::abi.OffsetViewFaces, tp) || !tp)
             return nullptr;
-        if (Read(address + 0x198, info) && info)
-            Read(info + 0xB8, m.id);
-        Read(address + 0x1B0, m.flags);
-        Read(address + 0x1B6, m.format);
+        if (Read(address + AL::abi.OffsetViewInfo, info) && info)
+            Read(info + AL::abi.OffsetMeshInfoIdentity, m.id);
+        Read(address + AL::abi.OffsetViewFlags, m.flags);
+        Read(address + AL::abi.OffsetViewFormat, m.format);
         m.valid = Copy(vp, m.vertices, nv) && Copy(tp, m.faces, nt);
         if (!m.valid)
             return nullptr;
@@ -175,8 +178,8 @@ std::optional<CorridorFeedback::Portal> FindRetryPortal(Session &s)
         return {};
     std::uintptr_t chain = 0, data = 0;
     unsigned count = 0;
-    if (!Read(s.builder + 0x378, chain) || !Read(chain, count) || count < 4 || count > 16384 ||
-        !Read(chain + 0x10, data) || !data)
+    if (!Read(s.builder + AL::abi.OffsetSmoothBuilderChain, chain) || !Read(chain, count) || count < 4 ||
+        count > 16384 || !Read(chain + AL::abi.OffsetGraphArrayData, data) || !data)
         return {};
     std::vector<unsigned> path;
     path.reserve(count);
@@ -185,7 +188,8 @@ std::optional<CorridorFeedback::Portal> FindRetryPortal(Session &s)
     {
         std::uintptr_t owner = 0;
         std::uint16_t t = UINT16_MAX;
-        if (!Read(data + 0x20 * i, owner) || !owner || !Read(data + 0x20 * i + 8, t) || t == UINT16_MAX)
+        if (!Read(data + AL::abi.StrideGraphNode * i, owner) || !owner ||
+            !Read(data + AL::abi.StrideGraphNode * i + AL::abi.OffsetGraphNodeFace, t) || t == UINT16_MAX)
             return {};
         if (!i)
             mesh = owner;
@@ -250,7 +254,7 @@ void Shapes(void *builder)
             const auto array = reinterpret_cast<std::uintptr_t>(builder) + offset;
             unsigned count = 0;
             std::uintptr_t data = 0;
-            if (!Read(array, count) || count > 8192 || !Read(array + 0x10, data) || !data)
+            if (!Read(array, count) || count > 8192 || !Read(array + AL::abi.OffsetGraphArrayData, data) || !data)
                 continue;
             for (unsigned i = 0; i < count; ++i)
             {
@@ -272,13 +276,13 @@ void Shapes(void *builder)
             Shape x;
             x.address = address;
             Read(x.address, x.type);
-            Read(x.address + 4, x.position);
-            Read(x.address + 0x10, x.radius);
+            Read(x.address + AL::abi.OffsetSmoothNodePosition, x.position);
+            Read(x.address + AL::abi.OffsetSmoothNodeRadius, x.radius);
             if (x.type <= 3 || x.type == 6 || x.type == 14)
             {
-                Read(x.address + 0x18, x.mesh);
+                Read(x.address + AL::abi.OffsetSmoothNodeMesh, x.mesh);
                 std::uint16_t tri = UINT16_MAX;
-                Read(x.address + 0x20, tri);
+                Read(x.address + AL::abi.OffsetSmoothNodeFace, tri);
                 x.triangle = tri;
                 if (auto *m = g_session->GetMesh(x.mesh); m && x.triangle < m->faces.size())
                 {
@@ -418,11 +422,11 @@ struct Evaluation
         x.mask = mask;
         if (std::isfinite(result) && result >= 0)
         {
-            Read(x.node + 0x48, x.from);
-            Read(x.node + 0x70, x.to);
+            Read(x.node + AL::abi.OffsetSmoothNodeFrom, x.from);
+            Read(x.node + AL::abi.OffsetSmoothNodeTo, x.to);
             std::uint16_t a = UINT16_MAX, b = UINT16_MAX;
-            Read(x.node + 0x38, a);
-            Read(x.node + 0x60, b);
+            Read(x.node + AL::abi.OffsetSmoothNodeLinkA, a);
+            Read(x.node + AL::abi.OffsetSmoothNodeLinkB, b);
             x.fromTri = a;
             x.toTri = b;
         }

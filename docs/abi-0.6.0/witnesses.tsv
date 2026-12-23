@@ -1,0 +1,22 @@
+ID	RVA 244	Delta	Observed bytes 244	Interpretation to verify	ID listed 236
+119881	0x2116840	0x6	488b81b0000000	GetSpaceship reads parent cell	yes
+119881	0x2116840	0x23	488b5058	Descriptor load after cell checks	yes
+119881	0x2116840	0x2c	807a6801	Compare interior kind with 1	yes
+63412	0xb4e650	0x20	488b81b0000000	GetCurrentLocation loads parent cell	yes
+63412	0xb4e650	0x2c	8b4028	Read cell form identity	yes
+63417	0xb4eb40	0x4	488b91b0000000	GetParentWorldSpace loads parent cell	yes
+63236	0xb36300	0x0	488b8998000000	REFR base pointer before forwarding	yes
+35690	0x2b76e0	0x0	0fb6412ec3	CELL slot 22 returns byte at 2E	yes
+70783	0xdfbdb0	0x11	488bb228020000	Parent procedure reads actor process	yes
+70873	0xe06ea0	0x27	488b4b30	Travel predicate reads 30	yes
+103712	0x1acd3c0	0x38	4c8b4b70	Warp agent owner	yes
+71608	0xe580b0	0x6	4c8b5110	Read key storage	yes
+71608	0xe580b0	0x29	66394108	Compare key face	yes
+71608	0xe580b0	0x32	394110	Compare key side	yes
+71608	0xe580b0	0x37	4883c118	Advance key by 24 bytes	yes
+36511	0x2dc030	0x21	41b918000000	24-byte element argument	yes
+133604	0x26722b0	0xf	c5f81002c5f81101	Copy first 16 bytes of target	yes
+133604	0x26722b0	0x1d	488b5210	Read target reference	yes
+134499	0x26ef8a0	0x42	488b4228	Load triangle storage	yes
+133990	0x26afcd0	0xc	663b5120	16-bit bounds comparison	yes
+133990	0x26afcd0	0x16	448b99a0000000	Read grid dimension	yes

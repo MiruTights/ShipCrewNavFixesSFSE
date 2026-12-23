@@ -10,26 +10,26 @@ bool validateRoutes(float cap)
         return LoadError::fail("Cannot resolve game base.");
     if (!RequireSite(kSetupSite1) || !RequireSite(kSetupSite2) || !RequireSite(kSegmentSite) ||
         !RequireSite(kGraphSite) || !RequireSite(kSmoothSite) || !RequireSite(kBadNodeWarningSite) ||
-        !RequireSite(kRequestFilterSite) || !RequireSite(AL::at<103441, 0x52>, kRequestLayout) ||
-        !RequireSite(AL::at<133880, 0xF>, kDetailedPointLayout) ||
+        !RequireSite(kRequestFilterSite) || !RequireSite(AL::Sites::RequestLayout, kRequestLayout) ||
+        !RequireSite(AL::Sites::DetailedLayout, kDetailedPointLayout) ||
         !std::ranges::all_of(kInstallSites, [](auto site) { return RequireSite(site); }))
         return false;
     constexpr std::array calls{
-        CallSite{AL::at<134905, 0x57A>, AL::at<134906>}, CallSite{AL::at<134290, 0x173>, AL::at<134291>},
+        CallSite{AL::Sites::RouteGuard, AL::at<134906>},      CallSite{AL::Sites::BuildCorner, AL::at<134291>},
 #ifdef CREW_TRACE
-        CallSite{AL::at<134309, 0x29>, AL::at<71608>},
+        CallSite{AL::Sites::SmoothLookup, AL::at<71608>},
 #endif
-        CallSite{AL::at<134306, 0xC0>, AL::at<134305>},  CallSite{AL::at<134305, 0x78>, AL::at<134271>},
-        CallSite{AL::at<133728, 0xFAB>, AL::at<134290>}, CallSite{AL::at<134321, 0x10>, AL::at<134307>},
-        CallSite{AL::at<134307, 0x28D>, AL::at<135710>}, CallSite{AL::at<134307, 0x31F>, AL::at<135702>},
-        CallSite{AL::at<134307, 0x4CE>, AL::at<135702>}, CallSite{AL::at<134307, 0x5B1>, AL::at<135702>},
-        CallSite{AL::at<134307, 0x51F>, AL::at<135701>}, CallSite{AL::at<135702, 0x5AC>, AL::at<135707>},
-        CallSite{AL::at<135694, 0x30>, AL::at<135705>}};
+        CallSite{AL::Sites::FilteredTangent, AL::at<134305>}, CallSite{AL::Sites::RawTangent, AL::at<134271>},
+        CallSite{AL::Sites::SmoothRun, AL::at<134290>},       CallSite{AL::Sites::SmoothForward, AL::at<134307>},
+        CallSite{AL::Sites::ForwardFive, AL::at<135710>},     CallSite{AL::Sites::GeometryFirst, AL::at<135702>},
+        CallSite{AL::Sites::GeometrySecond, AL::at<135702>},  CallSite{AL::Sites::GeometryLast, AL::at<135702>},
+        CallSite{AL::Sites::ForwardFour, AL::at<135701>},     CallSite{AL::Sites::SegmentVolume, AL::at<135707>},
+        CallSite{AL::Sites::NavRay, AL::at<135705>}};
     if (!std::ranges::all_of(calls, [](auto site) { return RequireSite(site); }))
         return false;
     const bool forwardChecks =
-        RequireSite(AL::at<134307, 0x360>, std::array<std::uint8_t, 5>{0xFF, 0x50, 0x10, 0x84, 0xC0}) &&
-        RequireSite(AL::at<134307, 0x4EC>, std::array<std::uint8_t, 5>{0xFF, 0x50, 0x10, 0x84, 0xC0});
+        RequireSite(AL::Sites::ArcFirst, std::array<std::uint8_t, 5>{0xFF, 0x50, 0x10, 0x84, 0xC0}) &&
+        RequireSite(AL::Sites::ArcSecond, std::array<std::uint8_t, 5>{0xFF, 0x50, 0x10, 0x84, 0xC0});
     if (!forwardChecks)
         return false;
     if (cap > 0 &&
@@ -86,28 +86,28 @@ bool prepareRoutes(Plan &trampoline, float cap)
         if (!flaggedWidthReady || !fallbackWidthReady)
             return LoadError::fail("Smoothing width clamps could not be prepared.");
     }
-    trampoline.write_call<5>(g_base + AL::at<134290, 0x173>, HookCornerShapeBuild);
-    trampoline.write_call<5>(g_base + AL::at<134306, 0xC0>, HookFilteredTangents);
-    trampoline.write_call<5>(g_base + AL::at<134305, 0x78>, HookRawTangents);
+    trampoline.write_call<5>(g_base + AL::Sites::BuildCorner, HookCornerShapeBuild);
+    trampoline.write_call<5>(g_base + AL::Sites::FilteredTangent, HookFilteredTangents);
+    trampoline.write_call<5>(g_base + AL::Sites::RawTangent, HookRawTangents);
     trampoline.write_call<5>(g_base + kBadNodeWarningSite.at, HookBadNodeWarning);
     trampoline.write_call<5>(g_base + kRequestFilterSite.at, HookRequestFilter);
 #ifdef CREW_TRACE
-    trampoline.write_call<5>(g_base + AL::at<134309, 0x29>, HookSmoothLookup<AL::at<134309, 0x29>>);
+    trampoline.write_call<5>(g_base + AL::Sites::SmoothLookup, HookSmoothLookup<AL::Sites::SmoothLookup>);
 #endif
-    trampoline.write_call<5>(g_base + AL::at<133728, 0xFAB>, HookSmoothRun);
-    trampoline.write_call<5>(g_base + AL::at<134321, 0x10>, HookSmoothForward);
-    trampoline.write_call<5>(g_base + AL::at<134307, 0x28D>, HookForwardFive<AL::at<135710>, 1>);
-    trampoline.write_call<5>(g_base + AL::at<134307, 0x31F>, HookForwardGeometry);
-    trampoline.write_call<5>(g_base + AL::at<134307, 0x4CE>, HookForwardGeometry);
-    trampoline.write_call<5>(g_base + AL::at<134307, 0x5B1>, HookForwardGeometry);
-    trampoline.write_call<5>(g_base + AL::at<134307, 0x51F>, HookForwardFour);
+    trampoline.write_call<5>(g_base + AL::Sites::SmoothRun, HookSmoothRun);
+    trampoline.write_call<5>(g_base + AL::Sites::SmoothForward, HookSmoothForward);
+    trampoline.write_call<5>(g_base + AL::Sites::ForwardFive, HookForwardFive<AL::at<135710>, 1>);
+    trampoline.write_call<5>(g_base + AL::Sites::GeometryFirst, HookForwardGeometry);
+    trampoline.write_call<5>(g_base + AL::Sites::GeometrySecond, HookForwardGeometry);
+    trampoline.write_call<5>(g_base + AL::Sites::GeometryLast, HookForwardGeometry);
+    trampoline.write_call<5>(g_base + AL::Sites::ForwardFour, HookForwardFour);
 
-    g_alignArcClearance = InstallForwardCallback(trampoline, AL::at<134307, 0x360>) &&
-                          InstallForwardCallback(trampoline, AL::at<134307, 0x4EC>);
+    g_alignArcClearance = InstallForwardCallback(trampoline, AL::Sites::ArcFirst) &&
+                          InstallForwardCallback(trampoline, AL::Sites::ArcSecond);
     if (!g_alignArcClearance)
         return LoadError::fail("Arc callbacks could not be prepared.");
-    trampoline.write_call<5>(g_base + AL::at<135702, 0x5AC>, HookSegmentVolume);
-    trampoline.write_call<5>(g_base + AL::at<135694, 0x30>, HookNavRay);
+    trampoline.write_call<5>(g_base + AL::Sites::SegmentVolume, HookSegmentVolume);
+    trampoline.write_call<5>(g_base + AL::Sites::NavRay, HookNavRay);
     g_setup = reinterpret_cast<SetupFn>(g_base + kSetup);
     g_segment = reinterpret_cast<SegmentFn>(g_base + kSegmentSite.original);
     g_graph = reinterpret_cast<GraphFn>(g_base + kGraphSite.original);
@@ -118,9 +118,9 @@ bool prepareRoutes(Plan &trampoline, float cap)
     trampoline.write_call<5>(g_base + kSegmentSite.at, HookSegment);
     trampoline.write_call<5>(g_base + kGraphSite.at, HookGraph);
     trampoline.write_call<5>(g_base + kSmoothSite.at, HookSmooth);
-    trampoline.write_call<5>(g_base + kInstallSites[0].at, HookInstallAt<AL::at<134896, 0xA7B>>);
-    trampoline.write_call<5>(g_base + kInstallSites[1].at, HookInstallAt<AL::at<134905, 0x70A>>);
-    trampoline.write_call<5>(g_base + kInstallSites[2].at, HookInstallAt<AL::at<134909, 0x6C>>);
+    trampoline.write_call<5>(g_base + kInstallSites[0].at, HookInstallAt<AL::Sites::InstallPrimary>);
+    trampoline.write_call<5>(g_base + kInstallSites[1].at, HookInstallAt<AL::Sites::InstallSecondary>);
+    trampoline.write_call<5>(g_base + kInstallSites[2].at, HookInstallAt<AL::Sites::InstallThird>);
 
     return true;
 }
@@ -131,9 +131,9 @@ bool prepareRoutes(Plan &trampoline, float cap)
 void prepareWander(Plan &trampoline)
 {
     constexpr std::array wanderSites{
-        CallSite{AL::at<70793, 0x1414>, AL::at<71041>}, CallSite{AL::at<71041, 0x1A3>, AL::at<100930>},
-        CallSite{AL::at<71041, 0x1CC>, AL::at<82033>}, CallSite{AL::at<71041, 0x489>, AL::at<100905>},
-        CallSite{AL::at<71041, 0x3BD>, AL::at<100905>}};
+        CallSite{AL::Sites::WanderProcess, AL::at<71041>}, CallSite{AL::Sites::WanderCheck, AL::at<100930>},
+        CallSite{AL::Sites::WanderLookup, AL::at<82033>}, CallSite{AL::Sites::WanderSecond, AL::at<100905>},
+        CallSite{AL::Sites::WanderFirst, AL::at<100905>}};
     const bool wanderReady = std::ranges::all_of(wanderSites, [](auto s) { return Matches(s); });
     if (!wanderReady)
     {
@@ -143,23 +143,23 @@ void prepareWander(Plan &trampoline)
         return;
     }
     {
-        trampoline.write_call<5>(g_base + AL::at<71041, 0x1A3>, ShipWander::Check);
-        trampoline.write_call<5>(g_base + AL::at<71041, 0x1CC>, ShipWander::Lookup);
-        trampoline.write_call<5>(g_base + AL::at<71041, 0x489>, ShipWander::Submit<AL::at<71041, 0x489>>);
-        trampoline.write_call<5>(g_base + AL::at<71041, 0x3BD>, ShipWander::Submit<AL::at<71041, 0x3BD>>);
-        trampoline.write_call<5>(g_base + AL::at<70793, 0x1414>, ShipWander::Process);
+        trampoline.write_call<5>(g_base + AL::Sites::WanderCheck, ShipWander::Check);
+        trampoline.write_call<5>(g_base + AL::Sites::WanderLookup, ShipWander::Lookup);
+        trampoline.write_call<5>(g_base + AL::Sites::WanderSecond, ShipWander::Submit<AL::Sites::WanderSecond>);
+        trampoline.write_call<5>(g_base + AL::Sites::WanderFirst, ShipWander::Submit<AL::Sites::WanderFirst>);
+        trampoline.write_call<5>(g_base + AL::Sites::WanderProcess, ShipWander::Process);
     }
     const bool boundaryReady =
-        wanderReady && Matches(CallSite{AL::at<70793, 0x1B7>, AL::at<70783>}) &&
-        Matches(CallSite{AL::at<70794, 0x130>, AL::at<70783>}) &&
-        Matches(AL::at<70783, 0x182>, std::array<std::uint8_t, 8>{0xC5, 0xFA, 0x10, 0x9D, 0xA8, 0, 0, 0}) &&
-        Matches(AL::at<70783, 0x190>, std::array<std::uint8_t, 8>{0xC5, 0xF8, 0x2F, 0x8D, 0xAC, 0, 0, 0});
+        wanderReady && Matches(CallSite{AL::Sites::HeightPrimary, AL::at<70783>}) &&
+        Matches(CallSite{AL::Sites::HeightSecondary, AL::at<70783>}) &&
+        Matches(AL::Sites::HeightLoad, std::array<std::uint8_t, 8>{0xC5, 0xFA, 0x10, 0x9D, 0xA8, 0, 0, 0}) &&
+        Matches(AL::Sites::HeightCompare, std::array<std::uint8_t, 8>{0xC5, 0xF8, 0x2F, 0x8D, 0xAC, 0, 0, 0});
     if (boundaryReady && ShipWander::Height::meters > 0)
     {
-        trampoline.write_call<5>(g_base + AL::at<70793, 0x1B7>,
-                                 ShipWander::Height::CheckBoundary<AL::at<70793, 0x1B7>>);
-        trampoline.write_call<5>(g_base + AL::at<70794, 0x130>,
-                                 ShipWander::Height::CheckBoundary<AL::at<70794, 0x130>>);
+        trampoline.write_call<5>(g_base + AL::Sites::HeightPrimary,
+                                 ShipWander::Height::CheckBoundary<AL::Sites::HeightPrimary>);
+        trampoline.write_call<5>(g_base + AL::Sites::HeightSecondary,
+                                 ShipWander::Height::CheckBoundary<AL::Sites::HeightSecondary>);
     }
     else if (!boundaryReady && ShipWander::Height::meters > 0)
     {
@@ -168,16 +168,16 @@ void prepareWander(Plan &trampoline)
     }
     const bool gateReady =
         wanderReady && trampoline.free_size() >= 64 &&
-        Matches(AL::at<134905, 0xB7>, std::array<std::uint8_t, 5>{0xE9, 0x8F, 0x0C, 0, 0}) &&
-        Matches(CallSite{AL::at<134905, 0x99>, AL::at<134903>}) &&
-        Matches(CallSite{AL::at<134905, 0xB2>, AL::at<134936>}) &&
-        Matches(AL::at<134905, 0x9E>,
+        Matches(AL::Sites::EndpointJump, std::array<std::uint8_t, 1>{0xE9}) &&
+        Matches(CallSite{AL::Sites::EndpointReady, AL::at<134903>}) &&
+        Matches(CallSite{AL::Sites::EndpointQueue, AL::at<134936>}) &&
+        Matches(AL::Sites::EndpointArgs,
                 std::array<std::uint8_t, 20>{0x45, 0x33, 0xED, 0x49, 0x8D, 0x75, 0xFF, 0x84, 0xC0, 0x75,
                                              0x13, 0x4D, 0x8B, 0xC6, 0x49, 0x8B, 0xD4, 0x48, 0x8B, 0xCF});
     if (gateReady && ShipWander::Height::avoidSlope)
     {
-        trampoline.write_call<5>(g_base + AL::at<134905, 0xB2>, WanderEndpoints::Queue);
-        trampoline.write_call<5>(g_base + AL::at<134905, 0x99>, WanderEndpoints::Ready);
+        trampoline.write_call<5>(g_base + AL::Sites::EndpointQueue, WanderEndpoints::Queue);
+        trampoline.write_call<5>(g_base + AL::Sites::EndpointReady, WanderEndpoints::Ready);
     }
     else if (ShipWander::Height::avoidSlope)
     {
@@ -192,24 +192,22 @@ void prepareWander(Plan &trampoline)
 void prepareRetries(Plan &trampoline)
 {
     const bool earlyReady =
-        (earlyEnabled) && trampoline.free_size() >= 14 && Matches(CallSite{AL::at<70875, 0x6BF>, AL::at<70873>}) &&
-        Matches(CallSite{AL::at<70875, 0x1039>, AL::at<100917>}) &&
-        Matches(AL::at<70875, 0x6B9>, std::array<std::uint8_t, 6>{0x48, 0x8b, 0xd6, 0x49, 0x8b, 0xce}) &&
-        Matches(AL::at<70875, 0x6C4>,
-                std::array<std::uint8_t, 11>{0x0f, 0xb6, 0xf8, 0x84, 0xc0, 0x0f, 0x84, 0x84, 0x04, 0x00, 0x00});
+        (earlyEnabled) && trampoline.free_size() >= 14 &&
+        Matches(CallSite{AL::Sites::RetryMovement, AL::at<70873>}) &&
+        Matches(CallSite{AL::Sites::RetryFollowup, AL::at<100917>}) &&
+        Matches(AL::Sites::RetryInput, std::array<std::uint8_t, 6>{0x48, 0x8b, 0xd6, 0x49, 0x8b, 0xce}) &&
+        Matches(AL::Sites::RetryResult, std::array<std::uint8_t, 7>{0x0f, 0xb6, 0xf8, 0x84, 0xc0, 0x0f, 0x84});
     if (earlyReady)
-        trampoline.write_call<5>(g_base + AL::at<70875, 0x6BF>, EarlyPlan::SameMovement);
+        trampoline.write_call<5>(g_base + AL::Sites::RetryMovement, EarlyPlan::SameMovement);
     const bool scratchReady =
         Matches(AL::at<133875>,
                 std::array<std::uint8_t, 10>{0x48, 0x89, 0x5c, 0x24, 0x10, 0x48, 0x89, 0x6c, 0x24, 0x18}) &&
         Matches(AL::at<134127>, std::array<std::uint8_t, 8>{0x48, 0x8b, 0xc4, 0x48, 0x89, 0x58, 0x08, 0x48}) &&
-        Matches(CallSite{AL::at<134127, 0x392>, AL::at<133727>}) &&
-        Matches(CallSite{AL::at<134127, 0x1A8>, AL::at<133727>});
+        Matches(CallSite{AL::Sites::ScratchB, AL::at<133727>}) &&
+        Matches(CallSite{AL::Sites::ScratchA, AL::at<133727>});
 
     const bool requested = directEnabled && taskEnabled;
-    directEnabled =
-        directEnabled && taskEnabled && scratchReady &&
-        Matches(AL::at<133728, 0xFE5>, std::array<std::uint8_t, 7>{0x48, 0x8d, 0x05, 0x6c, 0xc6, 0x46, 0x02});
+    directEnabled = directEnabled && taskEnabled && scratchReady && AL::Sites::RetryAllocator != 0;
     if (EdgeEligibility::overflow && directEnabled && EdgeEligibility::local)
         EdgeEligibility::expandedHandler = ExpandedSearch::expanded;
     if (requested && !directEnabled)
@@ -253,25 +251,25 @@ void prepareDiagnostics(Plan &trampoline)
 #ifdef CREW_PROBE
     // Verify both projections and both traversals before installing any observation site.
     // The targets are 135708 and 135709 on the supported runtime.
-    ArcProbe::ready = trampoline.free_size() >= 96 && Matches(CallSite{AL::at<135701, 0x158>, AL::at<135708>}) &&
-                      Matches(CallSite{AL::at<135701, 0x1B5>, AL::at<135709>}) &&
-                      Matches(CallSite{AL::at<135701, 0x2B8>, AL::at<135708>}) &&
-                      Matches(CallSite{AL::at<135701, 0x314>, AL::at<135709>});
+    ArcProbe::ready = trampoline.free_size() >= 96 && Matches(CallSite{AL::Sites::ProjectFirst, AL::at<135708>}) &&
+                      Matches(CallSite{AL::Sites::TraverseFirst, AL::at<135709>}) &&
+                      Matches(CallSite{AL::Sites::ProjectSecond, AL::at<135708>}) &&
+                      Matches(CallSite{AL::Sites::TraverseSecond, AL::at<135709>});
     if (ArcProbe::ready)
     {
-        trampoline.write_call<5>(g_base + AL::at<135701, 0x158>, ArcProbe::project<1>);
-        trampoline.write_call<5>(g_base + AL::at<135701, 0x1B5>, ArcProbe::traverse<2>);
-        trampoline.write_call<5>(g_base + AL::at<135701, 0x2B8>, ArcProbe::project<3>);
-        trampoline.write_call<5>(g_base + AL::at<135701, 0x314>, ArcProbe::traverse<4>);
+        trampoline.write_call<5>(g_base + AL::Sites::ProjectFirst, ArcProbe::project<1>);
+        trampoline.write_call<5>(g_base + AL::Sites::TraverseFirst, ArcProbe::traverse<2>);
+        trampoline.write_call<5>(g_base + AL::Sites::ProjectSecond, ArcProbe::project<3>);
+        trampoline.write_call<5>(g_base + AL::Sites::TraverseSecond, ArcProbe::traverse<4>);
     }
     ReleaseProbe::record("ARC_READY sites=%d radii=35,32,30", int(ArcProbe::ready));
 #endif
 #ifdef CREW_DEV
     if (LocalRecovery::Escape::enabled)
     {
-        // Other native destination writers are observed only. Only +F80 may redirect a landing.
-        const bool early = LocalRecovery::Escape::attach<0x9BF>(trampoline);
-        const bool late = LocalRecovery::Escape::attach<0x1245>(trampoline);
+        // Other native destination writers are observed only. Only RecoveryTarget may redirect a landing.
+        const bool early = LocalRecovery::Escape::attach<AL::Sites::RecoveryEarly>(trampoline);
+        const bool late = LocalRecovery::Escape::attach<AL::Sites::RecoveryLate>(trampoline);
         if (!early || !late)
             trampoline.warn("Dev: optional recovery trace unavailable.");
         tapsEarly = early;
@@ -287,6 +285,8 @@ void prepareDiagnostics(Plan &trampoline)
 void startDiagnostics(const std::filesystem::path &ini, float cap)
 {
 #ifdef CREW_PROBE
+    ReleaseProbe::record("GLASS_CONFIG repair=%d early=%d lookup=native", int(Geometry::repairSurfaces),
+                         int(Geometry::repairBeforeComponents));
     ReleaseProbe::record("SEARCH_READY graph=%.3f filter=%.3f mode2=%.3f flagged=%d fallback=%d "
                          "direct=%d arc=%d task=%d partial=%d",
                          g_edgeWidthCap, g_requestFilterWidthCap, FilterWidth::cap2, int(cap > 0), int(cap > 0),
@@ -301,7 +301,7 @@ void startDiagnostics(const std::filesystem::path &ini, float cap)
         "independent=%d preserve=%d graph=%.3f filter=%.3f mode2=%.3f flagged=%d fallback=%d direct=%d arc=%d",
         int(RetryPolicy::independent), int(RetryPolicy::preserve), g_edgeWidthCap, g_requestFilterWidthCap,
         FilterWidth::cap2, int(cap > 0), int(cap > 0), int(directEnabled), int(g_alignArcClearance));
-    Flight::log(0, 0, "V79", "base=0.5.3 warpHook=%d limit=%d localHook=%d radius=%.2f width=%.3f",
+    Flight::log(0, 0, "V79", "base=0.6.0 warpHook=%d limit=%d localHook=%d radius=%.2f width=%.3f",
                 int(Warp::ready), Warp::limit, int(Rescue::localEnabled), Rescue::radiusMeters, cap);
 #ifdef CREW_DEV
 

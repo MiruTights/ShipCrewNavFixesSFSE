@@ -185,8 +185,9 @@ inline void finish(const Pending &p, void *context, bool found) noexcept
         Location goal{};
         auto live = FindPending(p.request);
         if (live.serial != p.serial || live.actor != p.actor || !live.task.matches(p.task) ||
-            !p.task.matches(CurrentTask(p)) || Ptr(ctx + 0x38) != p.request || Ptr(ctx + 0x40) != output ||
-            !Read(p.request + 0x60, goal) || !RequestIdentity::Same(goal, p.goal))
+            !p.task.matches(CurrentTask(p)) || Ptr(ctx + AL::abi.OffsetSearchContextRequest) != p.request ||
+            Ptr(ctx + AL::abi.OffsetSearchContextOutput) != output ||
+            !Read(p.request + AL::abi.OffsetRequestGoal, goal) || !RequestIdentity::Same(goal, p.goal))
             return "identity";
         auto stamp = CaptureFeedbackMesh(plan->witness.portal);
         if (!stamp || *stamp != plan->witness.stamp)
@@ -194,13 +195,15 @@ inline void finish(const Pending &p, void *context, bool found) noexcept
         Detailed a{}, b{};
         uint8_t flag = 0;
         std::vector<Point> old;
-        if (!Read(output + 0xa4, flag) || flag != 1 || !Read(output + 0x90, a) || !Read(fresh + 0x90, b) ||
+        if (!Read(output + AL::abi.OffsetSolutionPartial, flag) || flag != 1 ||
+            !Read(output + AL::abi.OffsetSolutionCount, a) || !Read(fresh + AL::abi.OffsetSolutionCount, b) ||
             !a.data || !b.data || a.data == b.data || a.size < 2 || a.size > a.capacity || a.capacity > 65536 ||
             b.size < 2 || b.size > b.capacity || b.capacity > 65536 || !ReadPartialPath(output, old) ||
             old.size() != a.size)
             return "ownership";
         Point actual{};
-        if (!p.actor || !Read(p.actor + 0x8c, actual) || !(Distance(actual, plan->start) <= .85f))
+        if (!p.actor || !Read(p.actor + AL::abi.OffsetReferencePosition, actual) ||
+            !(Distance(actual, plan->start) <= .85f))
             return "start_drift";
         float prior = 0;
         for (auto &pt : old)
@@ -209,7 +212,8 @@ inline void finish(const Pending &p, void *context, bool found) noexcept
             return "native_progress";
         if (repeated(p, plan->start, plan->end, true))
             return "cycle";
-        std::swap(*reinterpret_cast<Detailed *>(output + 0x90), *reinterpret_cast<Detailed *>(fresh + 0x90));
+        std::swap(*reinterpret_cast<Detailed *>(output + AL::abi.OffsetSolutionCount),
+                  *reinterpret_cast<Detailed *>(fresh + AL::abi.OffsetSolutionCount));
         return "published";
     };
     try

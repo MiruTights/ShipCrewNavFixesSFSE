@@ -1,0 +1,224 @@
+Context	Offset	Role	Group access	Source anchor	Checks or next step
+Form	0x20	flags	R	src/physics/obstacle-adapter.h	Verify 35690 and 63412, use 47401 for identity only
+Form	0x28	id	R	src/physics/obstacle-adapter.h	Verify 35690 and 63412, use 47401 for identity only
+Form	0x2E	type	R	src/physics/obstacle-adapter.h	Verify 35690 and 63412, use 47401 for identity only
+Reference	0x80	angles	R	src/physics/obstacle-adapter.h	119881 and 63417 independently load B0. 63236 loads base. Position needs separate proof
+Reference	0x8C	position	R	src/physics/obstacle-adapter.h	119881 and 63417 independently load B0. 63236 loads base. Position needs separate proof
+Reference	0x98	base	R	src/physics/obstacle-adapter.h	119881 and 63417 independently load B0. 63236 loads base. Position needs separate proof
+Reference	0xB0	parentCell	R	src/physics/obstacle-adapter.h	119881 and 63417 independently load B0. 63236 loads base. Position needs separate proof
+BaseObject	0x50	min	R	src/physics/collect-obstacles.inl	Verify bounds type and PackIn before reading
+BaseObject	0x5C	max	R	src/physics/collect-obstacles.inl	Verify bounds type and PackIn before reading
+BaseObject	0x130	embedded	R	src/physics/collect-obstacles.inl	Verify bounds type and PackIn before reading
+Cell	0x48	flags	R	src/physics/geometry-query.inl	119881 checks 48 and 58. Extra list needs type and lifetime
+Cell	0x50	extras	R	src/physics/geometry-query.inl	119881 checks 48 and 58. Extra list needs type and lifetime
+Cell	0x58	descriptor	R	src/physics/geometry-query.inl	119881 checks 48 and 58. Extra list needs type and lifetime
+Interior	0x68	kind	R	src/requests/request-binding.inl	119881 follows descriptor. Do not equate cell with worldspace
+Actor	0xF0	movement	R	src/runtime/navigation-access.inl	70783 reads process. Require controller and owner round trip
+Actor	0x228	process	R	src/runtime/navigation-access.inl	70783 reads process. Require controller and owner round trip
+Actor	0x240	controller	R	src/runtime/navigation-access.inl	70783 reads process. Require controller and owner round trip
+Controller	0xB8	actor	R	src/runtime/navigation-access.inl	Require movement and controller vtables
+Process	0x08	mid	R	src/runtime/navigation-access.inl	Validate default and override branches together
+Process	0x18	packageSlot	R	src/runtime/navigation-access.inl	Validate default and override branches together
+Process	0x20	package	R	src/runtime/navigation-access.inl	Validate default and override branches together
+Mid	0x38	onceSlot	R	src/sandbox/furniture.inl	Confirm handles and package lifetime. Do not treat as references
+Mid	0x40	oncePackage	R	src/sandbox/furniture.inl	Confirm handles and package lifetime. Do not treat as references
+Mid	0x424	currentFurniture	R	src/sandbox/furniture.inl	Confirm handles and package lifetime. Do not treat as references
+Mid	0x428	occupiedFurniture	R	src/sandbox/furniture.inl	Confirm handles and package lifetime. Do not treat as references
+Mid	0x458	physicsController	R	src/sandbox/furniture.inl	Confirm handles and package lifetime. Do not treat as references
+TaskSlot	0x18	target	R	src/runtime/navigation-access.inl	Check package source and identity on owner thread
+TaskSlot	0x1C	procedure	R	src/runtime/navigation-access.inl	Check package source and identity on owner thread
+Follower	0x10	owner	R	src/routes/controller-snapshot.inl	Observe native install and identity transitions. Distinguish from Actor and SearchControl
+Follower	0x30	interface	R	src/routes/controller-snapshot.inl	Observe native install and identity transitions. Distinguish from Actor and SearchControl
+Follower	0x238	active	R	src/routes/controller-snapshot.inl	Observe native install and identity transitions. Distinguish from Actor and SearchControl
+Follower	0x240	solution	R	src/routes/controller-snapshot.inl	Observe native install and identity transitions. Distinguish from Actor and SearchControl
+Follower	0x248	pending	R	src/routes/controller-snapshot.inl	Observe native install and identity transitions. Distinguish from Actor and SearchControl
+Travel	0x30	state	R	src/routes/early-plan.inl	70873 checks agent context. Does not prove entire request
+Request	0x18	start	R	src/requests/request-binding.inl	Validate both 16-byte locations with origin and request subtype
+Request	0x60	goal	R	src/requests/request-binding.inl	Validate both 16-byte locations with origin and request subtype
+Request	0x148	radius	R	src/requests/request-binding.inl	Validate both 16-byte locations with origin and request subtype
+SearchContext	0x38	request	R	src/search/expanded-search.inl	Check A* and smooth consumers independently
+SearchContext	0x40	output	R	src/search/expanded-search.inl	Check A* and smooth consumers independently
+Solution	0x90	count	RW	src/search/segment.inl	Swaps at 90 affect three fields. Guard ownership and A4 separately
+Solution	0x94	capacity	RW	src/search/segment.inl	Swaps at 90 affect three fields. Guard ownership and A4 separately
+Solution	0x98	points	RW	src/search/segment.inl	Swaps at 90 affect three fields. Guard ownership and A4 separately
+Solution	0xA4	partial	RW	src/search/segment.inl	Swaps at 90 affect three fields. Guard ownership and A4 separately
+Solution	0xB4	mode	RW	src/search/segment.inl	Swaps at 90 affect three fields. Guard ownership and A4 separately
+PathPoint	0x00	location	R	src/routes/controller-snapshot.inl	Stride 58. Verify first last and multi-point reads
+SearchControl	0x90	limits	N	src/search/global-retry.inl	Native 135671 constructs in 340 bytes before validation. 72276 destroys. Verify whole storage first
+SearchControl	0x238	exclusions	N	src/search/global-retry.inl	Native 135671 constructs in 340 bytes before validation. 72276 destroys. Verify whole storage first
+GraphArray	0x00	size	RW	src/search/trial-input.h	18-byte hex stride. Require ownership and lifetime before copy or reset
+GraphArray	0x04	capacity	RW	src/search/trial-input.h	18-byte hex stride. Require ownership and lifetime before copy or reset
+GraphArray	0x08	arena	RW	src/search/trial-input.h	18-byte hex stride. Require ownership and lifetime before copy or reset
+GraphArray	0x10	data	RW	src/search/trial-input.h	18-byte hex stride. Require ownership and lifetime before copy or reset
+GraphKey	0x00	mesh	RW	src/search/trial-input.h	71608 checks first three. 36511 uses stride 18. Preserve padding
+GraphKey	0x08	face	RW	src/search/trial-input.h	71608 checks first three. 36511 uses stride 18. Preserve padding
+GraphKey	0x10	side	RW	src/search/trial-input.h	71608 checks first three. 36511 uses stride 18. Preserve padding
+GraphKey	0x14	tail	RW	src/search/trial-input.h	71608 checks first three. 36511 uses stride 18. Preserve padding
+GraphNode	0x00	mesh	RW	src/search/edge-eligibility.inl	Stride 20. Validate whole chain before rewriting face and edge arrays
+GraphNode	0x08	face	RW	src/search/edge-eligibility.inl	Stride 20. Validate whole chain before rewriting face and edge arrays
+GraphNode	0x10	xyz	RW	src/search/edge-eligibility.inl	Stride 20. Validate whole chain before rewriting face and edge arrays
+GraphNode	0x1C	tail	RW	src/search/edge-eligibility.inl	Stride 20. Validate whole chain before rewriting face and edge arrays
+SmoothScratch	0x10	inlineStorage	N	src/smoothing/native-sections.inl	100-byte hex buffer. Copy 1C bytes. Verify 133875 and all native users
+SmoothScratch	0xBC	copiedRegion	N	src/smoothing/native-sections.inl	100-byte hex buffer. Copy 1C bytes. Verify 133875 and all native users
+SmoothBuilder	0x378	chain	R	src/smoothing/smoothing-graph.h	Prove builder size and all graph roots before walking
+SmoothBuilder	0x390	list0	R	src/smoothing/smoothing-graph.h	Prove builder size and all graph roots before walking
+SmoothBuilder	0x3A8	list1	R	src/smoothing/smoothing-graph.h	Prove builder size and all graph roots before walking
+SmoothBuilder	0x3C0	list2	R	src/smoothing/smoothing-graph.h	Prove builder size and all graph roots before walking
+SmoothBuilder	0x3D8	list3	R	src/smoothing/smoothing-graph.h	Prove builder size and all graph roots before walking
+SmoothBuilder	0x3F0	first	R	src/smoothing/smoothing-graph.h	Prove builder size and all graph roots before walking
+SmoothBuilder	0x3F8	second	R	src/smoothing/smoothing-graph.h	Prove builder size and all graph roots before walking
+SmoothNode	0x00	type	R	src/smoothing/smoothing-graph.h	Confirm variant before using edge fields
+SmoothNode	0x04	position	R	src/smoothing/smoothing-graph.h	Confirm variant before using edge fields
+SmoothNode	0x10	radius	R	src/smoothing/smoothing-graph.h	Confirm variant before using edge fields
+SmoothNode	0x18	mesh	R	src/smoothing/smoothing-graph.h	Confirm variant before using edge fields
+SmoothNode	0x20	face	R	src/smoothing/smoothing-graph.h	Confirm variant before using edge fields
+SmoothNode	0x38	linkA	R	src/smoothing/smoothing-graph.h	Confirm variant before using edge fields
+SmoothNode	0x48	from	R	src/smoothing/smoothing-graph.h	Confirm variant before using edge fields
+SmoothNode	0x60	linkB	R	src/smoothing/smoothing-graph.h	Confirm variant before using edge fields
+SmoothNode	0x70	to	R	src/smoothing/smoothing-graph.h	Confirm variant before using edge fields
+ArcDescriptor	0x28	radius	N	src/smoothing/arc-clearance.h	Private copy supplied to engine. Validate full descriptor and radius
+ArcInputs	0x0C	cornerRadius	R	src/smoothing/clearance.inl	Verify separate input to 135701
+WidthInput	0x2C	width	R	src/smoothing/clearance.inl	Verify filter argument and 135707
+View	0x10	vertexCount	R	src/smoothing/smoothing-graph.h	Only 18 20 28 A0 checked centrally. Reconcile count widths with construction
+View	0x18	vertices	R	src/smoothing/smoothing-graph.h	Only 18 20 28 A0 checked centrally. Reconcile count widths with construction
+View	0x20	faceCount	R	src/smoothing/smoothing-graph.h	Only 18 20 28 A0 checked centrally. Reconcile count widths with construction
+View	0x28	faces	R	src/smoothing/smoothing-graph.h	Only 18 20 28 A0 checked centrally. Reconcile count widths with construction
+View	0xA0	grid	R	src/smoothing/smoothing-graph.h	Only 18 20 28 A0 checked centrally. Reconcile count widths with construction
+View	0x198	info	R	src/smoothing/smoothing-graph.h	Only 18 20 28 A0 checked centrally. Reconcile count widths with construction
+View	0x1B0	flags	R	src/smoothing/smoothing-graph.h	Only 18 20 28 A0 checked centrally. Reconcile count widths with construction
+View	0x1B6	format	R	src/smoothing/smoothing-graph.h	Only 18 20 28 A0 checked centrally. Reconcile count widths with construction
+MeshInfo	0xB8	identity	R	src/routes/route-area.h	Check mesh identity and current generation
+BuilderMesh	0x40	view	RW	src/mesh/weld-pass.inl	60 aliases view +20. Validate count width and capacity before grow
+BuilderMesh	0x50	vertexCount	RW	src/mesh/weld-pass.inl	60 aliases view +20. Validate count width and capacity before grow
+BuilderMesh	0x60	triangleArray	RW	src/mesh/weld-pass.inl	60 aliases view +20. Validate count width and capacity before grow
+NativeHeader	0x00	count	RW	src/mesh/assembly-state.inl	Stride 10. Distinguish GraphArray. Recheck after allocation
+NativeHeader	0x04	capacity	RW	src/mesh/assembly-state.inl	Stride 10. Distinguish GraphArray. Recheck after allocation
+NativeHeader	0x08	entries	RW	src/mesh/assembly-state.inl	Stride 10. Distinguish GraphArray. Recheck after allocation
+Vertex	0x00	coordinates	R	src/mesh/seam-weld.h	Stride 10 including flags
+Vertex	0x0C	flags	R	src/mesh/seam-weld.h	Stride 10 including flags
+Triangle	0x00	vertices	RW	src/mesh/reciprocal-links.inl	Stride 18. Verify trailing metadata and flags too. CAS one 16-bit neighbor
+Triangle	0x06	neighbors	RW	src/mesh/reciprocal-links.inl	Stride 18. Verify trailing metadata and flags too. CAS one 16-bit neighbor
+Triangle	0x0C	height	RW	src/mesh/reciprocal-links.inl	Stride 18. Verify trailing metadata and flags too. CAS one 16-bit neighbor
+Triangle	0x10	flags	RW	src/mesh/reciprocal-links.inl	Stride 18. Verify trailing metadata and flags too. CAS one 16-bit neighbor
+Triangle	0x14	extra	RW	src/mesh/reciprocal-links.inl	Stride 18. Verify trailing metadata and flags too. CAS one 16-bit neighbor
+Grid	0x00	side	N	src/mesh/surface-index.inl	133989 mutates buckets. Check 133990 separately. Verify 16-bit IDs
+Grid	0x04	stepX	N	src/mesh/surface-index.inl	133989 mutates buckets. Check 133990 separately. Verify 16-bit IDs
+Grid	0x08	stepY	N	src/mesh/surface-index.inl	133989 mutates buckets. Check 133990 separately. Verify 16-bit IDs
+Grid	0x0C	low	N	src/mesh/surface-index.inl	133989 mutates buckets. Check 133990 separately. Verify 16-bit IDs
+Grid	0x18	high	N	src/mesh/surface-index.inl	133989 mutates buckets. Check 133990 separately. Verify 16-bit IDs
+Grid	0x28	buckets	N	src/mesh/surface-index.inl	133989 mutates buckets. Check 133990 separately. Verify 16-bit IDs
+BuildJob	0x08	count	R	src/mesh/mesh-access.inl	Check component stride 98
+BuildJob	0x10	entries	R	src/mesh/mesh-access.inl	Check component stride 98
+Component	0x00	runCount	R	src/physics/panel-batch.inl	Verify count and stride B0 per run
+Component	0x08	runs	R	src/physics/panel-batch.inl	Verify count and stride B0 per run
+Component	0x60	record	R	src/physics/panel-batch.inl	Verify count and stride B0 per run
+MeshRecord	0x18	ready	R	src/physics/panel-batch.inl	Recheck view identity
+MeshRecord	0x30	mesh	R	src/physics/panel-batch.inl	Recheck view identity
+Run	0x78	primary	RW	src/physics/panel-boxes.inl	Separate ranges. Replace list header and restore borrowed storage
+Run	0x88	secondary	RW	src/physics/panel-boxes.inl	Separate ranges. Replace list header and restore borrowed storage
+Run	0xA0	deferred	RW	src/physics/panel-boxes.inl	Separate ranges. Replace list header and restore borrowed storage
+Obstacle	0x08	references	RW	src/physics/panel-boxes.inl	Manual decrement and virtual release. Verify ownership before replacement
+Obstacle	0x28	body	RW	src/physics/panel-boxes.inl	Manual decrement and virtual release. Verify ownership before replacement
+Obstacle	0x40	origin	RW	src/physics/panel-boxes.inl	Manual decrement and virtual release. Verify ownership before replacement
+Obstacle	0x90	axisX	RW	src/physics/panel-boxes.inl	Manual decrement and virtual release. Verify ownership before replacement
+Obstacle	0xA0	axisY	RW	src/physics/panel-boxes.inl	Manual decrement and virtual release. Verify ownership before replacement
+Obstacle	0xE0	localMin	RW	src/physics/panel-boxes.inl	Manual decrement and virtual release. Verify ownership before replacement
+Obstacle	0xF0	localMax	RW	src/physics/panel-boxes.inl	Manual decrement and virtual release. Verify ownership before replacement
+Obstacle	0x100	meshMin	RW	src/physics/panel-boxes.inl	Manual decrement and virtual release. Verify ownership before replacement
+Obstacle	0x110	meshMax	RW	src/physics/panel-boxes.inl	Manual decrement and virtual release. Verify ownership before replacement
+NodeTransform	0x80	matrix	R	src/physics/collect-obstacles.inl	Confirm transform space. Reference scale is not node scale
+NodeTransform	0xB0	origin	R	src/physics/collect-obstacles.inl	Confirm transform space. Reference scale is not node scale
+NodeTransform	0xBC	scale	R	src/physics/collect-obstacles.inl	Confirm transform space. Reference scale is not node scale
+Layer	0x40	flags	R	src/physics/collect-obstacles.inl	Use layer lookup 64706 with 125373 in their existing contexts
+ExtraList	0x08	head	R	src/physics/geometry-query.inl	Check cell lifetime and avoid new lock ordering
+ExtraRecord	0x08	next	R	src/recovery/rescue-world.inl	Three alternatives are probes for one pointer. Require unique typed world
+ExtraRecord	0x18	worldCandidate1	R	src/recovery/rescue-world.inl	Three alternatives are probes for one pointer. Require unique typed world
+ExtraRecord	0x20	worldCandidate2	R	src/recovery/rescue-world.inl	Three alternatives are probes for one pointer. Require unique typed world
+ExtraRecord	0x28	worldCandidate3	R	src/recovery/rescue-world.inl	Three alternatives are probes for one pointer. Require unique typed world
+PhysicsController	0x4D0	alternate	R	src/physics/physics-world.inl	Variant-specific. Check 471551 and 471419
+PhysicsController	0x4E8	rigid	R	src/physics/physics-world.inl	Variant-specific. Check 471551 and 471419
+PhysicsPart	0x40	interface	R	src/physics/physics-world.inl	Alternate chain only. Verify adjustment minus 20
+Rigid	0xB0	owner	R	src/physics/physics-world.inl	Validate tags at each step
+PhysicsOwner	0x9B0	world	R	src/physics/physics-world.inl	Compare cell world while both are live
+World	0x50	physics	R	src/recovery/rescue-world.inl	Use one reader across mesh and recovery
+Physics	0x20	iface	R	src/physics/physics-world.inl	Verify embedded interface vtable
+BodyInterface	0x18	table	R	src/physics/geometry-query.inl	Reread identity after copying
+BodyInterface	0x20	count	R	src/physics/geometry-query.inl	Reread identity after copying
+BodyRow	0x00	transform	R	src/physics/geometry-query.inl	Stride B0. Verify generation and stale rows
+BodyRow	0x50	id	R	src/physics/geometry-query.inl	Stride B0. Verify generation and stale rows
+BodyRow	0x54	status	R	src/physics/geometry-query.inl	Stride B0. Verify generation and stale rows
+BodyRow	0x78	shape	R	src/physics/geometry-query.inl	Stride B0. Verify generation and stale rows
+BodyRow	0x8C	filter	R	src/physics/geometry-query.inl	Stride B0. Verify generation and stale rows
+BodyRow	0x98	user	R	src/physics/geometry-query.inl	Stride B0. Verify generation and stale rows
+PackBody	0x20	system	R	src/physics/pack-geometry.h	Check container ownership
+PackBody	0x28	index	R	src/physics/pack-geometry.h	Check container ownership
+PackSystem	0x10	fallback	R	src/physics/pack-geometry.h	Resolve variant without trusting first nonzero
+PackSystem	0x18	data	R	src/physics/pack-geometry.h	Resolve variant without trusting first nonzero
+PackData	0x38	rows	R	src/physics/pack-geometry.h	Stride C0. Check limits
+PackData	0x40	count	R	src/physics/pack-geometry.h	Stride C0. Check limits
+CompressedShape	0x40	tree	R	src/physics/shape-geometry.h	Section stride 60. Verify packed geometry format
+ShapeTree	0x30	low	R	src/physics/pack-geometry.h	Validate bounds and section descriptors
+ShapeTree	0x40	high	R	src/physics/pack-geometry.h	Validate bounds and section descriptors
+ShapeTree	0x60	sections	R	src/physics/pack-geometry.h	Validate bounds and section descriptors
+ShapeTree	0x70	primitives	R	src/physics/pack-geometry.h	Validate bounds and section descriptors
+ShapeTree	0x80	indices	R	src/physics/pack-geometry.h	Validate bounds and section descriptors
+ShapeTree	0x90	packed	R	src/physics/pack-geometry.h	Validate bounds and section descriptors
+ShapeTree	0xA0	shared	R	src/physics/pack-geometry.h	Validate bounds and section descriptors
+Convex	0x20	radius	R	src/physics/shape-geometry.h	Relative offsets and 12 decimal bytes per vertex
+Convex	0x3C	block	R	src/physics/shape-geometry.h	Relative offsets and 12 decimal bytes per vertex
+Scaled	0x38	child	R	src/physics/shape-geometry.h	Validate variants and transform semantics
+Scaled	0x40	scale	R	src/physics/shape-geometry.h	Validate variants and transform semantics
+Scaled	0x50	bias	R	src/physics/shape-geometry.h	Validate variants and transform semantics
+CompoundChild	0x00	orientation	R	src/physics/shape-geometry.h	Stride 40. Bound recursion and aliasing
+CompoundChild	0x10	translation	R	src/physics/shape-geometry.h	Stride 40. Bound recursion and aliasing
+CompoundChild	0x1C	flags	R	src/physics/shape-geometry.h	Stride 40. Bound recursion and aliasing
+CompoundChild	0x20	scale	R	src/physics/shape-geometry.h	Stride 40. Bound recursion and aliasing
+CompoundChild	0x2C	info	R	src/physics/shape-geometry.h	Stride 40. Bound recursion and aliasing
+CompoundChild	0x30	shape	R	src/physics/shape-geometry.h	Stride 40. Bound recursion and aliasing
+CompoundChild	0x38	extra	R	src/physics/shape-geometry.h	Stride 40. Bound recursion and aliasing
+Wander	0x10	timer	RW	src/sandbox/wander-endpoints.inl	Timer CAS and temporary 64-bit pair. Require alignment and recheck ownership
+Wander	0x14	radius	RW	src/sandbox/wander-endpoints.inl	Timer CAS and temporary 64-bit pair. Require alignment and recheck ownership
+Wander	0x18	heightBand	RW	src/sandbox/wander-endpoints.inl	Timer CAS and temporary 64-bit pair. Require alignment and recheck ownership
+Wander	0x1C	upper	RW	src/sandbox/wander-endpoints.inl	Timer CAS and temporary 64-bit pair. Require alignment and recheck ownership
+Wander	0x20	request	RW	src/sandbox/wander-endpoints.inl	Timer CAS and temporary 64-bit pair. Require alignment and recheck ownership
+Wander	0x30	step	RW	src/sandbox/wander-endpoints.inl	Timer CAS and temporary 64-bit pair. Require alignment and recheck ownership
+SandboxParent	0xA8	band	RW	src/sandbox/ship-wander.inl	Restore only on matching original actor and pair. Native 70783
+WarpAgent	0x38	destination	R	src/recovery/warp-decision.inl	103712 checks owner. Native counter and forced branch partly witnessed
+WarpAgent	0x70	actor	R	src/recovery/warp-decision.inl	103712 checks owner. Native counter and forced branch partly witnessed
+WarpAgent	0x98	state	R	src/recovery/warp-decision.inl	103712 checks owner. Native counter and forced branch partly witnessed
+WarpAgent	0x9C	failures	R	src/recovery/warp-decision.inl	103712 checks owner. Native counter and forced branch partly witnessed
+WarpAgent	0xA8	forced	R	src/recovery/warp-decision.inl	103712 checks owner. Native counter and forced branch partly witnessed
+Destination	0x00	xyz	RW	src/recovery/local-recovery.inl	133604 handles reference ownership. Prove coordinate origin and face compatibility before editing
+Destination	0x10	info	RW	src/recovery/local-recovery.inl	133604 handles reference ownership. Prove coordinate origin and face compatibility before editing
+Destination	0x20	face	RW	src/recovery/local-recovery.inl	133604 handles reference ownership. Prove coordinate origin and face compatibility before editing
+NeighborFrame	0x78	return	R	src/mesh/track-neighbors.inl	Stack frame only. Check prologue and spill slots. Never infer from an object
+NeighborFrame	0x88	savedRegister	R	src/mesh/track-neighbors.inl	Stack frame only. Check prologue and spill slots. Never infer from an object
+NeighborFrame	0x120	side	R	src/mesh/track-neighbors.inl	Stack frame only. Check prologue and spill slots. Never infer from an object
+BuildContext	0x08	job	R	src/mesh/mesh-access.inl	Differentiate from search context
+BuildHeader	0x00	count	R	src/mesh/mesh-access.inl	Verify active batch
+BuildHeader	0x10	entries	R	src/mesh/mesh-access.inl	Verify active batch
+SearchEndpoint	0x10	info	R	src/search/graph.inl	Verify both endpoints and mesh ownership
+SearchEndpoint	0x20	face	R	src/search/graph.inl	Verify both endpoints and mesh ownership
+SmoothState	0x10	target	R	src/smoothing/smoothing-graph.h	Check parent lifetime and source
+SmoothState	0x18	index	R	src/smoothing/smoothing-graph.h	Check parent lifetime and source
+SmoothState	0x20	directions	R	src/smoothing/smoothing-graph.h	Check parent lifetime and source
+SmoothState	0xA0	parent	R	src/smoothing/smoothing-graph.h	Check parent lifetime and source
+PackedArray	0x00	data	R	src/physics/pack-geometry.h	Different ordering from native header. Validate capacity mask per variant
+PackedArray	0x08	count	R	src/physics/pack-geometry.h	Different ordering from native header. Validate capacity mask per variant
+PackedArray	0x0C	capacity	R	src/physics/pack-geometry.h	Different ordering from native header. Validate capacity mask per variant
+PackedSection	0x30	offset	R	src/physics/pack-geometry.h	Stride 60. Bound index calculations
+PackedSection	0x3C	step	R	src/physics/pack-geometry.h	Stride 60. Bound index calculations
+PackedSection	0x48	packed	R	src/physics/pack-geometry.h	Stride 60. Bound index calculations
+PackedSection	0x4C	shared	R	src/physics/pack-geometry.h	Stride 60. Bound index calculations
+PackedSection	0x50	prim	R	src/physics/pack-geometry.h	Stride 60. Bound index calculations
+PackedSection	0x54	run	R	src/physics/pack-geometry.h	Stride 60. Bound index calculations
+PackedSection	0x58	nPacked	R	src/physics/pack-geometry.h	Stride 60. Bound index calculations
+PackedSection	0x59	nPrim	R	src/physics/pack-geometry.h	Stride 60. Bound index calculations
+Compound	0x40	children	R	src/physics/shape-geometry.h	Check header and capacity mask
+LOD	0x40	alternatives	R	src/physics/shape-geometry.h	Eight pointers. Observation only
+Location	0x00	xyz	R	src/requests/navigation-state.inl	Validate coordinate space before comparison
+Location	0x0C	origin	R	src/requests/navigation-state.inl	Validate coordinate space before comparison
+ArcVtable	0x10	call	R	src/smoothing/clearance.inl	Check callee identity as well as slot
+WarpVtable	0x08	function	R	src/recovery/warp-decision.inl	Already guarded against 103712 and 103716
+WarpVtable	0x38	callback	R	src/recovery/warp-decision.inl	Already guarded against 103712 and 103716
+ObstacleVtable	0x08	destroy	R	src/physics/panel-boxes.inl	Require implementation identity and lifetime protocol

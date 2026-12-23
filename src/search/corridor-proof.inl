@@ -28,7 +28,7 @@ namespace SectionInput
 {
 /** @brief Native link representation used in the corridor audit. */
 using Link = TrialInput::Key;
-}
+} // namespace SectionInput
 
 /**
  * @brief Check that the graph result describes a coherent ship corridor.
@@ -59,13 +59,14 @@ ShipCorridor::Proof AuditShipCorridor(std::uintptr_t data, unsigned count, const
             proof.status = Status::different_mesh;
             return proof;
         }
-        if (!Read(data, mesh) || !mesh || !Read(mesh + 0x198, info) || info != fromInfo)
+        if (!Read(data, mesh) || !mesh || !Read(mesh + AL::abi.OffsetViewInfo, info) || info != fromInfo)
         {
             proof.status = Status::different_mesh;
             return proof;
         }
-        if (!Read(a + 0x20, first) || !Read(b + 0x20, last) || !Read(mesh + 0x10, nv) || !nv || nv > 65535 ||
-            !Read(mesh + 0x20, nt) || !nt || nt > 65535 || !Read(mesh + 0x18, vp) || !Read(mesh + 0x28, tp))
+        if (!Read(a + 0x20, first) || !Read(b + 0x20, last) || !Read(mesh + AL::abi.OffsetViewVertexCount, nv) ||
+            !nv || nv > 65535 || !Read(mesh + AL::abi.OffsetViewFaceCount, nt) || !nt || nt > 65535 ||
+            !Read(mesh + AL::abi.OffsetViewVertices, vp) || !Read(mesh + AL::abi.OffsetViewFaces, tp))
         {
             proof.status = Status::unreadable;
             return proof;
@@ -103,7 +104,7 @@ ShipCorridor::Proof AuditShipCorridor(std::uintptr_t data, unsigned count, const
             path.push_back(triangle);
         }
         auto checked = Validate(path, faces, vertices, first, last);
-        if (checked && (approachEnabled || taskEnabled || partialEnabled || SurfaceGoal::enabled))
+        if (checked && (approachEnabled || taskEnabled || partialEnabled))
         {
             for (unsigned i = 1; i < count; ++i)
             {

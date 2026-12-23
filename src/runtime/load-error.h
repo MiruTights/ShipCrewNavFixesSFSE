@@ -10,6 +10,8 @@
 
 namespace LoadError
 {
+/** @brief Fixed startup diagnostic copied into the dynamic report on failure. */
+inline char lastFailure[1024]{};
 /** @brief Write the latest failure once. Never truncate a previous report on successful loads.
  * @param dir Destination directory for the report.
  * @param message Formatted startup report.
@@ -64,6 +66,11 @@ inline bool write(const std::filesystem::path &dir, const char *message, bool pa
  */
 inline void report(const char *message, bool partial) noexcept
 {
+#ifdef CREW_OFFLINE_TEST
+    // A simulated conflict must never overwrite the player's SFSE reports.
+    std::fprintf(stderr, "%s: %s\n", partial ? "Warning" : "Error", message);
+    return;
+#endif
     try
     {
         wchar_t path[MAX_PATH]{};
@@ -100,36 +107,9 @@ template <class... Args> bool fail(const char *format, Args... args) noexcept
 {
     char message[1024]{};
     std::snprintf(message, sizeof(message), format, args...);
+    std::snprintf(lastFailure, sizeof(lastFailure), "%s", message);
     report(message, false);
     return false;
 }
 
-/** @brief Check the SFSE database before CommonLib accesses its memory-mapped offsets.
- * @param file Address Library file alongside the loaded DLL.
- * @param maxID Highest relocation required by this build.
- * @return Null on success, otherwise an actionable error for the caller.
- */
-inline const char *checkLibrary(const std::filesystem::path &file, std::uint32_t maxID) noexcept
-{
-    const auto h = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE)
-        return "missing or unreadable";
-    DWORD n{};
-    LARGE_INTEGER length{};
-    std::uint32_t header[24]{};
-    const bool ok = GetFileSizeEx(h, &length) && ReadFile(h, header, sizeof(header), &n, nullptr);
-    CloseHandle(h);
-    if (!ok || n < 4)
-        return "unreadable header";
-    if (header[0] == 1 || header[0] == 2)
-        return nullptr; // Legacy formats are decoded by CommonLib.
-    if (header[0] != 5 || n != sizeof(header))
-        return "unexpected format or incomplete header";
-    if (!std::equal(CrewVersion::game.begin(), CrewVersion::game.end(), header + 1))
-        return "wrong game version";
-    if (header[23] <= maxID || sizeof(header) + std::uint64_t(header[23]) * 4 > std::uint64_t(length.QuadPart))
-        return "missing offsets or truncated database";
-    return nullptr;
-}
 } // namespace LoadError

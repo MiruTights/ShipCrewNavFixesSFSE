@@ -65,7 +65,7 @@ bool prepare(const Pending &p, Addr agent, Addr cell, const std::array<float, 3>
         }
         P pos{xyz[0], xyz[1], xyz[2]};
         Location goal{};
-        if (!Read(p.request + 0x60, goal) || !Valid(goal) || goal.origin != UINT32_MAX ||
+        if (!Read(p.request + AL::abi.OffsetRequestGoal, goal) || !Valid(goal) || goal.origin != UINT32_MAX ||
             !(dist(point(goal), pos) > .35f))
             return report("goal");
         ShipFloor::Mesh m;
@@ -147,11 +147,13 @@ bool prepare(const Pending &p, Addr agent, Addr cell, const std::array<float, 3>
         uint8_t forced{};
         unsigned counter{};
         Location liveGoal{};
-        if (!unchanged(r) || !Read(p.actor + 0x8c, live) || !(dist(live, pos) <= .05f) ||
-            !Read(agent + 0xa8, forced) || forced || Ptr(agent + 0x70) != p.actor || Ptr(p.actor + 0xb0) != cell ||
-            !Read(agent + 0x9c, counter) || counter != failures || !Read(p.request + 0x60, liveGoal) ||
-            liveGoal.origin != UINT32_MAX || !(dist(point(liveGoal), r.goal) < .05f) ||
-            GetTickCount64() - now > 250)
+        if (!unchanged(r) || !Read(p.actor + AL::abi.OffsetReferencePosition, live) ||
+            !(dist(live, pos) <= .05f) || !Read(agent + AL::abi.OffsetWarpAgentForced, forced) || forced ||
+            Ptr(agent + AL::abi.OffsetWarpAgentActor) != p.actor ||
+            Ptr(p.actor + AL::abi.OffsetReferenceParentCell) != cell ||
+            !Read(agent + AL::abi.OffsetWarpAgentFailures, counter) || counter != failures ||
+            !Read(p.request + AL::abi.OffsetRequestGoal, liveGoal) || liveGoal.origin != UINT32_MAX ||
+            !(dist(point(liveGoal), r.goal) < .05f) || GetTickCount64() - now > 250)
             return report("changed");
         {
             std::lock_guard lock(gate);
@@ -208,8 +210,9 @@ bool redirect(Addr out, Addr agent, Addr actor, unsigned form, const Location &d
     P live{};
     uint8_t forced = 1;
     const auto age = now - r.tick;
-    if (age > 5000 || !Read(agent + 0xa8, forced) || forced || r.cell != Ptr(actor + 0xb0) ||
-        dest.origin != UINT32_MAX || !Read(actor + 0x8c, live) || !std::isfinite(live.sq()))
+    if (age > 5000 || !Read(agent + AL::abi.OffsetWarpAgentForced, forced) || forced ||
+        r.cell != Ptr(actor + AL::abi.OffsetReferenceParentCell) || dest.origin != UINT32_MAX ||
+        !Read(actor + AL::abi.OffsetReferencePosition, live) || !std::isfinite(live.sq()))
     {
 #ifdef CREW_DEV
         Flight::log(form, r.id, "EMBED_CANCEL", "age=%llu forced=%u origin=%08X", age, unsigned(forced),

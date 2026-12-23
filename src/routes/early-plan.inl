@@ -119,7 +119,10 @@ bool SameMovement(Addr travel, Addr actor) noexcept
 {
     const auto same = reinterpret_cast<bool (*)(Addr, Addr)>(g_base + AL::at<70873>)(travel, actor);
     Autonomy::ErrorScope save;
-    if (!same || !actor || !travel || !Ptr(travel + 0x30))
+#ifdef CREW_PROBE
+    Lifecycle::sample(actor,travel,same);
+#endif
+    if (!same || !actor || !travel || !Ptr(travel + AL::abi.OffsetTravelState))
         return same;
     try
     {
@@ -144,7 +147,8 @@ bool SameMovement(Addr travel, Addr actor) noexcept
             return same;
         SampleProgress(form, actor, r.agent, now);
         Point here{};
-        if (!Read(actor + 0x8C, here) || !Adaptive::nearEnd(here, r.start, r.end, r.key.goal, r.risk))
+        if (!Read(actor + AL::abi.OffsetReferencePosition, here) ||
+            !Adaptive::nearEnd(here, r.start, r.end, r.key.goal, r.risk))
             return same;
         const auto p = FindPending(r.request);
         if (!p.serial || p.serial != r.id || p.follower != r.agent || p.actor != actor ||
@@ -157,7 +161,7 @@ bool SameMovement(Addr travel, Addr actor) noexcept
         if (!owner.actor || !owner.held || !owner.cell || !owner.shipLocal || !live.pathKnown ||
             !live.requestKnown || live.flag != 1 || live.request != r.request || live.solution != r.solution ||
             !RequestIdentity::Same(live.goal, p.goal) || RouteGuard::Distance(XYZ(live.last), r.end) > .02f ||
-            Ptr(r.agent + 0x248))
+            Ptr(r.agent + AL::abi.OffsetFollowerPending))
         {
             return same;
         }

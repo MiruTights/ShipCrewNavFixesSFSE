@@ -8,7 +8,6 @@
 #include "physics/havok-transform.h"
 #include "physics/physical-support.h"
 #include "physics/shape-geometry.h"
-#include "smoothing/surface-goal.h"
 #include "mesh/floor-openings.h"
 #include "routes/route-options.h"
 #include "mesh/seam-weld.h"
@@ -53,6 +52,7 @@ namespace
 #include <diagnostics/weld-report.inl>
 #endif
 #include "mesh/weld-pass.inl"
+#include "mesh/surface-index.inl"
 #include "physics/filter-cuts.inl"
 #include "physics/panel-registry.inl"
 #include "physics/collect-obstacles.inl"
@@ -69,52 +69,6 @@ namespace
 namespace ShipMesh
 {
 /**
- * @brief Verify a floor opening against physical evidence retained during assembly.
- *
- * @param actor Actor reference address.
- * @param cabin Expected interior cell identifier.
- * @param goal Requested position on the repaired floor.
- * @param[out] proof Physical evidence for the selected surface.
- */
-bool HasSurfaceSupport(uintptr_t actor, unsigned cabin, Geometry::P goal, Geometry::SurfaceProof &proof) noexcept
-{
-    using namespace ShipPhysics;
-    try
-    {
-        if (active || !actor || !cabin)
-            return false;
-        Batch now{};
-        now.physicsActor = actor;
-        now.physicsCell = ptr(actor, 0xb0);
-        if (!now.physicsCell || field<unsigned>(now.physicsCell, 0x28) != cabin)
-            return false;
-        {
-            std::lock_guard lock(surfaceMutex);
-            if (surfaceCabin != now.physicsCell)
-                return false;
-            auto i = std::ranges::find_if(
-                surfaceProofs, [&](const auto &p) { return SurfacePolicy::covers(p.center, p.half, goal); });
-            if (i == surfaceProofs.end())
-                return false;
-            proof = *i;
-        }
-        now.physicsWorld = lookupPhysicsWorld(now.physicsCell);
-        if (!now.physicsWorld)
-            return false;
-        now.bodyInterface = ptr(now.physicsWorld, 0x50) + 0x20;
-        now.bodyTable = ptr(now.bodyInterface, 0x18);
-        now.bodyCount = field<unsigned>(now.bodyInterface, 0x20);
-        if (!now.bodyTable || !now.bodyCount)
-            return false;
-        return verifySurfaceSupport(proof, &now);
-    }
-    catch (...)
-    {
-        return false;
-    }
-}
-
-/**
  * @brief Stage mesh callbacks and flag unavailable optional systems before publication.
  *
  * @param image Loaded game image base.
@@ -130,10 +84,10 @@ bool Prepare(std::uintptr_t image, Startup::Plan &trampoline, double seamOverlap
         return LoadError::fail("Mesh assembly: component or finalization site unavailable.");
     }
     std::uintptr_t growAdapter = 0;
-    g_weldSeamEdges = Matches(kNativeTriangleAppend) &&
-                      Matches(AL::at<134497, 0x172>, kTriangleAllocatorReference) &&
-                      Matches(AL::at<36017>, kTriangleArrayGrowAdapter) &&
-                      Matches(kGrowTriangleArray + 0x13, kTriangleArrayGrowLayout) &&
+    // Resolver validates the allocator LEA and the adapter tail jump by target ID.
+    // Keep the independent live vtable check before allowing seam writes.
+    g_weldSeamEdges = Matches(kNativeTriangleAppend) && AL::Sites::TriangleAllocator != 0 &&
+                      AL::Sites::AllocatorJump != 0 && Matches(AL::Sites::GrowLayout, kTriangleArrayGrowLayout) &&
                       Read(g_image + kTriangleArrayAllocator + sizeof(std::uintptr_t), growAdapter) &&
                       growAdapter == g_image + AL::at<36017>;
     if (!g_weldSeamEdges)
@@ -143,10 +97,11 @@ bool Prepare(std::uintptr_t image, Startup::Plan &trampoline, double seamOverlap
     g_enableNeighborWrites = InstallNeighborWriteHook(trampoline);
     if (!g_enableNeighborWrites)
         return LoadError::fail("Mesh assembly: neighbor interception could not be prepared.");
-    g_enableCoveredContext = g_enableNeighborWrites && Matches(kClearCoveredNeighbor) &&
-                             Matches(AL::at<134503, 0xB3B>, kPlaneToleranceLoad) &&
-                             Matches(AL::at<134503, 0xB9C>, kPlaneFrameLoad) &&
-                             Matches(AL::at<134503, 0xD1C>, kSourceSideSave);
+    float planeTolerance{};
+    g_enableCoveredContext =
+        g_enableNeighborWrites && Matches(kClearCoveredNeighbor) && AL::Sites::PlaneTolerance != 0 &&
+        Read(g_image + AL::at<500978>, planeTolerance) && std::abs(planeTolerance + 0.107F) < 1e-6F &&
+        Matches(AL::Sites::PlaneFrame, kPlaneFrameLoad) && Matches(AL::Sites::SourceSide, kSourceSideSave);
     g_enableObstacleSource =
         g_enableNeighborWrites && trampoline.free_size() >= 2 * 14 && Matches(kObstacleSource);
     if (g_enableObstacleSource)
@@ -159,11 +114,11 @@ bool Prepare(std::uintptr_t image, Startup::Plan &trampoline, double seamOverlap
         Matches(kObstacleEligibility) && Matches(kObstacleCellGate) && Matches(kObstacleObjectGate);
     if (g_enableObstacleBuilder)
     {
-        trampoline.write_call<5>(g_image + AL::at<49591, 0x45E>, HookObstacleRequest);
-        trampoline.write_call<5>(g_image + AL::at<49591, 0x4B7>, HookObstacleRequest);
-        trampoline.write_call<5>(g_image + AL::at<57089, 0xFD2>, HookObstacleRequest);
-        trampoline.write_call<5>(g_image + AL::at<57239, 0x79>, HookObstacleRequest);
-        trampoline.write_call<5>(g_image + AL::at<59942, 0x2F>, HookObstacleRequest);
+        trampoline.write_call<5>(g_image + AL::Sites::RequestPrimary, HookObstacleRequest);
+        trampoline.write_call<5>(g_image + AL::Sites::RequestSecondary, HookObstacleRequest);
+        trampoline.write_call<5>(g_image + AL::Sites::RequestRefresh, HookObstacleRequest);
+        trampoline.write_call<5>(g_image + AL::Sites::RequestUpdate, HookObstacleRequest);
+        trampoline.write_call<5>(g_image + AL::Sites::RequestCreate, HookObstacleRequest);
         trampoline.write_call<5>(g_image + kObstacleEligibility.call, HookObstacleEligibility);
         trampoline.write_call<5>(g_image + kObstacleCellGate.call, HookObstacleCellGate);
         trampoline.write_call<5>(g_image + kObstacleObjectGate.call, HookObstacleObjectGate);
@@ -190,8 +145,7 @@ bool Prepare(std::uintptr_t image, Startup::Plan &trampoline, double seamOverlap
     const bool verifiedCandidates =
         trampoline.free_size() >= 14 && Matches(kCutCandidates) &&
         Matches(kCutCandidates.call - kCutCandidateArguments.size(), kCutCandidateArguments);
-    g_filterCutHeight = g_enableNeighborWrites && verifiedCandidates &&
-                        Matches(AL::at<134034, 0x2D8>, kUpperCandidateAllowanceLoad) &&
+    g_filterCutHeight = g_enableNeighborWrites && verifiedCandidates && AL::Sites::UpperAllowance != 0 &&
                         Read(g_image + kUpperCandidateAllowance, upperAllowance) &&
                         std::abs(upperAllowance - 0.2286F) < 1e-6F;
     if (g_filterCutHeight)

@@ -15,9 +15,14 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
     Pending pending{};
     std::uintptr_t request = 0, incoming = 0;
     const auto agent = reinterpret_cast<std::uintptr_t>(follower);
+    // Snapshot the previous slot before native code replaces it.
+    std::uintptr_t previousRequest{};
     // Only the replan site is eligible to suppress an install. The two other sites still need
     // the native call even when the incoming path looks partial.
-    if (caller == AL::at<134905, 0x70A>)
+#ifdef CREW_PROBE
+    const auto trace = Lifecycle::begin(agent, caller, requestSlot, solutionSlot);
+#endif
+    if (caller == AL::Sites::InstallSecondary)
     {
         auto error = GetLastError();
         bool keep = false;
@@ -32,6 +37,9 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
         SetLastError(error);
         if (keep)
         {
+#ifdef CREW_PROBE
+            Lifecycle::finish(trace, FollowerSnapshot(agent), true);
+#endif
 #ifdef CREW_TRACE
             Autonomy::ErrorScope preserveError;
             auto in = SlotSnapshot(requestSlot, solutionSlot), old = FollowerSnapshot(agent);
@@ -47,7 +55,9 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
                 const auto retained = FollowerSnapshot(agent);
                 ProbeInstalledRoute(FindPending(retained.request), retained, true);
             }
-            catch (...) {}
+            catch (...)
+            {
+            }
 #endif
             return;
         }
@@ -57,13 +67,25 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
         [&] {
             Read(reinterpret_cast<std::uintptr_t>(requestSlot), request);
             Read(reinterpret_cast<std::uintptr_t>(solutionSlot), incoming);
+            if (TravelBinding::bindCurrent)
+                Read(agent + AL::abi.OffsetFollowerActive, previousRequest);
             pending = FindPending(request);
             if (!pending.serial)
                 pending = InheritOwnedRequest(agent, request);
+#ifdef CREW_PROBE
+            Autonomy::ErrorScope save;
+            ReleaseProbe::record("ROUTE_BIND id=%llu actor=%08X seq=%llu req=%llX parent=%llu registered=%d",
+                                 trace.id, pending.actorID, pending.serial, request, pending.parentSerial,
+                                 int(pending.serial != 0));
+#endif
         },
         [&] {
             auto installed = FollowerSnapshot(agent);
+            if (TravelBinding::bindCurrent && !pending.serial && request && incoming &&
+                installed.request == request && installed.solution == incoming)
+                pending = TravelBinding::recover(agent, previousRequest, installed);
 #ifdef CREW_PROBE
+            Lifecycle::finish(trace, installed, false);
             RouteProbe::log(pending, "FORWARD", "caller=%llX incoming=%llX installed=%llX installedReq=%llX",
                             uintptr_t(caller), incoming, installed.solution, installed.request);
 #endif
@@ -75,7 +97,7 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
                 ProbeInstalledRoute(pending, installed, false);
 #endif
             ShipWander::Restart::Installed(agent, installed.request, installed.solution);
-            if (caller == AL::at<134905, 0x70A>)
+            if (caller == AL::Sites::InstallSecondary)
                 WanderEndpoints::Installed(agent, installed);
             if (installed.request == request && installed.solution == incoming)
             {
@@ -87,7 +109,8 @@ void HookInstall(void *follower, const void *requestSlot, const void *solutionSl
             if (pending.serial)
             {
                 std::uintptr_t activeRequest = 0, activeSolution = 0;
-                const bool confirmed = Read(agent + 0x238, activeRequest) && Read(agent + 0x240, activeSolution) &&
+                const bool confirmed = Read(agent + AL::abi.OffsetFollowerActive, activeRequest) &&
+                                       Read(agent + AL::abi.OffsetFollowerSolution, activeSolution) &&
                                        activeRequest == request;
                 if (confirmed)
                     BindRequest(pending, agent);

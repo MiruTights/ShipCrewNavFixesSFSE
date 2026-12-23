@@ -22,7 +22,7 @@ thread_local Iteration *current = nullptr;
 void Registered(const Pending &p) noexcept
 {
     ErrorScope save;
-    const auto cell = Ptr(p.actor + 0xB0);
+    const auto cell = Ptr(p.actor + AL::abi.OffsetReferenceParentCell);
     if (cell && Form(cell) == p.retry.cabin)
         cabin.store(cell, std::memory_order_relaxed);
     if (current && current->actor == p.actor)
@@ -37,7 +37,7 @@ void Registered(const Pending &p) noexcept
 bool Ship(Addr actor) noexcept
 {
     const auto cell = cabin.load(std::memory_order_relaxed);
-    return cell && actor && Ptr(actor + 0xB0) == cell;
+    return cell && actor && Ptr(actor + AL::abi.OffsetReferenceParentCell) == cell;
 }
 
 /** @brief Wander request and bounds sampled from native state. */
@@ -67,7 +67,7 @@ struct Snapshot
         if (!request)
             return;
         kind = Rva(Ptr(request));
-        ok = Read(request + 0x18, start) && Read(request + 0x60, goal);
+        ok = Read(request + AL::abi.OffsetRequestStart, start) && Read(request + AL::abi.OffsetRequestGoal, goal);
     }
 };
 // Only a burst of empty Wander states may defer a new draw. No native
@@ -128,13 +128,13 @@ struct Exclusive
  */
 Addr Package(Addr actor) noexcept
 {
-    auto proc = Ptr(actor + 0x228);
+    auto proc = Ptr(actor + AL::abi.OffsetActorProcess);
     if (!proc)
         return 0;
-    auto mid = Ptr(proc + 8);
-    if (mid && Ptr(mid + 0x40))
+    auto mid = Ptr(proc + AL::abi.OffsetProcessMid);
+    if (mid && Ptr(mid + AL::abi.OffsetMidOncePackage))
         return 0;
-    return Ptr(proc + 0x20);
+    return Ptr(proc + AL::abi.OffsetProcessPackage);
 }
 
 /**
@@ -190,8 +190,8 @@ void Remember(const Iteration &it, const Snapshot &before, const Snapshot &after
     Location pos{};
     bool fresh = before.step == 0 && !before.request && after.step == 4 && after.kind == AL::at<428716> &&
                  it.submits == 1 && !it.rejects && it.comparisons == 1 && !it.replacements && !it.misses &&
-                 after.ok && pkg && form && Read(it.actor + 0x8C, pos) && Valid(pos) && Valid(after.goal) &&
-                 after.timer > before.timer;
+                 after.ok && pkg && form && Read(it.actor + AL::abi.OffsetReferencePosition, pos) && Valid(pos) &&
+                 Valid(after.goal) && after.timer > before.timer;
     auto now = GetTickCount64();
     Exclusive guard;
     auto &r = Slot(form);
@@ -221,10 +221,11 @@ void Installed(Addr agent, Addr request, Addr solution) noexcept
     ErrorScope save;
     if (!agent)
         return;
-    auto bound = MovementActor(Ptr(agent + 0x10));
+    auto bound = MovementActor(Ptr(agent + AL::abi.OffsetFollowerOwner));
     if (bound)
     {
-        auto ctrl = Ptr(bound + 0x240), cell = Ptr(bound + 0xB0), type = Ptr(agent);
+        auto ctrl = Ptr(bound + AL::abi.OffsetActorController),
+             cell = Ptr(bound + AL::abi.OffsetReferenceParentCell), type = Ptr(agent);
         Exclusive guard;
         for (auto &o : owners)
             if (o.agent == agent && o.actor != bound)
@@ -233,10 +234,10 @@ void Installed(Addr agent, Addr request, Addr solution) noexcept
     }
     if (!agent || !request || !solution || Rva(Ptr(request)) != AL::at<428716>)
         return;
-    auto direct = MovementActor(Ptr(agent + 0x10));
+    auto direct = MovementActor(Ptr(agent + AL::abi.OffsetFollowerOwner));
     auto now = GetTickCount64();
     Location start{};
-    if (!Read(request + 0x18, start) || !Valid(start))
+    if (!Read(request + AL::abi.OffsetRequestStart, start) || !Valid(start))
         return;
     Exclusive guard;
     for (auto &r : slots)
@@ -266,8 +267,8 @@ RouteGuard::Decision Measure(Addr solution, unsigned count, Location pos, Locati
     using RouteGuard::Point;
     unsigned capacity{};
     Addr data{};
-    if (count < 2 || count > 256 || !Read(solution + 0x94, capacity) || capacity < count ||
-        !Read(solution + 0x98, data) || !data)
+    if (count < 2 || count > 256 || !Read(solution + AL::abi.OffsetSolutionCapacity, capacity) ||
+        capacity < count || !Read(solution + AL::abi.OffsetSolutionPoints, data) || !data)
         return {};
     std::array<Point, 256> points;
     for (unsigned i = 0; i < count; ++i)
@@ -279,8 +280,9 @@ RouteGuard::Decision Measure(Addr solution, unsigned count, Location pos, Locati
     }
     unsigned size{};
     std::uint8_t partial = 1;
-    if (Ptr(solution + 0x98) != data || !Read(solution + 0x90, size) || size != count ||
-        !Read(solution + 0xA4, partial) || partial)
+    if (Ptr(solution + AL::abi.OffsetSolutionPoints) != data ||
+        !Read(solution + AL::abi.OffsetSolutionCount, size) || size != count ||
+        !Read(solution + AL::abi.OffsetSolutionPartial, partial) || partial)
         return {};
     Point here{pos.x, pos.y, pos.z}, end{goal.x, goal.y, goal.z};
     bool first = !walk.solution;
@@ -331,9 +333,9 @@ bool Defer(Addr actor, const Snapshot &s) noexcept
                     r.lo == s.z1 && r.hi == s.z2 && p.serial == r.id && p.actor == actor && p.actorID == form &&
                     p.vtable == g_base + AL::at<428716> && p.task.package == r.package &&
                     WanderCenter::Supported(p.task.packageId) && p.task.matches(CurrentTask(p)) &&
-                    MovementActor(actor + 0xF0) == actor && p.moveController &&
-                    p.moveController == Ptr(actor + 0x240) && Ptr(r.request) == p.vtable &&
-                    Read(actor + 0x8c, pos) && Valid(pos);
+                    MovementActor(actor + AL::abi.OffsetActorMovement) == actor && p.moveController &&
+                    p.moveController == Ptr(actor + AL::abi.OffsetActorController) && Ptr(r.request) == p.vtable &&
+                    Read(actor + AL::abi.OffsetReferencePosition, pos) && Valid(pos);
         bool eligible = WanderPolicy::wait(r.burst, now - r.submitted, D2(pos, r.pos), same, false);
         bool hold = false;
         if (eligible)
@@ -355,21 +357,23 @@ bool Defer(Addr actor, const Snapshot &s) noexcept
         now - r.submitted > (extendProgress ? 20000u : 4000u) || now - r.moved > 900)
         return false;
     const auto agent = r.agent;
-    const auto solution = Ptr(agent + 0x240);
-    const auto direct = MovementActor(Ptr(agent + 0x10));
+    const auto solution = Ptr(agent + AL::abi.OffsetFollowerSolution);
+    const auto direct = MovementActor(Ptr(agent + AL::abi.OffsetFollowerOwner));
     Addr queued = 0;
     unsigned count = 0;
     std::uint8_t partial = 1;
     Location pos{}, goal{};
     if (!direct && (o.agent != agent || o.actor != actor || o.cell != r.cell || !o.controller ||
-                    Ptr(actor + 0x240) != o.controller || Ptr(agent) != o.type))
+                    Ptr(actor + AL::abi.OffsetActorController) != o.controller || Ptr(agent) != o.type))
         return false;
-    if ((direct && direct != actor) || !solution || Ptr(agent + 0x238) != r.request ||
-        !Read(agent + 0x248, queued) || queued || Rva(Ptr(r.request)) != AL::at<428716> ||
-        !Read(solution + 0xA4, partial) || partial || !Read(solution + 0x90, count) || count < 2 ||
-        !Read(actor + 0x8C, pos) || !Valid(pos) || !Read(r.request + 0x60, goal) || !Valid(goal) ||
-        D2(pos, goal) < .36f || D2(pos, r.pos) > 4.f || Ptr(agent + 0x238) != r.request ||
-        Ptr(agent + 0x240) != solution)
+    if ((direct && direct != actor) || !solution || Ptr(agent + AL::abi.OffsetFollowerActive) != r.request ||
+        !Read(agent + AL::abi.OffsetFollowerPending, queued) || queued || Rva(Ptr(r.request)) != AL::at<428716> ||
+        !Read(solution + AL::abi.OffsetSolutionPartial, partial) || partial ||
+        !Read(solution + AL::abi.OffsetSolutionCount, count) || count < 2 ||
+        !Read(actor + AL::abi.OffsetReferencePosition, pos) || !Valid(pos) ||
+        !Read(r.request + AL::abi.OffsetRequestGoal, goal) || !Valid(goal) || D2(pos, goal) < .36f ||
+        D2(pos, r.pos) > 4.f || Ptr(agent + AL::abi.OffsetFollowerActive) != r.request ||
+        Ptr(agent + AL::abi.OffsetFollowerSolution) != solution)
         return false;
     const auto age = now - r.submitted;
     auto walk = r.walk;
@@ -377,7 +381,8 @@ bool Defer(Addr actor, const Snapshot &s) noexcept
     if (extendProgress && age >= 2800)
     {
         d = Measure(solution, count, pos, goal, walk, now);
-        if (Ptr(agent + 0x238) != r.request || Ptr(agent + 0x240) != solution || Ptr(agent + 0x248))
+        if (Ptr(agent + AL::abi.OffsetFollowerActive) != r.request ||
+            Ptr(agent + AL::abi.OffsetFollowerSolution) != solution || Ptr(agent + AL::abi.OffsetFollowerPending))
             return false;
         if (age <= 4000)
         {
@@ -475,12 +480,12 @@ struct Scope
     {
         if (!eligible || !meters || !it.actor || !it.state || (it.state & 7))
             return;
-        Addr proc = Ptr(it.actor + 0x228);
+        Addr proc = Ptr(it.actor + AL::abi.OffsetActorProcess);
         if (!proc)
             return;
-        Addr mid = Ptr(proc + 8);
-        Addr once = mid ? Ptr(mid + 0x40) : 0;
-        package = Form(once ? once : Ptr(proc + 0x20));
+        Addr mid = Ptr(proc + AL::abi.OffsetProcessMid);
+        Addr once = mid ? Ptr(mid + AL::abi.OffsetMidOncePackage) : 0;
+        package = Form(once ? once : Ptr(proc + AL::abi.OffsetProcessPackage));
         original = {before.z1, before.z2};
         if (parent)
         {
@@ -494,15 +499,16 @@ struct Scope
         }
         else if (!Select(package, original, meters, applied))
             return;
-        const auto cell = Ptr(it.actor + 0xB0);
-        if (!cell || (Form(cell) >> 24) != 0xFF || MovementActor(it.actor + 0xF0) != it.actor)
+        const auto cell = Ptr(it.actor + AL::abi.OffsetReferenceParentCell);
+        if (!cell || (Form(cell) >> 24) != 0xFF ||
+            MovementActor(it.actor + AL::abi.OffsetActorMovement) != it.actor)
             return;
-        auto interior = Ptr(cell + 0x58);
+        auto interior = Ptr(cell + AL::abi.OffsetCellDescriptor);
         std::uint8_t kind{};
-        if (!interior || !Read(interior + 0x68, kind) || kind != 1)
+        if (!interior || !Read(interior + AL::abi.OffsetInteriorKind, kind) || kind != 1)
             return;
         auto *player = RE::PlayerCharacter::GetSingleton();
-        if (!player || Ptr(reinterpret_cast<Addr>(player) + 0xB0) != cell)
+        if (!player || Ptr(reinterpret_cast<Addr>(player) + AL::abi.OffsetReferenceParentCell) != cell)
             return;
         if (cell != cabin.load(std::memory_order_relaxed) && !player->GetSpaceship(true))
             return;

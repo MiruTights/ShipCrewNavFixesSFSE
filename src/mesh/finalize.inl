@@ -1,7 +1,4 @@
-// Run the native finalizer with the temporary cuts, then validate surviving links and record support for
-// repaired surfaces.
-// Try the same proven support before native component processing. If the build
-// job is incomplete, leave the original late pass in place. No manual goal snap.
+// Early repairs enter the engine grid during component processing. Late repairs need an explicit insertion.
 /**
  * @brief Verify physical support and fill eligible openings before component labeling.
  *
@@ -15,7 +12,7 @@ void RepairBeforeComponents(void *context, uintptr_t mesh) noexcept
     auto prev = std::exchange(ShipPhysics::active, &sample);
     try
     {
-        MeshArrays pre{}, post{};
+        MeshArrays pre{};
         bool matched = FindBuildMesh(context, [&](auto m) { return m == mesh; });
         if (matched && ReadArrays(mesh, false, pre))
         {
@@ -28,8 +25,11 @@ void RepairBeforeComponents(void *context, uintptr_t mesh) noexcept
                 if (!sample.approved.empty())
                 {
                     WeldCombinedMesh(mesh, context, true, &sample.approved);
+#ifdef CREW_PROBE
+                    MeshArrays post{};
                     if (ReadArrays(mesh, false, post) && post.triangleCount > pre.triangleCount)
                         earlyRepair = {context, mesh, std::move(sample.approved)};
+#endif
                 }
             }
         }
@@ -60,13 +60,26 @@ void HookFinalize(void *context)
     bool collectPhysics = PhysicalSupport::enabled && embedded && pass.batch.views.size() == 1;
     auto previousPhysicsBatch = std::exchange(ShipPhysics::active, collectPhysics ? &physicsBatch : nullptr);
     if (collectPhysics)
-        ShipPhysics::begin(physicsBatch, context, pass.batch.views.front() - 0x40, pass.buildGeneration);
+        ShipPhysics::begin(physicsBatch, context, pass.batch.views.front() - AL::abi.OffsetBuilderMeshView,
+                           pass.buildGeneration);
     if (collectPhysics && g_weldSeamEdges && Geometry::repairSurfaces && !physicsBatch.approved.empty())
     {
         BuildContext::ErrorScope protectError;
         try
         {
-            WeldCombinedMesh(pass.batch.views.front() - 0x40, context, true, &physicsBatch.approved);
+            const auto mesh = pass.batch.views.front() - AL::abi.OffsetBuilderMeshView;
+            MeshArrays prior{};
+            const bool known = ReadArrays(mesh, false, prior);
+            WeldCombinedMesh(mesh, context, true, &physicsBatch.approved);
+            if (known)
+            {
+                [[maybe_unused]] const auto outcome =
+                    SurfaceIndex::extend(mesh, prior.triangleCount, physicsBatch.approved.size());
+#ifdef CREW_PROBE
+                ReleaseProbe::note("GLASS_INDEX pass=%llu first=%u result=%s", pass.buildGeneration,
+                                   prior.triangleCount, outcome);
+#endif
+            }
         }
         catch (...)
         {
@@ -107,18 +120,17 @@ void HookFinalize(void *context)
 #endif
     g_finalize = previous;
     ShipPhysics::active = previousPhysicsBatch;
-    auto builtCell = physicsBatch.physicsCell;
-    if (collectPhysics)
-    {
-        std::lock_guard lock(surfaceMutex);
-        surfaceCabin = builtCell;
-        surfaceProofs.clear();
-    }
+#ifdef CREW_PROBE
+    ReleaseProbe::note("GLASS_FINAL pass=%llu collect=%d cell=%llX early=%zu late=%zu sameContext=%d",
+                       pass.buildGeneration, int(collectPhysics), physicsBatch.physicsCell,
+                       earlyRepair.proofs.size(), physicsBatch.approved.size(),
+                       int(earlyRepair.context == context));
     auto approvedSurfaces = std::move(physicsBatch.approved);
-    if (collectPhysics && earlyRepair.context == context && earlyRepair.mesh == pass.batch.views.front() - 0x40 &&
-        approvedSurfaces.empty())
+    if (collectPhysics && earlyRepair.context == context &&
+        earlyRepair.mesh == pass.batch.views.front() - AL::abi.OffsetBuilderMeshView && approvedSurfaces.empty())
         approvedSurfaces = std::move(earlyRepair.proofs);
     earlyRepair = {};
+#endif
     if (collectPhysics)
         ShipPhysics::end(physicsBatch);
     if (pass.repairEnabled)
@@ -128,14 +140,16 @@ void HookFinalize(void *context)
             RestoreLinkPreservingError(context, repair);
         }
     }
+#ifdef CREW_PROBE
+    // Audit the final mesh for diagnostics without retaining physics data beyond this build.
     if (collectPhysics && !approvedSurfaces.empty())
     {
         BuildContext::ErrorScope protectError;
         try
         {
             MeshArrays a{};
-            if (ReadArrays(pass.batch.views.front() - 0x40, false, a) && a.triangleCount <= 65535 &&
-                a.vertexCount <= 65535)
+            if (ReadArrays(pass.batch.views.front() - AL::abi.OffsetBuilderMeshView, false, a) &&
+                a.triangleCount <= 65535 && a.vertexCount <= 65535)
             {
                 std::vector<Vertex> v(a.vertexCount);
                 std::vector<Triangle> f(a.triangleCount);
@@ -158,12 +172,9 @@ void HookFinalize(void *context)
                                     std::ranges::find(f[n].neighbors, i) != f[n].neighbors.end())
                                     ++links;
                         }
-                        if (builtCell && live == 2 && links == 6)
-                        {
-                            std::lock_guard lock(surfaceMutex);
-                            if (surfaceCabin == builtCell)
-                                surfaceProofs.push_back(p);
-                        }
+                        ReleaseProbe::note("GLASS_LINKS pass=%llu body=%08X pos=%.3f,%.3f,%.3f faces=%u links=%u",
+                                           pass.buildGeneration, p.body.id, p.center[0], p.center[1], p.center[2],
+                                           live, links);
                     }
                 }
             }
@@ -172,6 +183,7 @@ void HookFinalize(void *context)
         {
         }
     }
+#endif
 #ifdef CREW_TRACE
     traceSnapshot("final");
 #endif
@@ -180,14 +192,15 @@ void HookFinalize(void *context)
     {
         BuildContext::ErrorScope preserve;
         static_assert(sizeof(Vertex) == 16 && sizeof(Triangle) == 24);
-        ReleaseProbe::note("FINAL pass=%llu ctx=%p repairs=%zu", pass.buildGeneration, context, pass.repairs.size());
+        ReleaseProbe::note("FINAL pass=%llu ctx=%p repairs=%zu", pass.buildGeneration, context,
+                           pass.repairs.size());
         if (embedded)
             for (auto view : pass.batch.views)
             {
                 MeshArrays a{};
-                if (ReadArrays(view - 0x40, false, a))
-                    ReleaseProbe::snapshot(pass.buildGeneration, view - 0x40, a.vertices, a.triangles,
-                                           a.vertexCount, a.triangleCount);
+                if (ReadArrays(view - AL::abi.OffsetBuilderMeshView, false, a))
+                    ReleaseProbe::snapshot(pass.buildGeneration, view - AL::abi.OffsetBuilderMeshView, a.vertices,
+                                           a.triangles, a.vertexCount, a.triangleCount);
                 else
                     ReleaseProbe::note("ARRAYS_FAILED view=%llX", view);
             }

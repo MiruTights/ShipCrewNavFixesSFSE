@@ -19,26 +19,29 @@ bool ObstacleBoxes(void *ctx, uintptr_t mesh, std::vector<FloorOpenings::Box> &b
 {
     uintptr_t job = 0, components = 0;
     unsigned count = 0, matched = 0;
-    if (!Read(uintptr_t(ctx) + 8, job) || !job || !Read(job + 8, count) || !count || count > kMaxMeshCount ||
-        !Read(job + 0x10, components) || !components)
+    if (!Read(uintptr_t(ctx) + AL::abi.OffsetBuildContextJob, job) || !job ||
+        !Read(job + AL::abi.OffsetBuildJobCount, count) || !count || count > kMaxMeshCount ||
+        !Read(job + AL::abi.OffsetBuildJobEntries, components) || !components)
         return false;
     for (unsigned i = 0; i < count; ++i)
     {
-        auto component = components + i * 0x98;
+        auto component = components + i * AL::abi.StrideComponent;
         uintptr_t record = 0, current = 0, runs = 0;
         unsigned n = 0;
-        if (!Read(component + 0x60, record) || !record || !Read(record + 0x30, current) || current != mesh)
+        if (!Read(component + AL::abi.OffsetComponentRecord, record) || !record ||
+            !Read(record + AL::abi.OffsetMeshRecordMesh, current) || current != mesh)
             continue;
         ++matched;
-        if (!Read(component, n) || n > 4096 || !Read(component + 8, runs) || (!runs && n))
+        if (!Read(component, n) || n > 4096 || !Read(component + AL::abi.OffsetComponentRuns, runs) ||
+            (!runs && n))
             return false;
         for (unsigned j = 0; j < n; ++j)
         {
-            auto run = runs + j * 0xB0;
+            auto run = runs + j * AL::abi.StrideRun;
             uintptr_t deferred = 0;
             NativeArrayHeader list{};
-            if (!Read(run + 0xA0, deferred) || !Read(run + 0x78, list) || list.count > 4096 ||
-                list.count > list.capacity)
+            if (!Read(run + AL::abi.OffsetRunDeferred, deferred) || !Read(run + AL::abi.OffsetRunPrimary, list) ||
+                list.count > 4096 || list.count > list.capacity)
                 return false;
             if (deferred)
                 continue;

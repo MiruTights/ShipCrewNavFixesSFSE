@@ -1,10 +1,10 @@
 // Dev-only evidence from other destination copies and the existing crew observation worker.
 /** @brief Observe the other native assignments without changing either their source or result.
- * @tparam Offset Call offset inside the native update function.
+ * @tparam Site Copy call inside the native update function.
  * @param out Native target storage.
  * @param source Location being copied.
  */
-template <unsigned Offset> Addr traceCopy(Addr out, Addr source)
+template <AL::Location Site> Addr traceCopy(Addr out, Addr source)
 {
     auto value = reinterpret_cast<Addr (*)(Addr, Addr)>(g_base + AL::at<133604>)(out, source);
     auto agent = out - 0x38;
@@ -26,21 +26,22 @@ template <unsigned Offset> Addr traceCopy(Addr out, Addr source)
     uint16_t face{};
     if (Read(out, dest) && Read(out + 0x20, face) && Read(agent + 0x98, state))
         Flight::log(r.form, r.id, "EMBED_COPY",
-                    "offset=%X age=%llu state=%u face=%u info=%llX dest=%.3f,%.3f,%.3f", Offset, now - r.tick,
-                    state, unsigned(face), Flight::U(Ptr(out + 0x10)), dest.x, dest.y, dest.z);
+                    "offset=%X age=%llu state=%u face=%u info=%llX dest=%.3f,%.3f,%.3f",
+                    unsigned(std::uintptr_t(Site) - AL::at<103708>), now - r.tick, state, unsigned(face),
+                    Flight::U(Ptr(out + 0x10)), dest.x, dest.y, dest.z);
     return value;
 }
 
 /** @brief Attach a read-only observer when both the call and original target match.
- * @tparam Offset Relative offset from the update function.
+ * @tparam Site Named copy call in the update function.
  * @param tramp SFSE trampoline for the Dev build.
  */
-template <unsigned Offset> bool attach(Startup::Plan &tramp)
+template <AL::Location Site> bool attach(Startup::Plan &tramp)
 {
-    constexpr CallSite site{AL::at<103708, Offset>, AL::at<133604>};
+    constexpr CallSite site{Site, AL::at<133604>};
     if (tramp.free_size() < 16 || !Matches(site))
         return false;
-    tramp.write_call<5>(g_base + site.at, traceCopy<Offset>);
+    tramp.write_call<5>(g_base + site.at, traceCopy<Site>);
     return true;
 }
 

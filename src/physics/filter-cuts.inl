@@ -16,9 +16,6 @@ struct ErrorScope
 inline std::atomic<uint64_t> generations{};
 } // namespace BuildContext
 #include "physics/physics-world.inl"
-std::mutex surfaceMutex;
-uintptr_t surfaceCabin{};
-std::vector<Geometry::SurfaceProof> surfaceProofs;
 
 /**
  * @brief Remove cut candidates that have verified vertical clearance.
@@ -39,7 +36,8 @@ void FilterCutCandidates(FinalCutState &cut, const void *cutEntry, const Positio
     const auto listAddress = reinterpret_cast<std::uintptr_t>(list);
     if (!Read(reinterpret_cast<std::uintptr_t>(cutEntry), obstacle) || !ReadCutVolume(obstacle, volume) ||
         !Read(reinterpret_cast<std::uintptr_t>(padding), nativePadding) || !Read(listAddress, candidates) ||
-        candidates.count > candidates.capacity || !ReadArrays(cut.view - 0x40, false, arrays) ||
+        candidates.count > candidates.capacity ||
+        !ReadArrays(cut.view - AL::abi.OffsetBuilderMeshView, false, arrays) ||
         candidates.count > arrays.triangleCount)
     {
         return;
@@ -90,8 +88,9 @@ void FilterCutCandidates(FinalCutState &cut, const void *cutEntry, const Positio
                     {
                         MeshArrays live{};
                         NativeArrayHeader check{};
-                        if (ShipPhysics::isBodyCurrent(id) && ReadArrays(cut.view - 0x40, false, live) &&
-                            live == arrays && Read(listAddress, check) && check.entries == candidates.entries &&
+                        if (ShipPhysics::isBodyCurrent(id) &&
+                            ReadArrays(cut.view - AL::abi.OffsetBuilderMeshView, false, live) && live == arrays &&
+                            Read(listAddress, check) && check.entries == candidates.entries &&
                             check.count == candidates.count && check.capacity == candidates.capacity &&
                             WritableSpan(listAddress, sizeof(check)) &&
                             std::all_of(kept.begin(), kept.end(), [&](auto i) { return i < floorFaces.size(); }))

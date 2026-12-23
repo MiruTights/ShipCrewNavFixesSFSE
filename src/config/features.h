@@ -7,7 +7,7 @@ namespace CrewConfig
 /** @brief Effective switches shared by hook installation and navigation. */
 struct Features
 {
-    bool repair, correctGoal, correctFull, beforeComponents;
+    bool repair, beforeComponents;
     bool protect, partial, renew, rejoin, revalidate;
     bool extendWander, avoidSlope, progressive, sequential;
 };
@@ -15,14 +15,12 @@ struct Features
 /**
  * @brief Expand the public surface and route switches into their dependent features.
  *
- * @param repair Enable floor repairs and dependent goal corrections.
+ * @param repair Enable floor repairs.
  * @param protect Enable task protection and dependent progress checks.
  */
 constexpr Features expand(bool repair, bool protect)
 {
     return {.repair = repair,
-            .correctGoal = repair,
-            .correctFull = repair,
             .beforeComponents = repair,
             .protect = protect,
             .partial = protect,
@@ -42,14 +40,11 @@ constexpr Features expand(bool repair, bool protect)
  * @param f Feature defaults expanded from the public settings.
  * @param on Predicate that reads a named Dev switch.
  *
- * @note An override may disable goal correction while leaving mesh repair enabled. It cannot re-enable
- *     correction when the parent repair is off.
+ * @note A Dev override may skip the early pass while keeping late repair and indexing active.
  */
 template <class Read> constexpr Features overrides(Features f, Read on)
 {
     f.beforeComponents &= on(L"RepairBeforeComponents");
-    f.correctGoal &= on(L"CorrectSurfaceGoal");
-    f.correctFull = f.correctGoal && on(L"CorrectDisplacedFullGoal");
     f.partial &= on(L"PartialProgress");
     f.renew &= on(L"RenewProtection");
     f.rejoin &= on(L"RejoinRoute");
