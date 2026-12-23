@@ -151,12 +151,39 @@ bool scan(const void *context, Address &job, NavigationScope::Evidence &evidence
     return Read(slot, current) && job == current;
 }
 
+/**
+ * @brief Verify the native input slot while the combined mesh is still private.
+ * Component records are populated by the original call and cannot identify its input.
+ * @param slot Mesh pointer slot supplied by this invocation.
+ * @param mesh Combined mesh sampled before scanning the job.
+ */
+bool inputMatches(Address slot, Address mesh) noexcept
+{
+    Address current{};
+    MeshArrays arrays{};
+    return slot && mesh && Read(slot, current) && current == mesh && ReadArrays(mesh, false, arrays);
+}
+
+/**
+ * @brief Match native output views against the active job after component creation.
+ * @param batch Views observed on return from the same component call.
+ */
+bool outputsMatch(const WeldedBatch &batch)
+{
+    return !batch.views.empty() && std::ranges::all_of(batch.views, [&](Address view) {
+        return FindBuildMesh(batch.context,
+                             [&](Address candidate) { return candidate + AL::abi.OffsetBuilderMeshView == view; });
+    });
+}
+
 /** @brief Resolve ownership again at finalization so a stale batch cannot authorize edits.
  * @param context Active native context.
+ * @param slot Native input slot, unused at finalization.
  * @param mesh Original combined mesh, or zero when validating the component batch.
  * @param previous Earlier component decision, if checking finalization.
  */
-WeldedBatch classify(const void *context, Address mesh, const WeldedBatch *previous = nullptr) noexcept
+WeldedBatch classify(const void *context, Address slot, Address mesh,
+                     const WeldedBatch *previous = nullptr) noexcept
 {
     BuildContext::ErrorScope save;
     WeldedBatch batch{context, {}};
@@ -172,8 +199,7 @@ WeldedBatch classify(const void *context, Address mesh, const WeldedBatch *previ
     batch.owner = evidence.owner;
     const bool stable = !previous || (previous->context == context && previous->job == batch.job &&
                                       previous->authorized && previous->owner == batch.owner);
-    const bool bound =
-        previous || (mesh && FindBuildMesh(context, [&](Address candidate) { return candidate == mesh; }));
+    const bool bound = complete && (previous ? outputsMatch(*previous) : inputMatches(slot, mesh));
     batch.authorized = bound && complete && stable && evidence.permits(NavigationScope::shipFixes);
 #ifdef CREW_PROBE
     ReleaseProbe::note("BUILD_SCOPE phase=%s ctx=%p job=%llX cell=%08X hits=%u ship=%d mixed=%d complete=%d "

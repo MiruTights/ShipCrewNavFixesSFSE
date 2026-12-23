@@ -57,7 +57,7 @@ void HookFinalize(void *context)
 #endif
     pass.batch = std::exchange(g_weldedBatch, WeldedBatch{});
     const bool embedded = pass.batch.context == context && !pass.batch.views.empty();
-    const bool ship = embedded && BuildOwner::classify(context, 0, &pass.batch).authorized;
+    const bool ship = embedded && BuildOwner::classify(context, 0, 0, &pass.batch).authorized;
     pass.batch.authorized = ship;
 #ifdef CREW_PROBE
     ReleaseProbe::note("FINALIZE pass=%llu ctx=%p captured=%p embedded=%d views=%zu", pass.buildGeneration,

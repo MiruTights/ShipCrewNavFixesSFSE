@@ -55,7 +55,7 @@ void HookComponents(void *context, void *meshSlot, void *output)
 {
     std::uintptr_t mesh = 0;
     const bool hasMesh = Read(reinterpret_cast<std::uintptr_t>(meshSlot), mesh) && mesh;
-    auto batch = BuildOwner::classify(context, mesh);
+    auto batch = BuildOwner::classify(context, reinterpret_cast<std::uintptr_t>(meshSlot), mesh);
     if (batch.authorized && g_weldSeamEdges && hasMesh)
     {
         try

@@ -1,12 +1,14 @@
-# Outpost scope audit 3
+# Outpost scope audit 4
 
-Install ReleaseProbe alone. Check for `SCOPE_READY revision=3` and `builder=ship_only`.
+Install ReleaseProbe alone. Check for `SCOPE_READY revision=4` and `builder=ship_only`.
 `[Scope] ShipFixes=1` enables verified ship fixes. `OutpostFixes=0` is reserved.
 Even a nonzero request cannot authorize outpost changes.
 
 Native obstacle sources are checked individually before panel conversion.
 `BUILD_SCOPE` joins the active build to live source cells by cut pointer and bounds.
 An unknown, mixed, unreadable or unbound build skips welding and finalization edits.
+Before component creation, bound checks the native input slot and mesh arrays.
+Afterwards it checks the returned views in the job's component records.
 Finalization requires the same job and cell. Player-based floor sampling also
 requires the same interior.
 
