@@ -81,6 +81,10 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
     const auto p = FindPending(old.request);
     if (!p.serial)
         return skip("old_unbound", old);
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+    if (p.recoveredFrom && !TravelBinding::protectRecovered)
+        return skip("recovered_disabled", old);
+#endif
     TaskRoute::Key observed{};
     bool relaxed = false;
     CheckedRoute saved{};
@@ -123,6 +127,10 @@ bool PreserveTask(std::uintptr_t agent, const void *requestSlot, const void *sol
         return nullptr;
     };
     auto reportDecision = [&](bool keep, [[maybe_unused]] const char *reason) {
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+        if (p.recoveredFrom)
+            TravelBinding::report("guard", p, old.request, reason ? reason : "unknown", keep);
+#endif
 #ifdef CREW_TRACE
         Flight::log(p.actorID, p.serial, "GUARD", "keep=%d old=%llX next=%llX partial=%d relaxed=%d reason=%s",
                     int(keep), old.request, next.request, int(partial), int(relaxed), reason ? reason : "unknown");

@@ -55,6 +55,9 @@ try {
             if ($wide.Contains('RelaxedTaskIdentity') -ne ($dev -or $probe)) {
                 throw "$variant task identity switch mismatch"
             }
+            foreach ($key in 'BindCurrentTask', 'AllowPendingStartDrift', 'ProtectRecoveredRoute') {
+                if ($wide.Contains($key) -ne ($dev -or $probe)) { throw "$variant key mismatch for $key" }
+            }
             $devKeys = @(
                 'RepairBeforeComponents',
                 'PartialProgress', 'RenewProtection', 'RejoinRoute', 'RevalidateMesh',
@@ -79,7 +82,9 @@ try {
             Copy-Item -LiteralPath $ini -Destination "$out/$name.ini" -Force
             if ($probe) {
                 Add-Content -LiteralPath "$out/$name.ini" -Encoding ASCII -Value @(
-                    '', '[Experimental]', '; Permit procedure changes within the same protected task.', 'RelaxedTaskIdentity=1'
+                    '', '[Experimental]', '; Permit procedure changes within the same protected task.', 'RelaxedTaskIdentity=1',
+                    '; Bind accepted Travel copies. Protection requires a verified binding.',
+                    'BindCurrentTask=1', 'AllowPendingStartDrift=1', 'ProtectRecoveredRoute=1'
                 )
             }
             $files += "$name.ini"

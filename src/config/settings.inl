@@ -102,6 +102,15 @@ void apply(const std::filesystem::path &path)
     relaxedTaskIdentity = relaxedTaskIdentity &&
                           GetPrivateProfileIntW(L"Experimental", L"RelaxedTaskIdentity", 1, path.c_str()) == 1;
 #endif
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+    // Opt in only through the experimental profile. Old INIs retain their previous behavior.
+    auto experiment = [&](const wchar_t *key) {
+        return f.protect && GetPrivateProfileIntW(L"Experimental", key, 0, path.c_str()) == 1;
+    };
+    TravelBinding::bindCurrent = experiment(L"BindCurrentTask");
+    TravelBinding::allowDrift = experiment(L"AllowPendingStartDrift");
+    TravelBinding::protectRecovered = experiment(L"ProtectRecoveredRoute");
+#endif
     partialEnabled = f.partial;
     RouteOptions::renew = f.renew;
     RouteOptions::rejoin = f.rejoin;

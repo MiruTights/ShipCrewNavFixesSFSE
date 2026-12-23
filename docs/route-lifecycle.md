@@ -19,3 +19,21 @@ matching offer is evidence to investigate, not proof of an unhooked caller.
 ROUTE_SHAPE examines up to 256 local points. For requests with start and goal within 25 cm
 vertically, excursion=1 flags a complete sample extending more than 1.5 m outside that range.
 Some valid paths require a change of deck. No path is rejected by these diagnostics.
+
+## Travel copy retention (0.6.1-alpha.4)
+
+Dev and ReleaseProbe read three opt-in keys under [Experimental]. The supplied test
+profiles enable all three. Missing keys default to off. Release omits these paths.
+
+- BindCurrentTask associates an accepted Travel copy with the latest unique matching
+  setup. A previous request can prove ownership but cannot supply the new destination.
+- AllowPendingStartDrift tolerates a projected start before binding, independently of
+  copy recovery. Both paths require a setup no older than 2 seconds, a start within
+  50 cm of the original and 75 cm of the actor, and at most 25 cm vertical difference
+  from each. The anchor never advances.
+- ProtectRecoveredRoute lets a recovered copy supply a verified complete route to
+  the existing guard. It requires BindCurrentTask and route protection.
+
+Follow TASK_BIND by actor, seq and source. Drift and current identify association
+decisions. Cache records installed route eligibility. Guard reports retention.
+A successful association alone does not prove that a replacement was suppressed.

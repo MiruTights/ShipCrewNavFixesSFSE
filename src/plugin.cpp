@@ -54,6 +54,9 @@ bool Prepare(std::uintptr_t, Startup::Plan &, double);
 #include "routes/route-area.h"
 
 #include "requests/request-identity.h"
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+#include "requests/travel-policy.h"
+#endif
 #include "smoothing/corridor-memory.h"
 #include <Windows.h>
 #ifdef CREW_PROBE

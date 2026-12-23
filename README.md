@@ -1,6 +1,6 @@
 # Ship Crew Nav Fixes
 
-Mosher_ShipCrewNavFixes 0.6.1-alpha.3 ([route diagnostics](docs/route-lifecycle.md)) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+Mosher_ShipCrewNavFixes 0.6.1-alpha.4 ([route diagnostics](docs/route-lifecycle.md)) is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
 
 [Changes in 0.6.0](docs/release-0.6.0.md)
 

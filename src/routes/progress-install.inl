@@ -7,15 +7,25 @@
  */
 void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
 {
+    auto decision = [&]([[maybe_unused]] const char *reason, [[maybe_unused]] bool saved = false) {
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+        if (p.recoveredFrom)
+            TravelBinding::report("cache", p, x.request, reason, saved);
+#endif
+    };
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+    if (p.recoveredFrom && !TravelBinding::protectRecovered)
+        return decision("disabled");
+#endif
     if (!p.serial || !x.pathKnown || !x.requestKnown || !x.solution || x.request != p.request || x.count < 2 ||
         !RequestIdentity::Same(x.goal, p.goal))
-        return;
+        return decision("descriptor");
     Autonomy::ErrorScope scope;
     try
     {
         const bool partial = x.flag == 1;
         if (x.vtable != g_base + AL::at<429184> || x.vtable != p.vtable)
-            return;
+            return decision("type");
         auto liveTask = CurrentTask(p);
 #if defined(CREW_PROBE) || defined(CREW_TRACE)
         TraceTaskDifference(p, "cache", liveTask);
@@ -23,7 +33,7 @@ void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
         if (!p.task.permitsRetention(liveTask, relaxedTaskIdentity) ||
             (partial ? (!partialEnabled || x.count < 6 || std::abs(x.last.z - p.goal.z) > .45f)
                      : (!taskEnabled || x.flag != 0 || RouteGuard::Distance(XYZ(x.last), XYZ(p.goal)) > .24f)))
-            return;
+            return decision("eligibility");
         CheckedRoute r{};
         r.serial = p.serial;
         r.request = p.request;
@@ -34,7 +44,7 @@ void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
         r.progress.tick = r.created;
         if (!(partial ? ReadPartialPath : ReadRoute)(x.solution, r.path) || r.path.size() != x.count ||
             r.path.back() != XYZ(x.last))
-            return;
+            return decision("path");
         ProgressMesh source{};
         {
             std::lock_guard lock(g_guardLock);
@@ -47,12 +57,29 @@ void ObserveInstalled(const Pending &p, const SwapSnapshot &x) noexcept
         auto stamp = source.serial ? AreaStamp(r, r.area) : std::nullopt;
         bool valid = stamp && *stamp == source.mesh.stamp;
         if (!valid)
-            return;
-        std::lock_guard lock(g_guardLock);
-        (partial ? progressPaths : installedFull).Push(p.actorID, std::move(r));
+            return decision("mesh");
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+        if (p.recoveredFrom)
+        {
+            const auto check = FollowerSnapshot(p.follower);
+            const auto owner = RequestOwnership(p);
+            if (!owner.actor || !owner.cell || !owner.held || !owner.shipLocal || check.request != p.request ||
+                check.solution != x.solution || !check.pathKnown || !check.requestKnown ||
+                check.count != x.count || check.flag != x.flag || !RequestIdentity::Same(check.goal, p.goal) ||
+                !RequestIdentity::Same(check.last, x.last) || !liveTask.matches(CurrentTask(p)) ||
+                r.area.size() + 1 != r.path.size())
+                return decision("changed_or_missing_area");
+        }
+#endif
+        {
+            std::lock_guard lock(g_guardLock);
+            (partial ? progressPaths : installedFull).Push(p.actorID, std::move(r));
+        }
+        decision(partial ? "partial" : "full", true);
     }
     catch (...)
     {
+        decision("exception");
     }
 }
 

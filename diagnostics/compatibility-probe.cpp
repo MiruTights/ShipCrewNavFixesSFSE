@@ -15,7 +15,7 @@ const AL::RuntimeAddresses &AL::snapshot() noexcept
 
 SFSE_PLUGIN_VERSION = []() noexcept {
     SFSE::PluginVersionData v{};
-    v.PluginVersion({0, 6, CREW_BUILD_PATCH, 3});
+    v.PluginVersion({0, 6, CREW_BUILD_PATCH, 4});
     v.PluginName("Mosher_ShipCrewNavFixes_CompatibilityProbe");
     v.AuthorName("Mosher");
     // Only PE data and the public SFSE load interface are read. No engine objects are accessed.

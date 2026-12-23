@@ -89,7 +89,7 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
     Flight::track(pending, reinterpret_cast<uintptr_t>(player));
 #endif
 #ifdef CREW_PROBE
-    Lifecycle::registered(pending,inputGoal);
+    Lifecycle::registered(pending, inputGoal);
 #endif
     EarlyPlan::Submitted(pending);
     Warp::remember(pending, actorCell, reinterpret_cast<uintptr_t>(player));
@@ -169,6 +169,10 @@ namespace WanderEndpoints
 bool ownsRequest(const Pending &) noexcept;
 } // namespace WanderEndpoints
 
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+#include "requests/travel-binding.inl"
+#endif
+
 /**
  * @brief Find the retained context for a native request.
  *
@@ -218,16 +222,21 @@ Pending FindPending(std::uintptr_t request)
             pending.goal = goal; // Local view only. Keep the original registration as the tolerance anchor.
         }
     }
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+    if (TravelBinding::allowDrift && match == RequestIdentity::Match::not_owned && !pending.follower &&
+        !pending.parentSerial && TravelBinding::drift(pending, start))
+        match = RequestIdentity::Match::owned_update;
+#endif
     if (!RequestIdentity::Accepted(match))
     {
 #ifdef CREW_PROBE
         Autonomy::ErrorScope save;
-        constexpr const char *reasons[] = {"exact", "owned_update", "invalid_point", "changed_goal",
+        constexpr const char *reasons[] = {"exact",        "owned_update",  "invalid_point", "changed_goal",
                                            "changed_type", "changed_space", "not_owned"};
         ReleaseProbe::record("REQUEST_FILTER actor=%08X seq=%llu req=%llX reason=%s age=%llu "
                              "start=%.4f,%.4f,%.4f goal=%.4f,%.4f,%.4f held=%d",
-                             pending.actorID, pending.serial, request, reasons[unsigned(match)], age,
-                             start.x, start.y, start.z, goal.x, goal.y, goal.z, int(owner.held));
+                             pending.actorID, pending.serial, request, reasons[unsigned(match)], age, start.x,
+                             start.y, start.z, goal.x, goal.y, goal.z, int(owner.held));
 #endif
         return {};
     }
@@ -317,6 +326,9 @@ Pending InheritOwnedRequest(std::uintptr_t follower, std::uintptr_t request)
     child.follower = follower;
     child.parentSerial = parent.serial;
     child.binding = parent.binding;
+#if defined(CREW_PROBE) || defined(CREW_DEV)
+    child.recoveredFrom = parent.recoveredFrom;
+#endif
     if (!Read(request, child.vtable) || !Read(request + AL::abi.OffsetRequestStart, child.start) ||
         !Read(request + AL::abi.OffsetRequestGoal, child.goal) ||
         RequestIdentity::Check(child.start, parent.goal, child.start, child.goal, parent.vtable, child.vtable, 0,
@@ -331,7 +343,7 @@ Pending InheritOwnedRequest(std::uintptr_t follower, std::uintptr_t request)
         g_pending.Register(child);
     }
 #ifdef CREW_PROBE
-    Lifecycle::registered(child,child.goal);
+    Lifecycle::registered(child, child.goal);
 #endif
     return child;
 }
