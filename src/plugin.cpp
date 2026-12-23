@@ -1,6 +1,7 @@
 #include "config/features.h"
 // SFSE entry point. Keep the hook definitions in dependency order within this translation unit.
 #include "search/approach.h"
+#include "config/navigation-scope.h"
 #include "runtime/addresses.h"
 #include "search/retry-history.h"
 #include "runtime/filter-width.h"

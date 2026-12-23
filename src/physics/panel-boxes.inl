@@ -191,5 +191,7 @@ bool HookObstacleSource(void *reference, const void *transform, std::uint8_t typ
                 }
         }
     }
+    if (created)
+        BuildOwner::remember(ref, output, before);
     return created;
 }

@@ -23,7 +23,9 @@ bool HookObstacleRequest(void *manager, void *reference, void *navSlot, std::uin
                                             [](auto p, auto &x) { return Read(p, x); }))
     {
         obstacle.reference = *ref;
-        observe = true;
+        const auto owner = BuildOwner::parent(ref->address);
+        observe =
+            NavigationScope::shipFixes && owner.ship && owner.address == ref->cell && owner.id == ref->cellId;
     }
     SetLastError(error);
     AdapterScope scope(observe ? &obstacle : nullptr);

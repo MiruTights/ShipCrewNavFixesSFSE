@@ -37,7 +37,8 @@ void Registered(const Pending &p) noexcept
 bool Ship(Addr actor) noexcept
 {
     const auto cell = cabin.load(std::memory_order_relaxed);
-    return cell && actor && Ptr(actor + AL::abi.OffsetReferenceParentCell) == cell;
+    return NavigationScope::shipFixes && cell && actor && Ptr(actor + AL::abi.OffsetReferenceParentCell) == cell &&
+           NavigationScope::identify(cell, AL::abi, [](auto p, auto &v) { return Read(p, v); }).ship;
 }
 
 /** @brief Wander request and bounds sampled from native state. */
@@ -500,12 +501,8 @@ struct Scope
         else if (!Select(package, original, meters, applied))
             return;
         const auto cell = Ptr(it.actor + AL::abi.OffsetReferenceParentCell);
-        if (!cell || (Form(cell) >> 24) != 0xFF ||
-            MovementActor(it.actor + AL::abi.OffsetActorMovement) != it.actor)
-            return;
-        auto interior = Ptr(cell + AL::abi.OffsetCellDescriptor);
-        std::uint8_t kind{};
-        if (!interior || !Read(interior + AL::abi.OffsetInteriorKind, kind) || kind != 1)
+        if (!NavigationScope::shipFixes || MovementActor(it.actor + AL::abi.OffsetActorMovement) != it.actor ||
+            !NavigationScope::identify(cell, AL::abi, [](auto p, auto &v) { return Read(p, v); }).ship)
             return;
         auto *player = RE::PlayerCharacter::GetSingleton();
         if (!player || Ptr(reinterpret_cast<Addr>(player) + AL::abi.OffsetReferenceParentCell) != cell)

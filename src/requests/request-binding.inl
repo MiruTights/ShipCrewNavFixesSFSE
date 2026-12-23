@@ -77,34 +77,19 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
         return;
     }
     auto *ship = player->GetSpaceship(true);
-    if (!ship || !Read(actorCell + AL::abi.OffsetFormId, pending.retry.cabin) ||
-        (pending.retry.cabin >> 24) != 0xFF)
+    const auto owner = NavigationScope::identify(actorCell, AL::abi, [](auto p, auto &v) { return Read(p, v); });
+    if (!ship || !owner.ship || !NavigationScope::shipFixes)
     {
 #ifdef CREW_PROBE
         if (selected)
-            ScopeAudit::trace(actorAddress, "setup", request, ship ? "cell_id" : "no_ship");
+            ScopeAudit::trace(actorAddress, "setup", request,
+                              !ship         ? "no_ship"
+                              : !owner.ship ? "not_interior"
+                                            : "ship_disabled");
 #endif
         return;
     }
-    std::uintptr_t interior = 0;
-    std::uint8_t kind = 0;
-    if (!Read(actorCell + AL::abi.OffsetCellDescriptor, interior) || !interior ||
-        !Read(interior + AL::abi.OffsetInteriorKind, kind) || kind != 1)
-    {
-#ifdef CREW_PROBE
-        if (selected)
-            ScopeAudit::trace(actorAddress, "setup", request, "interior_kind");
-#endif
-        return;
-    }
-#ifdef CREW_PROBE
-    // Keep observing actors even when the ship request registry is disabled.
-    if (!ScopeAudit::shipFixes)
-    {
-        ScopeAudit::trace(actorAddress, "setup", request, "ship_disabled");
-        return;
-    }
-#endif
+    pending.retry.cabin = owner.id;
     pending.retry.ship = ship->GetFormID();
     pending.requestSlot = reinterpret_cast<uintptr_t>(requestSlot);
     pending.actorCell = actorCell;

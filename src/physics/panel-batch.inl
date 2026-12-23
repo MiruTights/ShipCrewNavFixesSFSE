@@ -187,6 +187,8 @@ struct PanelBatch
         for (unsigned pass = 0; pass < (g_packYaw ? 2u : 1u); ++pass)
             for (auto &[id, r] : records)
             {
+                if (r.source.cell != batch.owner.address || r.source.cellId != batch.owner.id)
+                    continue;
                 if (pass && r.packs.empty())
                     continue;
                 const auto age = GetTickCount64() - r.tick;

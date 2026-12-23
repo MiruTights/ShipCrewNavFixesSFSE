@@ -186,15 +186,11 @@ HookSettings load(const std::filesystem::path &ini)
     if (ini.empty())
         return result;
     apply(ini);
-#ifdef CREW_PROBE
-    // Stage A compares unmodified native meshes. Never infer mesh ownership from the player's cell.
-    ScopeAudit::shipFixes = GetPrivateProfileIntW(L"Scope", L"ShipFixes", 1, ini.c_str()) == 1;
-    ScopeAudit::outpostRequested = GetPrivateProfileIntW(L"Scope", L"OutpostFixes", 0, ini.c_str()) == 1;
-    PhysicalSupport::enabled = Geometry::enabled = Geometry::filterByShape = false;
-    Geometry::repairSurfaces = Geometry::repairBeforeComponents = false;
-    if (!ScopeAudit::shipFixes)
+    // Outpost edits remain unavailable until their own admission rules exist.
+    NavigationScope::shipFixes = GetPrivateProfileIntW(L"Scope", L"ShipFixes", 1, ini.c_str()) == 1;
+    NavigationScope::outpostRequested = GetPrivateProfileIntW(L"Scope", L"OutpostFixes", 0, ini.c_str()) == 1;
+    if (!NavigationScope::shipFixes)
         ShipWander::Height::meters = 0;
-#endif
     result.width = ReadWidthCap(ini);
     result.seamOverlap = ReadSeamOverlap(ini);
     wchar_t raw[32]{};

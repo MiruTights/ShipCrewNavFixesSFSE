@@ -1,4 +1,20 @@
-# Outpost scope audit 2
+# Outpost scope audit 3
+
+Install ReleaseProbe alone. Check for `SCOPE_READY revision=3` and `builder=ship_only`.
+`[Scope] ShipFixes=1` enables verified ship fixes. `OutpostFixes=0` is reserved.
+Even a nonzero request cannot authorize outpost changes.
+
+Native obstacle sources are checked individually before panel conversion.
+`BUILD_SCOPE` joins the active build to live source cells by cut pointer and bounds.
+An unknown, mixed, unreadable or unbound build skips welding and finalization edits.
+Finalization requires the same job and cell. Player-based floor sampling also
+requires the same interior.
+
+Compare exterior snapshots with audit 2, board from outside, then exit again.
+Expect `edit=0` for exterior meshes and `edit=1` at both stages of the ship build.
+Inspect `SCOPE_WRITE` and verify normal routes, corners and floor openings.
+
+## Audit 2 reference
 
 ReleaseProbe on this branch is a control build. The builder runs natively for
 **both** ships and outposts, regardless of INI settings. Only component observation

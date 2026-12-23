@@ -1,20 +1,5 @@
 // Limit filtering to the current ship build. Keep native candidates when geometry or height cannot be
 // verified.
-namespace BuildContext
-{
-/** @brief Preserve the caller's Windows error state during candidate filtering. */
-struct ErrorScope
-{
-    DWORD value = GetLastError();
-
-    /** @brief Restore the saved error code. */
-    ~ErrorScope()
-    {
-        SetLastError(value);
-    }
-};
-inline std::atomic<uint64_t> generations{};
-} // namespace BuildContext
 #include "physics/physics-world.inl"
 
 /**

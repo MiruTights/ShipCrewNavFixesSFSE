@@ -55,7 +55,8 @@ void HookComponents(void *context, void *meshSlot, void *output)
 {
     std::uintptr_t mesh = 0;
     const bool hasMesh = Read(reinterpret_cast<std::uintptr_t>(meshSlot), mesh) && mesh;
-    if (g_weldSeamEdges && hasMesh)
+    auto batch = BuildOwner::classify(context, mesh);
+    if (batch.authorized && g_weldSeamEdges && hasMesh)
     {
         try
         {
@@ -68,10 +69,9 @@ void HookComponents(void *context, void *meshSlot, void *output)
 #ifdef CREW_PROBE
     earlyRepair = {};
 #endif
-    if (hasMesh && g_weldSeamEdges && Geometry::repairBeforeComponents)
+    if (hasMesh && g_weldSeamEdges && Geometry::repairBeforeComponents && BuildOwner::physicsMatches(batch))
         RepairBeforeComponents(context, mesh);
     reinterpret_cast<ComponentFn>(g_image + kComponents.original)(context, meshSlot, output);
-    WeldedBatch batch{context, {}};
     try
     {
         CollectComponents(output, batch);

@@ -129,7 +129,7 @@ void HookCutCandidates(void *view, const void *cutEntry, const Position *padding
 {
     reinterpret_cast<CutCandidatesFn>(g_image + kCutCandidates.original)(view, cutEntry, padding, candidates);
     auto *cut = g_finalCut;
-    if (g_finalizePanels && !cut)
+    if (g_finalizePanels && !cut && (!g_finalize || g_finalize->batch.authorized))
         try
         {
             BindPanel(reinterpret_cast<std::uintptr_t>(view), cutEntry);
