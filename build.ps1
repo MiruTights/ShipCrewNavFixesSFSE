@@ -55,12 +55,18 @@ try {
             # Reject test instrumentation even when the public INI looks correct.
             if ($ascii.Contains('TASK_BIND') -ne ($dev -or $probe)) { throw "$variant binding trace mismatch" }
             if (!$dev -and !$probe) {
-                foreach ($event in 'ROUTE_OFFER', 'ROUTE_RESULT', 'ROUTE_POLL', 'REQUEST_FILTER', 'GUARD_SKIP') {
+                foreach ($event in 'ROUTE_OFFER', 'ROUTE_RESULT', 'ROUTE_POLL', 'REQUEST_FILTER', 'GUARD_SKIP',
+                    'SCOPE_READY', 'SCOPE_CACHE', 'BUILD_SCOPE', 'SCOPE_WARP', 'SCOPE_SEARCH',
+                    'SCOPE_WRITE', 'SNAPSHOT pass=', 'PANEL ref=', 'BATCH ctx=', 'GLASS_INDEX') {
                     if ($ascii.Contains($event)) { throw "Unexpected Release trace: $event" }
                 }
             }
             if ($wide.Contains('RelaxedTaskIdentity') -ne ($dev -or $probe)) {
                 throw "$variant task identity switch mismatch"
+            }
+            # A stale probe INI must not be able to override the public ship-only policy.
+            foreach ($key in 'ShipFixes', 'OutpostFixes') {
+                if ($wide.Contains($key) -ne ($dev -or $probe)) { throw "$variant scope mismatch for $key" }
             }
             foreach ($key in 'BindCurrentTask', 'AllowPendingStartDrift', 'ProtectRecoveredRoute') {
                 if ($wide.Contains($key) -ne ($dev -or $probe)) { throw "$variant key mismatch for $key" }
@@ -91,11 +97,34 @@ try {
                 Add-Content -LiteralPath "$out/$name.ini" -Encoding ASCII -Value @(
                     '', '[Experimental]', '; Permit procedure changes within the same protected task.', 'RelaxedTaskIdentity=1',
                     '; Bind accepted Travel copies. Protection requires a verified binding.',
-                    'BindCurrentTask=1', 'AllowPendingStartDrift=1', 'ProtectRecoveredRoute=1'
+                    'BindCurrentTask=1', 'AllowPendingStartDrift=1', 'ProtectRecoveredRoute=1',
+                    '', '[Scope]', '; Diagnostic overrides. Outpost fixes remain reserved.',
+                    'ShipFixes=1', 'OutpostFixes=0'
                 )
             }
+            $hasScope = Select-String -LiteralPath "$out/$name.ini" -Pattern '^\[Scope\]$' -Quiet
+            if ($hasScope -ne ($dev -or $probe)) { throw "$variant INI scope mismatch" }
             $files += "$name.ini"
         }
+        # Keep all attribution and complete license texts together beside the DLL.
+        $common = if ($env:COMMONLIBSF_ROOT) { $env:COMMONLIBSF_ROOT } else { 'lib/commonlibsf' }
+        $decoder = 'build/deps/capstone-5.0.9/src'
+        $notice = "$binary.LICENSE.txt"
+        $sections = @(
+            'Ship Crew Navigation Fixes by Mosher',
+            'Source and build instructions: https://github.com/MiruTights/ShipCrewNavFixesSFSE',
+            'Ship Crew Navigation Fixes and CommonLibSF shared components - GNU GPL version 3',
+            'CommonLibSF - GPL-3.0-or-later with the exceptions reproduced below',
+            (Get-Content -Raw -LiteralPath 'LICENSE' -Encoding UTF8),
+            'CommonLibSF exceptions (apply to CommonLibSF)',
+            (Get-Content -Raw -LiteralPath "$common/EXCEPTIONS" -Encoding UTF8),
+            'Capstone 5.0.9',
+            (Get-Content -Raw -LiteralPath "$decoder/LICENSE.TXT" -Encoding UTF8),
+            'LLVM components in Capstone',
+            (Get-Content -Raw -LiteralPath "$decoder/LICENSE_LLVM.TXT" -Encoding UTF8)
+        )
+        [IO.File]::WriteAllText("$PSScriptRoot/$out/$notice", ($sections -join ([Environment]::NewLine * 2)), [Text.UTF8Encoding]::new($false))
+        $files += $notice
         # Allowlist package contents even if a previous build left other files.
         $zip = Join-Path $PSScriptRoot "dist/$name-$variant.zip"
         $stream = [IO.File]::Create($zip)
@@ -105,10 +134,6 @@ try {
                 foreach ($file in $files) {
                     [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
                         $archive, (Resolve-Path "$out/$file").Path, "SFSE/Plugins/$file")
-                }
-                foreach ($license in 'LICENSE.TXT', 'LICENSE_LLVM.TXT') {
-                    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-                        $archive, (Resolve-Path "build/deps/capstone-5.0.9/src/$license").Path, "licenses/Capstone/$license")
                 }
             } finally { $archive.Dispose() }
         } finally { $stream.Dispose() }

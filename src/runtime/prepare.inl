@@ -262,7 +262,7 @@ void prepareDiagnostics(Plan &trampoline)
         trampoline.write_call<5>(g_base + AL::Sites::ProjectSecond, ArcProbe::project<3>);
         trampoline.write_call<5>(g_base + AL::Sites::TraverseSecond, ArcProbe::traverse<4>);
     }
-    ReleaseProbe::record("SCOPE_READY revision=6 base=0.6.1 shipRequests=%d outpostRequested=%d "
+    ReleaseProbe::record("SCOPE_READY revision=6 base=0.6.2 shipRequests=%d outpostRequested=%d "
                          "outpostFixes=0 builder=ship_only",
                          int(NavigationScope::shipFixes), int(NavigationScope::outpostRequested));
     ReleaseProbe::record("ARC_READY sites=%d radii=35,32,30", int(ArcProbe::ready));

@@ -186,11 +186,13 @@ HookSettings load(const std::filesystem::path &ini)
     if (ini.empty())
         return result;
     apply(ini);
-    // Outpost edits remain unavailable until their own admission rules exist.
+#if defined(CREW_DEV) || defined(CREW_PROBE)
+    // Release always uses the verified ship scope, even with an older diagnostic INI.
     NavigationScope::shipFixes = GetPrivateProfileIntW(L"Scope", L"ShipFixes", 1, ini.c_str()) == 1;
     NavigationScope::outpostRequested = GetPrivateProfileIntW(L"Scope", L"OutpostFixes", 0, ini.c_str()) == 1;
     if (!NavigationScope::shipFixes)
         ShipWander::Height::meters = 0;
+#endif
     result.width = ReadWidthCap(ini);
     result.seamOverlap = ReadSeamOverlap(ini);
     wchar_t raw[32]{};

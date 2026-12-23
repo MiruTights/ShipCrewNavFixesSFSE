@@ -1,12 +1,12 @@
 # Ship Crew Nav Fixes
 
-Mosher_ShipCrewNavFixes 0.6.1 is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
+Mosher_ShipCrewNavFixes 0.6.2 is an SFSE plugin for Starfield on Windows x64. It adjusts ship navigation, route planning and autonomous crew movement.
 
-[Changes in 0.6.1](docs/release-0.6.1.md) · [Route diagnostics](docs/route-lifecycle.md) · [Changes in 0.6.0](docs/release-0.6.0.md)
+[Changes in 0.6.2](docs/release-0.6.2.md) | [Changes in 0.6.1](docs/release-0.6.1.md) | [Route diagnostics](docs/route-lifecycle.md) | [Changes in 0.6.0](docs/release-0.6.0.md)
 
 ## Requirements and installation
 
-Use the Steam runtime **1.16.244.0**, its matching SFSE and Address Library for SFSE Plugins. Install the ZIP with MO2 or copy the SFSE directory into the game's Data directory. Keep the DLL and INI together under SFSE/Plugins. Disable other builds of this plugin and any tracing plugins that patch the same code. Restart through SFSE and enter the ship from outside so its navigation mesh can be built again.
+Use the Steam runtime **1.16.244.0**, its matching SFSE and Address Library for SFSE Plugins. Install the ZIP with MO2 or copy the SFSE directory into the game's Data directory. Keep the DLL, INI and license file together under SFSE/Plugins. Disable other builds of this plugin and any tracing plugins that patch the same code. Restart through SFSE and enter the ship from outside so its navigation mesh can be built again.
 
 Release has no quest, controls, external geometry catalog or route recorder. Other mods that patch these navigation functions can conflict.
 
@@ -107,7 +107,7 @@ The .inl files share the enclosing translation unit. [Global retry](src/search/g
 
 Use XMake, Visual Studio 2026 with the MSVC 14.44 toolset, Windows SDK and CommonLibSF with its dependencies. Set COMMONLIBSF_ROOT to a CommonLibSF checkout or use lib/commonlibsf. XMAKE_EXE can point to a local xmake.exe. An optional build.local.ps1 can set both variables. Keep local tools outside version control.
 
-The first build downloads the pinned Capstone 5.0.9 source package for static linking. Both license texts must accompany redistributed binaries. See the [runtime resolver and offline checks](docs/runtime-compatibility.md).
+The first build downloads the pinned Capstone 5.0.9 source package for static linking. The build combines GPLv3, CommonLibSF exceptions and both Capstone license texts into one file beside the DLL. Include this file when redistributing binaries. See the [runtime resolver and offline checks](docs/runtime-compatibility.md).
 
 Run one command at a time from the project root. Release is the default.
 
