@@ -6,6 +6,9 @@ extern std::atomic<Autonomy::Addr> cabin;
 namespace ScopeAudit
 {
 using Address = std::uintptr_t;
+// Only proven ship requests can opt in. The outpost preference is recorded for future work.
+inline bool shipFixes = true;
+inline bool outpostRequested = false;
 
 /** @brief Keep only scalar samples. No cached address is dereferenced on a subsequent tick. */
 struct Sample

@@ -97,6 +97,14 @@ void HookSetup(void *actor, void *const *requestSlot, const void *start, const v
 #endif
         return;
     }
+#ifdef CREW_PROBE
+    // Keep observing actors even when the ship request registry is disabled.
+    if (!ScopeAudit::shipFixes)
+    {
+        ScopeAudit::trace(actorAddress, "setup", request, "ship_disabled");
+        return;
+    }
+#endif
     pending.retry.ship = ship->GetFormID();
     pending.requestSlot = reinterpret_cast<uintptr_t>(requestSlot);
     pending.actorCell = actorCell;

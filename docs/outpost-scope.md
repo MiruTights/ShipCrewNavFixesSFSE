@@ -1,4 +1,21 @@
-# Outpost scope audit 1
+# Outpost scope audit 2
+
+ReleaseProbe on this branch is a control build. The builder runs natively for
+**both** ships and outposts, regardless of INI settings. Only component observation
+and post-finalization snapshots are installed on the builder. The other diagnostics
+and the binary snapshot layout match audit 1.
+
+Check for `SCOPE_READY revision=2` and `builder=native`. Compare the same save and
+outpost layout using the procedure below. Match components by geometry, since
+addresses, snapshot indices and triangle numbers can change between runs.
+Check the written byte counts, missing arrays and dropped records.
+
+In `[Scope]`, `ShipFixes=1` keeps the ship request and Sandbox behavior for the
+control. Zero disables ship request admission and height changes. `OutpostFixes=0`
+is reserved. A request to enable it is logged but cannot authorize any edits.
+Do not use this build to test ship mesh fixes.
+
+## Audit 1 reference
 
 Use ReleaseProbe from this branch by itself. The gameplay settings match the
 0.6.1 Release defaults. The log under SFSE/Logs/ShipCrewNavProbe must contain

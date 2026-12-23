@@ -48,8 +48,13 @@ void RepairBeforeComponents(void *context, uintptr_t mesh) noexcept
 void HookFinalize(void *context)
 {
     FinalizeState pass;
+#ifdef CREW_PROBE
+    // Number snapshots independently of physical floor repairs.
+    pass.buildGeneration = ++BuildContext::generations;
+#else
     if (PhysicalSupport::enabled)
         pass.buildGeneration = ++BuildContext::generations;
+#endif
     pass.batch = std::exchange(g_weldedBatch, WeldedBatch{});
     const bool embedded = pass.batch.context == context && !pass.batch.views.empty();
 #ifdef CREW_PROBE

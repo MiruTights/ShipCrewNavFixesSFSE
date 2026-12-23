@@ -91,7 +91,11 @@ try {
                 Add-Content -LiteralPath "$out/$name.ini" -Encoding ASCII -Value @(
                     '', '[Experimental]', '; Permit procedure changes within the same protected task.', 'RelaxedTaskIdentity=1',
                     '; Bind accepted Travel copies. Protection requires a verified binding.',
-                    'BindCurrentTask=1', 'AllowPendingStartDrift=1', 'ProtectRecoveredRoute=1'
+                    'BindCurrentTask=1', 'AllowPendingStartDrift=1', 'ProtectRecoveredRoute=1',
+                    '', '[Scope]', '; Probe 2 leaves mesh construction native in all locations.',
+                    '; Enable verified ship request handling and Sandbox height adjustments.',
+                    'ShipFixes=1', '; Reserved. Outpost changes are unavailable in this control build.',
+                    'OutpostFixes=0'
                 )
             }
             $files += "$name.ini"

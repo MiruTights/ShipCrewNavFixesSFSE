@@ -83,6 +83,15 @@ bool Prepare(std::uintptr_t image, Startup::Plan &trampoline, double seamOverlap
     {
         return LoadError::fail("Mesh assembly: component or finalization site unavailable.");
     }
+#ifdef CREW_PROBE
+    // Outpost control pass. Only observe component output and the finalized arrays.
+    // Do not stage neighbor, cut, collector or panel hooks, even with an old INI.
+    trampoline.write_call<5>(g_image + kComponents.call, HookComponents);
+    trampoline.write_call<5>(g_image + kFinalize.call, HookFinalize);
+    ReleaseProbe::record("PROBE_READY weld=0 links=0 height=0 panels=0 packs=0 yaw=0 builder=native");
+    ReleaseProbe::flush();
+    return true;
+#else
     std::uintptr_t growAdapter = 0;
     // Resolver validates the allocator LEA and the adapter tail jump by target ID.
     // Keep the independent live vtable check before allowing seam writes.
@@ -157,12 +166,6 @@ bool Prepare(std::uintptr_t image, Startup::Plan &trampoline, double seamOverlap
     TraceMeshHooks(g_weldSeamEdges, g_repairReciprocalLinks, g_filterCutHeight, g_finalizePanels, g_packGeometry,
                    g_packYaw);
 #endif
-#ifdef CREW_PROBE
-    ReleaseProbe::record("PROBE_READY weld=%d links=%d height=%d panels=%d packs=%d yaw=%d", int(g_weldSeamEdges),
-                         int(g_repairReciprocalLinks), int(g_filterCutHeight), int(g_finalizePanels),
-                         int(g_packGeometry), int(g_packYaw));
-    ReleaseProbe::flush();
-#endif
     if (!g_filterCutHeight && (Geometry::filterByShape || g_finalizePanels))
         trampoline.warn("Cut height adjustment unavailable: candidate or height reference mismatch.");
     if (g_filterCutHeight || (g_finalizePanels && verifiedCandidates))
@@ -170,5 +173,6 @@ bool Prepare(std::uintptr_t image, Startup::Plan &trampoline, double seamOverlap
         trampoline.write_call<5>(g_image + kCutCandidates.call, HookCutCandidates);
     }
     return true;
+#endif
 }
 } // namespace ShipMesh
