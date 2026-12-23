@@ -155,14 +155,31 @@ int main()
     capture(ref, 0, 1);
     assert(test().authorized);
     list(0, 2);
-    assert(!test().authorized);
+    assert(test().authorized);
     capture(ext, 1, 1);
     list(0, 2);
     assert(!test().authorized);
+    // The stale exterior reference no longer votes. The live ship reference still does.
     ext.put(a.OffsetFormId, 100);
-    assert(!test().authorized);
+    assert(test().authorized);
     ext.put(a.OffsetFormId, 99);
     list(1, 1);
+    assert(!test().authorized);
+    sources.clear();
+    insertionOrder.clear();
+    // Replay the source counts from the main ship job in Probe 5, then introduce
+    // one confirmed exterior reference between the two stages.
+    capture(ref, 0, 785);
+    list(0, 3728);
+    auto ship = test();
+    assert(ship.authorized);
+    ship.views.push_back(mesh + a.OffsetBuilderMeshView);
+    assert(classify(&ctx, 0, 0, &ship).authorized);
+    capture(ext, 3727, 1);
+    list(0, 3728);
+    assert(!test().authorized);
+    assert(!classify(&ctx, 0, 0, &ship).authorized);
+    list(785, 2942);
     assert(!test().authorized);
     sources.clear();
     insertionOrder.clear();
@@ -195,10 +212,12 @@ int main()
     bench("400 over limit", 1, [&]() { capture(ref, 8192, 400); });
     assert(test().authorized);
     assert(sources.size() == capacity && insertionOrder.size() == capacity);
-    // An evicted native entry alongside a ship entry must veto the mixed job.
+    // Eviction leaves no ownership evidence. A missing entry cannot authorize a job on its own.
     ids[8193] = ids[0];
-    list(8192, 2);
+    list(8193, 1);
     assert(!test().authorized);
+    list(8192, 2);
+    assert(test().authorized);
     ids[8193] = ids[8192];
     assert(test().authorized);
     // Reusing an address after the scan started invalidates that decision.
@@ -222,5 +241,5 @@ int main()
     capture(ref, 0, 1);
     sources.at(ids[0]).captured -= lifetime + 1;
     assert(!test().authorized);
-    puts("PASS build scope, invalidation, mixed job, overflow, expiry");
+    puts("PASS scope: 785 verified + 2943 unknown, mixed job, reuse, overflow, expiry");
 }

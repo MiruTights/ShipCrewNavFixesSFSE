@@ -1,16 +1,18 @@
-# Outpost scope audit 5
+# Outpost scope audit 6
 
 Run ReleaseProbe on its own with ShipFixes=1 and OutpostFixes=0. Only verified
 ship interiors can receive fixes. The outpost key is reserved in every profile.
 ShipFixes=0 disables admission and mesh edits, while the probe still observes
 native calls. Warp limits additionally require the home ship.
 
-Check SCOPE_READY revision=5. Inspect SCOPE_CACHE alongside BUILD_SCOPE by job
-and phase. Unique counts include auxiliary objects. Missing native cuts,
-invalidated or expired sources, concurrent cache changes and conflicting cells
-veto the pass. Auxiliary objects with a different vtable cannot authorize edits.
+Check SCOPE_READY revision=6. Inspect SCOPE_CACHE alongside BUILD_SCOPE by job
+and phase. Unique counts include auxiliary objects. Missing, invalid and expired sources
+are diagnostic only. Require at least one verified ship source and agreement
+among all verified cells, as in audit 4. A lost reference cannot establish
+or contradict ownership. Concurrent changes to scanned entries still veto the
+pass. Recheck the job, output views and owner at finalization.
 Evictions, retirements and replacements are cumulative. Times are microseconds.
-An overloaded job can safely fall back to native behavior after eviction.
+A job with no remaining verified sources keeps native behavior.
 
 PANEL reports deferred geometry only. Collection must preserve the engine
 predicate. PAIR reports proposed wall pieces and BATCH published counts the

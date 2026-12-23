@@ -1,5 +1,5 @@
 // Track native inputs across worker threads. Neither the builder context nor the player
-// alone establishes ownership. A missed native cut must not turn a mixed job into a ship.
+// alone establishes ownership. Only live, verified sources contribute a cell.
 namespace BuildOwner
 {
 using Address = std::uintptr_t;
@@ -132,7 +132,7 @@ struct Scan
     std::map<Address, Cell> cells;
     unsigned missing{}, invalid{}, expired{}, duplicates{}, auxiliary{};
 
-    /** @brief Match a unique volume and its live reference. Count invalidated sources as vetoes.
+    /** @brief Match a unique volume. Unverified sources only contribute to diagnostics.
      * @param box Cut pointer from an active run.
      */
     void observe(Address box)
@@ -314,8 +314,9 @@ WeldedBatch classify(const void *context, Address slot, Address mesh,
     const bool stable = !previous || (previous->context == context && previous->job == batch.job &&
                                       previous->authorized && previous->owner == batch.owner);
     const bool bound = complete && (previous ? outputsMatch(*previous) : inputMatches(slot, mesh));
-    batch.authorized = bound && complete && stable && unchanged && !state.missing && !state.invalid &&
-                       !state.expired && evidence.permits(NavigationScope::shipFixes);
+    // Many native cuts bypass the source hook. Require at least one verified ship source
+    // and agreement among all verified cells. A concurrent replacement still invalidates the scan.
+    batch.authorized = bound && complete && stable && unchanged && evidence.permits(NavigationScope::shipFixes);
 #ifdef CREW_PROBE
     const auto us =
         std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started).count();
